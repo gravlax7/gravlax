@@ -375,11 +375,11 @@ describe('Orpheus credit budget', () => {
       })
     }))
     const c = client({ apiKey: 'key' })
-    await expect(c.previewBbcode('x')).rejects.toThrow('Try again in 26 s')
+    await expect(c.apiCall('index')).rejects.toThrow('Try again in 26 s')
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('deducts catalog cost locally when preview returns HTML without info', async () => {
+  it('deducts catalog cost locally when response omits info', async () => {
     vi.useFakeTimers()
     try {
       stubFetch(async (input) => {
@@ -390,18 +390,18 @@ describe('Orpheus credit budget', () => {
               status: 'success',
               response: [
                 { endpoint: 'endpoint', alias: [], cost: 500, need_token: false },
-                { endpoint: 'preview', alias: [], cost: 1000, need_token: false }
+                { endpoint: 'index', alias: [], cost: 1000, need_token: false }
               ],
               info: { balance: 1000, ttl: 15, total: 1, overshoot: 0 }
             })
           }
         }
-        return { status: 200, text: '<strong>preview</strong>' }
+        return { status: 200, text: JSON.stringify({ status: 'success', response: {} }) }
       })
 
       const c = client({ apiKey: 'key' })
-      await expect(c.previewBbcode('first')).resolves.toBe('<strong>preview</strong>')
-      const second = c.previewBbcode('second')
+      await expect(c.apiCall('index')).resolves.toEqual({})
+      const second = c.apiCall('index')
       await vi.advanceTimersByTimeAsync(15_500)
       expect(fetch).toHaveBeenCalledTimes(2)
       await vi.advanceTimersByTimeAsync(600)
@@ -424,11 +424,11 @@ describe('Orpheus credit budget', () => {
           })
         }
       }
-      return { status: 200, text: '<strong>ok</strong>' }
+      return { status: 200, text: JSON.stringify({ status: 'success', response: {} }) }
     })
 
     const c = client({ apiKey: 'key' })
-    await expect(c.previewBbcode('[b]ok[/b]')).resolves.toBe('<strong>ok</strong>')
+    await expect(c.apiCall('index')).resolves.toEqual({})
     expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

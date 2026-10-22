@@ -5,7 +5,6 @@ import {
   createMemo,
   createSignal,
   omit,
-  onCleanup,
   onSettled,
   snapshot
 } from 'solid-js'
@@ -47,8 +46,8 @@ import { spectralUrl } from '../pathUtil'
 import { createFocusBuffer } from '../focusBuffer'
 import { GroupSuggestions } from '../GroupSuggestions'
 import { SubmissionLinks } from '../SubmissionLinks'
-import { createBbcodePreviewBatcher } from '@shared/upload/bbcodePreviewBatcher'
-import { createBbcodePreview } from '@shared/upload/bbcodePreview'
+import { lintBbcode } from '@shared/bbcode/lint'
+import { renderBbcode } from '@shared/bbcode/render'
 import {
   addLossySource,
   buildLossyMasterComment,
@@ -83,19 +82,6 @@ import {
   validateUploadReport,
   validateUploadTargets
 } from '@shared/upload/validation'
-
-const previewBatchers = new Map<string, ReturnType<typeof createBbcodePreviewBatcher>>()
-
-function requestBbcodePreview(trackerId: UploadTrackerId, key: string, source: string): Promise<string> {
-  let batcher = previewBatchers.get(key)
-  if (!batcher) {
-    batcher = createBbcodePreviewBatcher((body) =>
-      window.gravlax.upload.previewBbcode({ trackerId, source: body })
-    )
-    previewBatchers.set(key, batcher)
-  }
-  return batcher(source)
-}
 
 function displayOrEmpty(value: string | number | null | undefined): string {
   if (value === null || value === undefined) return '—'
@@ -198,55 +184,15 @@ function BbcodeDescriptionField(props: {
   description?: string
   value: string
   previewValue?: string
-  previewReady: boolean
-  previewTrackerId: UploadTrackerId | null
-  previewKey: string
-  previewWaiting: boolean
   rows: number
   badge?: 'groupId'
   onChange: (value: string) => void
 }) {
   const [editing, setEditing] = createSignal(false)
   const buffer = createFocusBuffer(() => props.value, (value) => props.onChange(value))
-  const [html, setHtml] = createSignal('')
-  const [loading, setLoading] = createSignal(false)
-  const [previewError, setPreviewError] = createSignal<string | null>(null)
-  const previewSource = () => props.previewValue ?? props.value
-  const onPreviewChange = (state: { html: string; loading: boolean; error: string | null }) => {
-    setHtml(state.html)
-    setLoading(state.loading)
-    setPreviewError(state.error)
-  }
-  let preview = createBbcodePreview(() => Promise.resolve(''), onPreviewChange)
-  let activeKey = ''
-
-  createEffect(
-    () => ({
-      trackerId: props.previewTrackerId,
-      key: props.previewKey,
-      source: previewSource(),
-      isEditing: editing(),
-      ready: props.previewReady
-    }),
-    ({ trackerId, key, source, isEditing, ready }) => {
-      if (key !== activeKey) {
-        preview.dispose()
-        activeKey = key
-        setHtml('')
-        setPreviewError(null)
-        setLoading(false)
-        preview = createBbcodePreview(
-          (text) => trackerId
-            ? requestBbcodePreview(trackerId, key, text)
-            : Promise.reject(new Error('Select a destination to preview.')),
-          onPreviewChange
-        )
-      }
-      if (trackerId) preview.update(source, isEditing, ready)
-    }
-  )
-
-  onCleanup(() => preview.dispose())
+  const source = () => props.previewValue ?? props.value
+  // Brackets in titles are normal data, so tags trackers don't know are not flagged here.
+  const problems = createMemo(() => lintBbcode(source()).filter((issue) => issue.code !== 'unknown-tag'))
 
   return (
     <Field
@@ -268,42 +214,7 @@ function BbcodeDescriptionField(props: {
       </Show>
       <Show
         when={editing()}
-        fallback={
-          <Show
-            when={props.previewTrackerId}
-            fallback={
-              <div class="flex items-center gap-2 min-h-16 p-3 text-fg-muted">
-                {props.previewWaiting ? 'Waiting for tracker health checks…' : 'Select a destination to preview.'}
-              </div>
-            }
-          >
-            <Show
-              when={!loading()}
-              fallback={
-                <div class="flex items-center gap-2 min-h-16 p-3 text-fg-muted" aria-live="polite">
-                  <Spinner size="sm" />
-                  <span>Loading preview…</span>
-                </div>
-              }
-            >
-              <Show
-                when={!previewError()}
-                fallback={
-                  <Callout tone="warning">
-                    <div class="flex flex-1 items-center justify-between gap-3">
-                      <span>{previewError()}</span>
-                      <Button variant="secondary" onClick={() => preview.retry(previewSource())}>
-                        Retry
-                      </Button>
-                    </div>
-                  </Callout>
-                }
-              >
-                <div class="font-mono bbcode-preview" innerHTML={html()} />
-              </Show>
-            </Show>
-          </Show>
-        }
+        fallback={<div class="font-mono bbcode-preview" innerHTML={renderBbcode(source())} />}
       >
         <Textarea
           mono
@@ -316,6 +227,18 @@ function BbcodeDescriptionField(props: {
           onBlur={buffer.blur}
         />
       </Show>
+      <For each={problems()}>
+        {(problem) => (
+          <div
+            class={[
+              'max-w-[62ch] text-sm leading-[1.4]',
+              problem.severity === 'error' ? 'text-error' : 'text-warning'
+            ]}
+          >
+            {problem.message}
+          </div>
+        )}
+      </For>
     </Field>
   )
 }
@@ -532,22 +455,6 @@ export function UploadStep(props: {
     }
     return null
   }
-  // Prefer trackers in list order and wait for their checks rather than fall back to the next one.
-  const previewCandidate = createMemo(() =>
-    UPLOAD_TRACKER_IDS.find((id) =>
-      (upload().selectedTrackerIds ?? []).includes(id) && healthProblem(id)?.kind !== 'failed'
-    ) ?? null
-  )
-  const previewTrackerId = createMemo(() => {
-    const id = previewCandidate()
-    return id && !healthProblem(id) ? id : null
-  })
-  const previewKey = createMemo(() => {
-    const id = previewTrackerId()
-    return id ? JSON.stringify([id, props.health?.runId, props.config.trackers[id].siteUrl]) : ''
-  })
-  onCleanup(() => previewBatchers.clear())
-  const previewWaiting = createMemo(() => previewCandidate() !== null && previewTrackerId() === null)
   const derivedFromTags = createMemo(() =>
     derivedUploadFieldsFromTags(props.state.tags.proposed, {
       useUpcAsCatNo: props.config.workflow.useUpcAsCatNo
@@ -585,7 +492,6 @@ export function UploadStep(props: {
     () => uploadBlockedReason(props.state, props.config, props.health, props.healthLoading)
   )
   const submissions = createMemo(() => upload().submissions ?? [])
-  const previewReady = () => (upload().formats ?? []).length > 0
   const lossyComment = () => props.state.draft.lossyComment
   const lossySourceSuggestion = () =>
     props.state.draft.sourceMedia === 'WEB' ? props.state.metadata.selected?.url?.trim() ?? '' : ''
@@ -903,10 +809,6 @@ export function UploadStep(props: {
 
           <BbcodeDescriptionField
             label="Album description"
-            previewReady={previewReady()}
-            previewTrackerId={previewTrackerId()}
-            previewKey={previewKey()}
-            previewWaiting={previewWaiting()}
             value={upload().albumDesc ?? ''}
             rows={10}
             badge={anySelectedTrackerHasGroupId(upload()) ? 'groupId' : undefined}
@@ -974,10 +876,6 @@ export function UploadStep(props: {
             description={`${props.state.draft.sourceMedia === 'CD'
               ? 'Describe where you obtained or borrowed the disc.'
               : 'Add where you obtained these files, ideally with a link to the release.'} You can include proof without personal information in this comment.`}
-            previewReady={previewReady()}
-            previewTrackerId={previewTrackerId()}
-            previewKey={previewKey()}
-            previewWaiting={previewWaiting()}
             value={lossyComment()}
             previewValue={buildLossyMasterComment({
               comment: lossyComment(),
@@ -1035,10 +933,6 @@ export function UploadStep(props: {
                 </Show>
                 <BbcodeDescriptionField
                   label="Release description"
-                  previewReady={previewReady()}
-                  previewTrackerId={previewTrackerId()}
-                  previewKey={previewKey()}
-                  previewWaiting={previewWaiting()}
                   value={format().releaseDesc}
                   previewValue={spectralDescriptionPreview(
                     format().releaseDesc,
