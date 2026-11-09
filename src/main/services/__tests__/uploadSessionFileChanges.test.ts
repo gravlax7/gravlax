@@ -91,7 +91,6 @@ function setup() {
       getConfig: () => ({
         workflow: { confirmBeforeWrites: false },
         naming: {
-          albumDescriptionTemplateId: 'x',
           releaseFolderTemplate: '{artists} - {title} ({year}) [{source} {format}]',
           trackFileTemplate: '{trackNumber}. {title}',
           useVariousArtistsTrackFileTemplate: true,

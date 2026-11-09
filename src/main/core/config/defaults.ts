@@ -1,5 +1,6 @@
 import type { Config, SectionID } from '@shared/types/config'
 import { UPLOAD_TRACKER_IDS } from '@shared/trackers'
+import { DEFAULT_ALBUM_TEMPLATE } from '@shared/upload/albumDescription'
 
 function defaultTrackers(): Config['trackers'] {
   return Object.fromEntries(
@@ -61,12 +62,14 @@ export function defaultConfig(): Config {
       remotePath: ''
     },
     naming: {
-      albumDescriptionTemplateId: 'peachfuzz',
       releaseFolderTemplate: '{artists} - {title} ({year}) [{source} {format}]',
       trackFileTemplate: '{trackNumber}. {title}',
       useVariousArtistsTrackFileTemplate: true,
       variousArtistsTrackFileTemplate: '{trackNumber}. {artist} - {title}',
       multiDiscFolderTemplate: 'CD {discNumber}'
+    },
+    descriptions: {
+      albumTemplate: DEFAULT_ALBUM_TEMPLATE
     },
     spectral: {
       imageHost: '',
@@ -121,6 +124,9 @@ export function resetSection(cfg: Config, section: SectionID): Config {
       break
     case 'naming':
       next.naming = def.naming
+      break
+    case 'descriptions':
+      next.descriptions = def.descriptions
       break
     case 'spectral':
       next.spectral = def.spectral

@@ -6,6 +6,7 @@ import type {
   BitDepth,
   Bitrate,
   HostedCoverImage,
+  Release,
   Track,
   UploadFormatPayload,
   UploadSnapshot,
@@ -20,9 +21,10 @@ import { readFLACStreamInfo } from '@main/core/tools/flacLayout'
 import {
   albumDescMetadataFromRelease,
   generateAlbumDescription,
-  generateReleaseDescription,
+  type AlbumDescMetadata,
   type TrackDescInput
-} from '@main/core/tools/upload/descriptions'
+} from '@shared/upload/albumDescription'
+import { generateReleaseDescription } from '@main/core/tools/upload/descriptions'
 import {
   generateConversionDescription,
   generateTranscodeDescription
@@ -61,7 +63,7 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
     filePlan: s.files.apply.appliedHash ?? '',
     media: s.draft.sourceMedia,
     lossy: s.draft.lossyMaster,
-    albumDescriptionTemplateId: cfg.naming.albumDescriptionTemplateId,
+    albumTemplate: cfg.descriptions.albumTemplate,
     useUpcAsCatNo: cfg.workflow.useUpcAsCatNo,
     proposed: {
       artists: proposed.artists,
@@ -88,6 +90,23 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
   })
 }
 
+/** The open upload as album description input. Settings also previews it as a sample. */
+export async function albumDescriptionInput(
+  s: State,
+  release: Release = s.tags.proposed ?? {}
+): Promise<{ tracks: TrackDescInput[]; metadata: AlbumDescMetadata }> {
+  const tracks = await collectTrackDescInputs(
+    s.draft.workspacePath,
+    release.tracks,
+    s.files.apply.files.map((file) => file.currentPath)
+  )
+  const metadata = albumDescMetadataFromRelease(release, {
+    sourceUrl: s.metadata.selected?.url?.trim() || undefined,
+    formats: s.draft.sourceMedia || undefined
+  })
+  return { tracks, metadata }
+}
+
 export async function buildUploadSnapshot(
   s: State,
   cfg: Config,
@@ -98,19 +117,8 @@ export async function buildUploadSnapshot(
   const trackerIds = enabledTrackerOptions(cfg)
   const sourceUrl = s.metadata.selected?.url?.trim() || undefined
   const orderedTrackPaths = s.files.apply.files.map((file) => file.currentPath)
-  const trackInputs = await collectTrackDescInputs(
-    s.draft.workspacePath,
-    proposed.tracks,
-    orderedTrackPaths
-  )
-  const albumDesc = generateAlbumDescription(
-    trackInputs,
-    albumDescMetadataFromRelease(proposed, {
-      sourceUrl,
-      formats: s.draft.sourceMedia || undefined,
-      templateId: cfg.naming.albumDescriptionTemplateId
-    })
-  )
+  const { tracks: trackInputs, metadata } = await albumDescriptionInput(s)
+  const albumDesc = generateAlbumDescription(cfg.descriptions.albumTemplate, trackInputs, metadata)
   const bitDepth = inspection?.encoding === '24bit Lossless' ? 24 : 16
   const sampleRate = inspection?.sampleRate ?? 0
   const hybrid = inspection?.hybrid ?? false

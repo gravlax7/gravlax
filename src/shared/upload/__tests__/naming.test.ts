@@ -14,7 +14,6 @@ import {
 import type { Release, TranscodeOption } from '../../types/upload'
 
 const naming = {
-  albumDescriptionTemplateId: 'x',
   releaseFolderTemplate: '{artists} - {title} ({year}) [{source} {format}]',
   trackFileTemplate: '{trackNumber}. {title}',
   useVariousArtistsTrackFileTemplate: true,

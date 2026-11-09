@@ -1,9 +1,9 @@
-import type { Artist, Release } from '@shared/types/upload'
-import { albumArtistDisplayNames, normalizeArtistRole } from '@shared/tags/editor'
-import { dateYear } from '@shared/tags/dates'
-import { isMultiDisc as discNumbersAreMultiDisc } from '@shared/upload/naming'
-import { getDescriptionTemplate } from '@shared/upload/templates'
-import { renderTemplate, type TemplateContext } from '@shared/upload/templateRender'
+import {
+  formatDuration,
+  formatTrackTitle,
+  providerLabelForUrl,
+  type TrackDescInput
+} from '@shared/upload/albumDescription'
 import { lossyReportPhrase } from '@shared/upload/lossyReport'
 import {
   SPECTRAL_PLACEHOLDER,
@@ -11,31 +11,6 @@ import {
 } from '@shared/upload/spectralDescription'
 
 export { SPECTRAL_PLACEHOLDER, substituteSpectralBbcode } from '@shared/upload/spectralDescription'
-
-export interface TrackDescInput {
-  discNumber?: string
-  trackNumber?: string
-  title?: string
-  artists?: Artist[]
-  durationSeconds: number
-  bitDepth?: number
-  sampleRate?: number
-}
-
-export interface AlbumDescMetadata {
-  artists?: Artist[]
-  title?: string
-  year?: string
-  label?: string
-  catNo?: string
-  genres?: string[]
-  formats?: string
-  country?: string
-  comment?: string
-  urls?: string[]
-  sourceUrl?: string
-  templateId?: string
-}
 
 export interface ReleaseDescInput {
   bitDepth?: number
@@ -49,44 +24,6 @@ export interface ReleaseDescInput {
   tracks?: TrackDescInput[]
   includeTracklist?: boolean
   version: string
-}
-
-const KNOWN_PROVIDERS: Array<{ name: string; match: RegExp }> = [
-  { name: 'Bandcamp', match: /bandcamp\.com/i },
-  { name: 'Beatport', match: /beatport\.com/i },
-  { name: 'Deezer', match: /deezer\.com/i },
-  { name: 'Discogs', match: /discogs\.com/i },
-  { name: 'Junodownload', match: /junodownload\.com/i },
-  { name: 'MusicBrainz', match: /musicbrainz\.org/i },
-  { name: 'Qobuz', match: /qobuz\.com/i },
-  { name: 'Tidal', match: /tidal\.com/i }
-]
-
-export function formatDuration(totalSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(totalSeconds))
-  const mins = Math.floor(seconds / 60)
-  const secs = seconds % 60
-  return `${mins}:${secs.toString().padStart(2, '0')}`
-}
-
-export function padTrackNumber(value: string | undefined): string {
-  const trimmed = (value ?? '').trim()
-  if (!trimmed) return '00'
-  const asInt = Number.parseInt(trimmed, 10)
-  if (!Number.isFinite(asInt)) return trimmed.padStart(2, '0')
-  return String(asInt).padStart(2, '0')
-}
-
-export function isMultiDisc(tracks: TrackDescInput[]): boolean {
-  return discNumbersAreMultiDisc(tracks.map((t) => t.discNumber))
-}
-
-export function providerLabelForUrl(url: string): string {
-  for (const provider of KNOWN_PROVIDERS) {
-    if (provider.match.test(url)) return provider.name
-  }
-  const hostname = url.match(/^https?:\/\/(?:www\.)?([^/]+)/i)
-  return hostname?.[1] ?? url
 }
 
 export function generateSourceLinks(urls: string[] | undefined, excludeUrl?: string): string {
@@ -149,119 +86,6 @@ export function wrapTranscodeLossyComment(sourceUrl: string, comment: string): s
   const body = comment.trim()
   if (!body) return `Transcode of ${sourceUrl}\n`
   return `Transcode of ${sourceUrl}\n[hide=Lossy comment of original torrent]${body}[/hide]\n`
-}
-
-function trackNumberLabel(track: TrackDescInput, multiDisc: boolean): string {
-  if (multiDisc) {
-    return `${padTrackNumber(track.discNumber)}-${padTrackNumber(track.trackNumber)}`
-  }
-  return padTrackNumber(track.trackNumber)
-}
-
-function guestArtistNames(artists: Artist[] | undefined): string[] {
-  const names: string[] = []
-  const seen = new Set<string>()
-  for (const artist of artists ?? []) {
-    if (normalizeArtistRole(artist.role ?? '') !== 'guest') continue
-    const name = (artist.name ?? '').trim()
-    if (!name) continue
-    const key = name.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    names.push(name)
-  }
-  return names
-}
-
-export function formatTrackTitle(track: TrackDescInput): string {
-  const title = (track.title ?? '').trim() || 'Unknown Title'
-  const guests = guestArtistNames(track.artists)
-  if (guests.length === 0) return title
-  const feat = guests.map((name) => `[artist]${name}[/artist]`).join(', ')
-  return `${title} (feat. ${feat})`
-}
-
-function buildTrackRows(tracks: TrackDescInput[]): Array<Record<string, string>> {
-  const multiDisc = isMultiDisc(tracks)
-  return tracks.map((track) => {
-    const duration =
-      track.durationSeconds > 0 ? formatDuration(track.durationSeconds) : ''
-    return {
-      number: trackNumberLabel(track, multiDisc),
-      title: formatTrackTitle(track),
-      duration
-    }
-  })
-}
-
-function buildTracklist(rows: Array<Record<string, string>>): string {
-  return rows
-    .map((row) => {
-      const durationPart = row.duration ? ` [i](${row.duration})[/i]` : ''
-      return `[b]${row.number}.[/b] ${row.title}${durationPart}`
-    })
-    .join('\n')
-}
-
-export function buildAlbumDescriptionContext(
-  tracks: TrackDescInput[],
-  metadata: AlbumDescMetadata
-): TemplateContext {
-  const rows = buildTrackRows(tracks)
-  const mainArtists = albumArtistDisplayNames(metadata.artists ?? []).map((name) => name.trim())
-  const sourceUrl =
-    (metadata.sourceUrl ?? '').trim() ||
-    (metadata.urls ?? []).map((u) => u.trim()).find(Boolean) ||
-    ''
-  const year = dateYear(metadata.year)
-  const genres = (metadata.genres ?? []).map((g) => g.trim()).filter(Boolean).join(', ')
-  return {
-    artist: mainArtists.join(', '),
-    artist_bbcode: mainArtists
-      .map((name) => name.toLowerCase() === 'various artists' ? name : `[artist]${name}[/artist]`)
-      .join(' & '),
-    album: (metadata.title ?? '').trim(),
-    year,
-    label: (metadata.label ?? '').trim(),
-    catalog: (metadata.catNo ?? '').trim(),
-    genres,
-    formats: (metadata.formats ?? '').trim(),
-    country: (metadata.country ?? '').trim(),
-    tracks: rows,
-    tracklist: buildTracklist(rows),
-    source_url: sourceUrl,
-    source: sourceUrl ? providerLabelForUrl(sourceUrl) : '',
-    comment: (metadata.comment ?? '').trim()
-  }
-}
-
-export function albumDescMetadataFromRelease(
-  release: Release | undefined,
-  extras?: { sourceUrl?: string; formats?: string; country?: string; templateId?: string }
-): AlbumDescMetadata {
-  return {
-    artists: release?.artists,
-    title: release?.title,
-    year: release?.year || release?.groupYear,
-    label: release?.label,
-    catNo: release?.catNo,
-    genres: release?.genres,
-    formats: extras?.formats,
-    country: extras?.country,
-    comment: release?.comment,
-    urls: release?.urls,
-    sourceUrl: extras?.sourceUrl,
-    templateId: extras?.templateId
-  }
-}
-
-export function generateAlbumDescription(
-  tracks: TrackDescInput[],
-  metadata: AlbumDescMetadata
-): string {
-  const template = getDescriptionTemplate(metadata.templateId)
-  const context = buildAlbumDescriptionContext(tracks, metadata)
-  return renderTemplate(template.content, context)
 }
 
 export function generateReleaseDescription(input: ReleaseDescInput): string {

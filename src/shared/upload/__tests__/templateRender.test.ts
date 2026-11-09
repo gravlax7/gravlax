@@ -1,30 +1,34 @@
 import { describe, expect, it } from 'vitest'
-import { renderTemplate } from '../templateRender'
+import { parseTemplate, renderTemplate, sourceRange, type TemplateFields } from '../templateRender'
+
+const render = (src: string, ctx: Record<string, unknown>): string => renderTemplate(parseTemplate(src).nodes, ctx).text
+const errors = (src: string, fields?: TemplateFields): string[] => parseTemplate(src, fields).errors.map((e) => e.message)
+const FIELDS: TemplateFields = { names: ['album', 'year', 'label'], lists: { tracks: ['title', 'duration'] } }
 
 describe('renderTemplate', () => {
   it('interpolates variables', () => {
-    expect(renderTemplate('Hello {{ name }}!', { name: 'World' })).toBe('Hello World!')
+    expect(render('Hello {{ name }}!', { name: 'World' })).toBe('Hello World!')
   })
 
   it('renders if blocks by truthiness', () => {
-    expect(renderTemplate('{% if year %}{{ year }}{% endif %}', { year: 2020 })).toBe('2020')
-    expect(renderTemplate('{% if year %}{{ year }}{% endif %}', { year: '' })).toBe('')
-    expect(renderTemplate('{% if year %}{{ year }}{% endif %}', {})).toBe('')
+    expect(render('{% if year %}{{ year }}{% endif %}', { year: 2020 })).toBe('2020')
+    expect(render('{% if year %}{{ year }}{% endif %}', { year: '' })).toBe('')
+    expect(render('{% if year %}{{ year }}{% endif %}', {})).toBe('')
   })
 
   it('supports nested if blocks', () => {
     const tpl =
       '{% if label %}Label: {{ label }}{% if catalog %} / {{ catalog }}{% endif %}\n{% endif %}'
-    expect(renderTemplate(tpl, { label: 'Warp', catalog: 'WAP1' })).toBe('Label: Warp / WAP1\n')
-    expect(renderTemplate(tpl, { label: 'Warp' })).toBe('Label: Warp\n')
-    expect(renderTemplate(tpl, { catalog: 'WAP1' })).toBe('')
+    expect(render(tpl, { label: 'Warp', catalog: 'WAP1' })).toBe('Label: Warp / WAP1\n')
+    expect(render(tpl, { label: 'Warp' })).toBe('Label: Warp\n')
+    expect(render(tpl, { catalog: 'WAP1' })).toBe('')
   })
 
   it('merges for-loop item keys into scope', () => {
     const tpl =
       '{% for track in tracks %}[b]{{ number }}.[/b] {{ title }}\n{% endfor %}'
     expect(
-      renderTemplate(tpl, {
+      render(tpl, {
         tracks: [
           { number: '01', title: 'Intro' },
           { number: '02', title: 'Outro' }
@@ -36,7 +40,7 @@ describe('renderTemplate', () => {
   it('renders peachfuzz-style content', () => {
     const tpl =
       '[b]{{ artist_bbcode }} - {{ album }}[/b]{% if year %}\n{{ year }}{% endif %}\n\n{% for track in tracks %}[b]{{ number }}.[/b] {{ title }}{% if duration %} [i]({{ duration }})[/i]{% endif %}\n{% endfor %}\n\nMore info: [url={{ source_url }}]{{ source }}[/url]'
-    const out = renderTemplate(tpl, {
+    const out = render(tpl, {
       artist_bbcode: '[artist]Alice[/artist]',
       album: 'Demo',
       year: '2024',
@@ -52,5 +56,70 @@ describe('renderTemplate', () => {
     expect(out).toContain('[b]01.[/b] One [i](1:30)[/i]')
     expect(out).toContain('[b]02.[/b] Two (feat. [artist]Bob[/artist]) [i](0:45)[/i]')
     expect(out).toContain('[url=https://example.com/x]Example[/url]')
+  })
+
+  it('leaves out lines that hold only a block tag', () => {
+    const tpl = 'A\n{% if year %}\n  {{ year }}\n  {% endif %}\nB {% if year %}x{% endif %}\nC'
+    expect(render(tpl, { year: '2024' })).toBe('A\n  2024\nB x\nC')
+    expect(render(tpl, {})).toBe('A\nB \nC')
+    expect(render('{% endfor %}{% if a %}\nx{% endif %}', { a: true })).toBe('\nx')
+  })
+
+  it('renders the else branch', () => {
+    const tpl = '{% if label %}{{ label }}{% else %}Self-released{% endif %}'
+    expect(render(tpl, { label: 'Warp' })).toBe('Warp')
+    expect(render(tpl, {})).toBe('Self-released')
+  })
+})
+
+describe('parseTemplate', () => {
+  it('reports unclosed and stray tags with their place', () => {
+    const src = 'a\n{% if year %}{{ year }}\n{% endfor %}'
+    const { errors: found } = parseTemplate(src)
+    expect(found.map((e) => e.message)).toEqual([
+      '{% if %} is never closed with {% endif %}.',
+      '{% endfor %} has no matching {% for %}.'
+    ])
+    expect(found[0]!.start).toBe(src.indexOf('{% if'))
+    expect(errors('{{ album')).toEqual(['{{ is never closed.'])
+    expect(errors('{% if a %}{% else %}{% else %}{% endif %}')).toEqual([
+      '{% else %} must sit inside an {% if %} block, once.'
+    ])
+    expect(errors('{% include x %}')).toEqual([
+      'Unknown tag "{% include x %}". Use if, else, endif, for or endfor.'
+    ])
+  })
+
+  it('suggests a close field name', () => {
+    expect(errors('{{ albm }}', FIELDS)).toEqual(['Unknown field "albm". Did you mean "album"?'])
+    expect(errors('{{ nonsense }}', FIELDS)).toEqual(['Unknown field "nonsense".'])
+  })
+
+  it('only allows track fields inside their loop', () => {
+    expect(errors('{{ title }}', FIELDS)).toEqual(['"title" only exists inside a {% for %} loop.'])
+    expect(errors('{% for t in tracks %}{{ title }}{{ t.duration }}{% endfor %}', FIELDS)).toEqual([])
+    expect(errors('{% for t in tracks %}{{ t.titel }}{% endfor %}', FIELDS)).toEqual([
+      'Unknown field "t.titel". Did you mean "t.title"?'
+    ])
+    expect(errors('{% for t in songs %}{% endfor %}', FIELDS)).toEqual(['Unknown field "songs".'])
+  })
+})
+
+describe('renderTemplate', () => {
+  it('maps output back to the template', () => {
+    const src = 'Album: {{ album }}!'
+    const { text, map } = renderTemplate(parseTemplate(src).nodes, { album: 'Demo' })
+    expect(text).toBe('Album: Demo!')
+    expect(sourceRange(map, 1, 3)).toEqual({ start: 1, end: 3 })
+    expect(sourceRange(map, 8, 10)).toEqual({ start: 7, end: 18 })
+  })
+
+  it('lists fields that rendered empty without an if around them', () => {
+    const src = '{{ album }}{% if year %}{{ year }}{% endif %}{{ label }}{% for t in tracks %}{{ duration }}{% endfor %}'
+    const { emptyFields } = renderTemplate(parseTemplate(src).nodes, {
+      album: 'Demo',
+      tracks: [{ duration: '' }, { duration: '' }]
+    })
+    expect(emptyFields.map((f) => f.path)).toEqual(['label', 'duration'])
   })
 })

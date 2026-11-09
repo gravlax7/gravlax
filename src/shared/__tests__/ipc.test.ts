@@ -53,6 +53,7 @@ describe('IPC argument contract', () => {
 
   it('accepts an update check without renderer-supplied input', () => {
     expect(parseIpcArguments('updates:check', [])).toEqual([])
+    expect(parseIpcArguments('config:currentDescriptionSample', [])).toEqual([])
   })
 
   it('accepts safe diagnostic commands and known health check sources', () => {
@@ -208,12 +209,14 @@ function configInput(): Config {
       remotePath: ''
     },
     naming: {
-      albumDescriptionTemplateId: 'peachfuzz',
       releaseFolderTemplate: '{title}',
       trackFileTemplate: '{title}',
       useVariousArtistsTrackFileTemplate: true,
       variousArtistsTrackFileTemplate: '{artist} - {title}',
       multiDiscFolderTemplate: '{discNumber}'
+    },
+    descriptions: {
+      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}'
     },
     spectral: {
       imageHost: '',

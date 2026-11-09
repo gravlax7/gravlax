@@ -23,12 +23,13 @@ import {
 } from '../ui'
 import { blurOnEnter, hasPrimaryModifier } from '../keybinds'
 import { SalmonImportPanel } from './SalmonImportPanel'
+import { DescriptionTemplatePanel } from './DescriptionTemplatePanel'
 import {
+  FileNamingPanel,
   ImageHostsPanel,
   MetadataProvidersPanel,
   SeedboxPanel,
   SpectralsPanel,
-  TemplatesPanel,
   TrackersPanel
 } from './SettingsPanels'
 import { Field, FieldError, ToggleField } from './SettingsPrimitives'
@@ -77,6 +78,7 @@ const SECTION_ICONS: Partial<Record<PaneID, IconName>> = {
   torrentClient: 'download',
   transfer: 'external-link',
   naming: 'settings',
+  descriptions: 'bbcode',
   spectral: 'activity',
   cleanup: 'trash-2',
   workflow: 'settings'
@@ -123,6 +125,13 @@ export function SettingsScreen(props: {
       })
     }
   )
+
+  /** The template editor needs the width, so the pane list shrinks to icons. */
+  const rail = (): boolean => paneId() === 'descriptions'
+  // The search box is hidden in the rail, so a filter must not linger there.
+  createEffect(rail, (isRail) => {
+    if (isRail) setQuery('')
+  })
 
   /** Undefined on the import pane, which has no fields to render. */
   const section = createMemo(() => sections().find((s) => s.id === paneId()))
@@ -263,38 +272,54 @@ export function SettingsScreen(props: {
 
   return (
     <div class="flex flex-1 min-h-0">
-      <aside class="w-60 border-r border-border bg-surface py-4 px-2 flex flex-col gap-3 min-h-0">
-        <div class="px-2 font-bold">Settings</div>
-        <div class="relative px-1">
-          <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted flex">
-            <Icon name="search" size={14} />
-          </span>
-          <Input
-            type="search"
-            surface="surface"
-            placeholder="Search settings…"
-            value={query()}
-            onInput={(e) => setQuery(e.currentTarget.value)}
-            class="pl-8 text-sm"
-          />
-        </div>
+      <aside
+        class={[
+          'flex-none border-r border-border bg-surface py-4 px-2 flex flex-col gap-3 min-h-0 transition-[width] duration-160 ease-snappy',
+          rail() ? 'w-14' : 'w-60'
+        ]}
+      >
+        <Show when={!rail()}>
+          <div class="px-2 font-bold">Settings</div>
+          <div class="relative px-1">
+            <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted flex">
+              <Icon name="search" size={14} />
+            </span>
+            <Input
+              type="search"
+              surface="surface"
+              placeholder="Search settings…"
+              value={query()}
+              onInput={(e) => setQuery(e.currentTarget.value)}
+              class="pl-8 text-sm"
+            />
+          </div>
+        </Show>
         <div class="flex-1 overflow-auto">
           <For each={panes()}>
             {(s) => (
               <button
                 type="button"
                 onClick={() => setPaneId(s.id)}
+                title={rail() ? s.title : undefined}
+                aria-label={s.title}
                 class={[
-                  'flex w-full items-center gap-2 text-left py-2 px-2.5 border border-transparent rounded-sm transition-colors duration-120 ease-snappy',
+                  'relative flex w-full items-center gap-2 text-left py-2 px-2.5 border border-transparent rounded-sm transition-colors duration-120 ease-snappy',
+                  rail() && 'justify-center',
                   s.id === paneId()
                     ? 'bg-accent-dim text-accent font-semibold'
                     : 'bg-transparent text-fg font-normal hover:bg-hover'
                 ]}
               >
-                <Icon name={SECTION_ICONS[s.id] ?? 'settings'} size={14} />
-                <span class="flex-1">{s.title}</span>
+                <Icon name={SECTION_ICONS[s.id] ?? 'settings'} size={rail() ? 16 : 14} />
+                <Show when={!rail()}>
+                  <span class="flex-1">{s.title}</span>
+                </Show>
                 <Show when={issues().some((i) => i.section === s.id)}>
-                  <StatusWarn />
+                  <Show when={rail()} fallback={<StatusWarn />}>
+                    <span class="absolute top-0.5 right-0.5">
+                      <StatusWarn />
+                    </span>
+                  </Show>
                 </Show>
               </button>
             )}
@@ -303,7 +328,7 @@ export function SettingsScreen(props: {
       </aside>
       <section class="flex-1 flex flex-col min-w-0 min-h-0">
         <div class="pt-4 px-4">
-          <ContentFrame>
+          <ContentFrame style={rail() ? { '--content-max': '1400px' } : undefined}>
             <div class="font-bold text-xl">
               {paneTitle()}
             </div>
@@ -334,7 +359,7 @@ export function SettingsScreen(props: {
           </ContentFrame>
         </div>
         <div class="flex-1 overflow-auto p-4">
-          <ContentFrame>
+          <ContentFrame style={rail() ? { '--content-max': '1400px' } : undefined}>
             <Show
               when={section()}
               fallback={
@@ -884,10 +909,18 @@ function SectionContent(props: {
         />
       </Match>
       <Match when={props.section.id === 'naming'}>
-        <TemplatesPanel
+        <FileNamingPanel
           config={props.draft.naming}
           issues={props.issues}
           onChange={(naming) => props.onUpdate({ ...props.draft, naming })}
+        />
+      </Match>
+      <Match when={props.section.id === 'descriptions'}>
+        <DescriptionTemplatePanel
+          value={props.draft.descriptions.albumTemplate}
+          onChange={(albumTemplate) =>
+            props.onUpdate({ ...props.draft, descriptions: { albumTemplate } })
+          }
         />
       </Match>
     </Switch>

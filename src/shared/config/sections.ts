@@ -228,14 +228,8 @@ export function sections(): SectionMetadata[] {
     },
     {
       id: 'naming',
-      title: 'Templates',
+      title: 'File naming',
       fields: [
-        {
-          name: 'albumDescriptionTemplateId',
-          label: 'Album description template',
-          type: 'enum',
-          options: []
-        },
         { name: 'releaseFolderTemplate', label: 'Release folder template', description: 'Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Double braces ({{ and }}) render literal braces, so wrap a field in triple braces (for example {{{catNoOrUpc}}} or {{{label}, {catNoOrUpc}}}).', type: 'string' },
         { name: 'trackFileTemplate', label: 'Track file template', description: 'Used when the album has a single main artist. Fields: {trackNumber}, {discNumber}, {title}, {artist}', type: 'string' },
         {
@@ -247,6 +241,12 @@ export function sections(): SectionMetadata[] {
         { name: 'variousArtistsTrackFileTemplate', label: 'Various artists track file template', description: 'Used when the album is credited to Various Artists. Fields: {trackNumber}, {discNumber}, {title}, {artist}', type: 'string' },
         { name: 'multiDiscFolderTemplate', label: 'Multi-disc folder template', description: 'Fields: {discNumber}, {discTotal}', type: 'string' }
       ]
+    },
+    {
+      id: 'descriptions',
+      title: 'Description template',
+      description: 'The album description Gravlax writes for each upload. You can still edit it on the upload step.',
+      fields: [{ name: 'albumTemplate', label: 'Album description template', type: 'string' }]
     },
     {
       id: 'cleanup',

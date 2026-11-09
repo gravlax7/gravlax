@@ -174,8 +174,6 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
     case 'naming': {
       const c = cfg.naming
       switch (field) {
-        case 'albumDescriptionTemplateId':
-          return c.albumDescriptionTemplateId
         case 'releaseFolderTemplate':
           return c.releaseFolderTemplate
         case 'trackFileTemplate':
@@ -189,6 +187,9 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
       }
       break
     }
+    case 'descriptions':
+      if (field === 'albumTemplate') return cfg.descriptions.albumTemplate
+      break
     case 'spectral': {
       const c = cfg.spectral
       switch (field) {
@@ -302,11 +303,13 @@ export function setFieldString(cfg: Config, section: SectionID, field: string, v
       if (field === 'remotePath') next.transfer.remotePath = value
       break
     case 'naming':
-      if (field === 'albumDescriptionTemplateId') next.naming.albumDescriptionTemplateId = value
       if (field === 'releaseFolderTemplate') next.naming.releaseFolderTemplate = value
       if (field === 'trackFileTemplate') next.naming.trackFileTemplate = value
       if (field === 'variousArtistsTrackFileTemplate') next.naming.variousArtistsTrackFileTemplate = value
       if (field === 'multiDiscFolderTemplate') next.naming.multiDiscFolderTemplate = value
+      break
+    case 'descriptions':
+      if (field === 'albumTemplate') next.descriptions.albumTemplate = value
       break
     case 'spectral':
       if (field === 'imageHost') next.spectral.imageHost = value

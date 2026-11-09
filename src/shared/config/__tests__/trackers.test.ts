@@ -62,12 +62,14 @@ function cfgWithRedacted(tracker: TrackerConfig): Config {
       remotePath: ''
     },
     naming: {
-      albumDescriptionTemplateId: 'peachfuzz',
       releaseFolderTemplate: '{artists} - {title}',
       trackFileTemplate: '{trackNumber}. {title}',
       useVariousArtistsTrackFileTemplate: true,
       variousArtistsTrackFileTemplate: '{trackNumber}. {artist} - {title}',
       multiDiscFolderTemplate: 'Disc {discNumber}'
+    },
+    descriptions: {
+      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}'
     },
     spectral: {
       imageHost: '',

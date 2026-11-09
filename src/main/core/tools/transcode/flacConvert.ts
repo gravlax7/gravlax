@@ -4,10 +4,10 @@ import { dirname, join } from 'node:path'
 import type { BitDepth } from '@shared/types'
 import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binaries'
 import { runCommand } from '@main/core/tools/runCommand'
+import type { TrackDescInput } from '@shared/upload/albumDescription'
 import {
   generateAudioDetails,
-  SOURCE_TORRENT_PLACEHOLDER,
-  type TrackDescInput
+  SOURCE_TORRENT_PLACEHOLDER
 } from '@main/core/tools/upload/descriptions'
 import { readFLACTags } from '@main/core/tags/extract'
 import { gatherTrackAudioInfo } from './audioInfo'

@@ -68,6 +68,7 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handle('config:testImageHost', (hostId, apiKey) => testImageHostConnection(hostId, apiKey))
   handle('config:readSalmonImportSources', (options) => readSalmonImportSources(options))
+  handle('config:currentDescriptionSample', () => upload.descriptionSample())
   handle('stats:load', () => stats.get())
 
   handle('upload:setCurrentStep', (index) => upload.setCurrentStep(index))

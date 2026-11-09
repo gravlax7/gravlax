@@ -16,6 +16,7 @@ import { UPLOAD_TRACKER_IDS } from './trackers'
 import { SOURCE_MEDIA_OPTIONS } from './upload/sourceMedia'
 import type { UploadStats } from './types/stats'
 import type { SalmonImportInput } from './config/salmonImport'
+import type { DescriptionSample } from './upload/albumDescription'
 import type { UpdateCheckResult } from './types/update'
 import type {
   HealthResult,
@@ -88,6 +89,7 @@ export interface IpcInvokeMap {
     args: [{ tomlPath: string; rcloneConfPath?: string }]
     result: { ok: true; input: SalmonImportInput } | { ok: false; error: string }
   }
+  'config:currentDescriptionSample': { args: []; result: DescriptionSample | null }
   'stats:load': { args: []; result: UploadStats }
   'upload:getState': { args: []; result: UploadFlowStateJSON }
   'upload:setCurrentStep': { args: [number]; result: StepChangeResult }
@@ -242,12 +244,14 @@ const configInput: z.ZodType<Config> = z.object({
   torrentClient: torrentClientConfig,
   transfer: transferConfig,
   naming: z.object({
-    albumDescriptionTemplateId: z.string(),
     releaseFolderTemplate: z.string(),
     trackFileTemplate: z.string(),
     useVariousArtistsTrackFileTemplate: z.boolean(),
     variousArtistsTrackFileTemplate: z.string(),
     multiDiscFolderTemplate: z.string()
+  }),
+  descriptions: z.object({
+    albumTemplate: z.string()
   }),
   spectral: z.object({
     imageHost: z.string(),
@@ -296,6 +300,7 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'config:readSalmonImportSources': z.tuple([
     z.object({ tomlPath: z.string().min(1), rcloneConfPath: z.string().optional() })
   ]),
+  'config:currentDescriptionSample': noArgs,
   'stats:load': noArgs,
   'upload:getState': noArgs,
   'upload:setCurrentStep': z.tuple([stepIndex]),

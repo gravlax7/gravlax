@@ -9,6 +9,7 @@ import {
   validate
 } from '@main/core/config'
 import { mergeLoadedConfig } from '@main/core/config/store'
+import { DEFAULT_ALBUM_TEMPLATE } from '@shared/upload/albumDescription'
 
 describe('config', () => {
   it('default includes every section with expected values', () => {
@@ -17,7 +18,7 @@ describe('config', () => {
     expect(cfg.naming.trackFileTemplate).not.toBe('')
     expect(cfg.naming.useVariousArtistsTrackFileTemplate).toBe(true)
     expect(cfg.naming.variousArtistsTrackFileTemplate).toBe('{trackNumber}. {artist} - {title}')
-    expect(cfg.naming.albumDescriptionTemplateId).toBe('peachfuzz')
+    expect(cfg.descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
     expect(cfg.tools).toEqual({
       sox: '',
       flac: '',
@@ -177,6 +178,40 @@ describe('config', () => {
     const changed = setFieldBool(defaultConfig(), 'naming', 'useVariousArtistsTrackFileTemplate', false)
     expect(fieldBoolValue(changed, 'naming', 'useVariousArtistsTrackFileTemplate')).toBe(false)
     expect(resetSection(changed, 'naming').naming.useVariousArtistsTrackFileTemplate).toBe(true)
+  })
+
+  it('carries a chosen built-in description template over to the editable one', () => {
+    const ops = mergeLoadedConfig({ naming: { albumDescriptionTemplateId: 'ops' } })
+    expect(ops.descriptions.albumTemplate).toContain('[b]Label / Cat#:[/b]')
+    expect(ops.descriptions.albumTemplate).not.toContain('country')
+    expect(ops.naming).not.toHaveProperty('albumDescriptionTemplateId')
+
+    const peachfuzz = mergeLoadedConfig({ naming: { albumDescriptionTemplateId: 'peachfuzz' } })
+    expect(peachfuzz.descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
+
+    const custom = mergeLoadedConfig({
+      naming: { albumDescriptionTemplateId: 'ops' },
+      descriptions: { albumTemplate: 'mine' }
+    })
+    expect(custom.descriptions.albumTemplate).toBe('mine')
+  })
+
+  it('keeps every former built-in description template valid', () => {
+    for (const id of ['bbcode', 'plain', 'minimal', 'ops']) {
+      const cfg = mergeLoadedConfig({ naming: { albumDescriptionTemplateId: id } })
+      expect(validate(cfg).filter((issue) => issue.section === 'descriptions')).toEqual([])
+    }
+  })
+
+  it('blocks saving a description template that is broken or leaves out the tracks', () => {
+    const cfg = defaultConfig()
+    cfg.descriptions.albumTemplate = '{{ artist }} - {{ album }}{% if year %}'
+    const messages = validate(cfg)
+      .filter((issue) => issue.section === 'descriptions')
+      .map((issue) => issue.message)
+    expect(messages).toContain('{% if %} is never closed with {% endif %}.')
+    expect(messages.some((m) => m.startsWith('The tracklist is missing'))).toBe(true)
+    expect(resetSection(cfg, 'descriptions').descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
   })
 
   it('does not require the various-artists template when the toggle is off', () => {

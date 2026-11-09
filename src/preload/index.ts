@@ -45,7 +45,8 @@ const api = {
       apiKey: IpcInvokeArgs<'config:testImageHost'>[1]
     ) => invoke('config:testImageHost', hostId, apiKey),
     readSalmonImportSources: (options: IpcInvokeArgs<'config:readSalmonImportSources'>[0]) =>
-      invoke('config:readSalmonImportSources', options)
+      invoke('config:readSalmonImportSources', options),
+    currentDescriptionSample: () => invoke('config:currentDescriptionSample')
   },
   stats: {
     load: () => invoke('stats:load'),

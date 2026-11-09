@@ -18,10 +18,6 @@ import {
 import { normalizeTrackerHost } from '@shared/config/network'
 import { SPECTRAL_SELECTION_OPTIONS } from '@shared/upload/spectralIds'
 import { previewReleaseFolderTemplate } from '@shared/upload/naming'
-import {
-  descriptionTemplateName,
-  listDescriptionTemplateIds
-} from '@shared/upload/templates'
 import { ImageHostIcon } from '../components/ImageHostIcon'
 import { ProviderIcon } from '../components/ProviderIcon'
 import { TrackerIcon } from '../components/TrackerIcon'
@@ -680,7 +676,7 @@ export function SpectralsPanel(props: {
   )
 }
 
-export function TemplatesPanel(props: {
+export function FileNamingPanel(props: {
   config: NamingConfig
   issues: ValidationIssue[]
   onChange: (next: NamingConfig) => void
@@ -707,29 +703,6 @@ export function TemplatesPanel(props: {
   return (
     <div class="flex flex-col gap-5">
       <section class="flex flex-col gap-4">
-        <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Release description</h3>
-
-        <Field
-          label="Album description template"
-          compact
-          issue={issueFor('albumDescriptionTemplateId')}
-        >
-          <Select
-            surface="surface"
-            value={props.config.albumDescriptionTemplateId}
-            options={listDescriptionTemplateIds()}
-            labelFor={descriptionTemplateName}
-            class="w-full"
-            onChange={(albumDescriptionTemplateId) => patch({ albumDescriptionTemplateId })}
-          />
-        </Field>
-      </section>
-
-      <Divider />
-
-      <section class="flex flex-col gap-4">
-        <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Folder & file naming</h3>
-
         <Field
           label="Release folder template"
           for="tpl-release-folder"

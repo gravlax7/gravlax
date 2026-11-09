@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { access, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Config } from '@shared/types/config'
+import type { DescriptionSample } from '@shared/upload/albumDescription'
 import type { WorkspaceInfo } from '@shared/ipc'
 import type {
   MetadataSelection,
@@ -18,6 +19,7 @@ import type {
   UploadTrackerId
 } from '@shared/types'
 import {
+  albumDescriptionInput,
   clearMetadataSelection,
   clearFileChecks,
   clearTagsRelease,
@@ -288,6 +290,13 @@ export class UploadSession {
         !trackerHealthStore.ready(cfg, id)) {
       throw new Error(`${trackerName(id)} is not selected or its health checks have not passed.`)
     }
+  }
+
+  /** The open upload as a description template sample, once it has tags. */
+  async descriptionSample(): Promise<DescriptionSample | null> {
+    const release = this.state.tags.proposed ?? this.state.tags.current
+    if (!this.state.draft.workspacePath || !release?.tracks?.length) return null
+    return { id: 'current', name: 'Current upload', ...(await albumDescriptionInput(this.state, release)) }
   }
 
   cancelAll(): void {

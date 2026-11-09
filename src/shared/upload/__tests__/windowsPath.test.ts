@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import { buildFilesRenamePlan } from '../naming'
 
 const naming = {
-  albumDescriptionTemplateId: 'x',
   releaseFolderTemplate: '{title}',
   trackFileTemplate: '{title}',
   useVariousArtistsTrackFileTemplate: false,
