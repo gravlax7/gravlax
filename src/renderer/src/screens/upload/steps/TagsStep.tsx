@@ -45,10 +45,9 @@ export function TagsStep(props: {
   editArtists: Artist[]
   onStartEdit: (field: string, trackIndex?: number) => void
   onCancelEdit: () => void
-  onCommitEdit: () => void
+  onCommitEdit: (value?: string) => void
   onEditValueChange: (value: string) => void
   onEditArtist: (action: ArtistEditAction) => void
-  onFieldBlur: () => void
   focusFieldEditor: (el: HTMLInputElement | HTMLTextAreaElement) => void
   onReload: () => void
 }) {
@@ -304,7 +303,6 @@ export function TagsStep(props: {
                                   onEditValueChange={props.onEditValueChange}
                                   onEditArtist={props.onEditArtist}
                                   onCommitEdit={props.onCommitEdit}
-                                  onFieldBlur={props.onFieldBlur}
                                   focusFieldEditor={props.focusFieldEditor}
                                 />
                               </Show>
@@ -452,7 +450,6 @@ export function TagsStep(props: {
                                             onEditValueChange={props.onEditValueChange}
                                             onEditArtist={props.onEditArtist}
                                             onCommitEdit={props.onCommitEdit}
-                                            onFieldBlur={props.onFieldBlur}
                                             focusFieldEditor={props.focusFieldEditor}
                                           />
                                         </Show>
@@ -797,8 +794,7 @@ function FieldEditor(props: {
   editArtists: Artist[]
   onEditValueChange: (value: string) => void
   onEditArtist: (action: ArtistEditAction) => void
-  onCommitEdit: () => void
-  onFieldBlur: () => void
+  onCommitEdit: (value?: string) => void
   focusFieldEditor: (el: HTMLInputElement | HTMLTextAreaElement) => void
 }) {
   return (
@@ -816,11 +812,11 @@ function FieldEditor(props: {
                   ref={props.focusFieldEditor}
                   value={props.editValue}
                   onInput={(event) => props.onEditValueChange(event.currentTarget.value)}
-                  onBlur={props.onFieldBlur}
+                  onBlur={(event) => props.onCommitEdit(event.currentTarget.value)}
                   onKeyDown={(event) => {
                     if (event.key === 'Enter') {
                       event.preventDefault()
-                      props.onCommitEdit()
+                      props.onCommitEdit(event.currentTarget.value)
                     }
                   }}
                 />
@@ -832,11 +828,11 @@ function FieldEditor(props: {
                 rows={Math.max(3, props.editValue.split('\n').length)}
                 value={props.editValue}
                 onInput={(event) => props.onEditValueChange(event.currentTarget.value)}
-                onBlur={props.onFieldBlur}
+                onBlur={(event) => props.onCommitEdit(event.currentTarget.value)}
                 onKeyDown={(event) => {
                   if (event.key === 'Enter' && !event.shiftKey) {
                     event.preventDefault()
-                    props.onCommitEdit()
+                    props.onCommitEdit(event.currentTarget.value)
                   }
                 }}
               />
@@ -847,10 +843,7 @@ function FieldEditor(props: {
             value={props.editValue}
             options={[...STANDARD_RELEASE_TYPES]}
             class="tags-release-type-select"
-            onChange={(value) => {
-              props.onEditValueChange(value)
-              props.onCommitEdit()
-            }}
+            onChange={(value) => props.onCommitEdit(value)}
           />
         </Show>
       }
@@ -858,8 +851,8 @@ function FieldEditor(props: {
       <ArtistsEditor
         artists={props.editArtists}
         onEdit={props.onEditArtist}
-        onCommit={props.onCommitEdit}
-        onFieldBlur={props.onFieldBlur}
+        onCommit={() => props.onCommitEdit()}
+        onFieldBlur={() => props.onCommitEdit()}
       />
     </Show>
   )

@@ -254,8 +254,6 @@ export function UploadScreen(props: {
     setEditingTrackIndex(null)
   }
 
-  let suppressFieldBlur = false
-
   const editArtist = (action: ArtistEditAction): void => {
     setEditArtistRows((rows) => {
       switch (action.type) {
@@ -292,15 +290,14 @@ export function UploadScreen(props: {
     })
   }
 
-  const commitFieldEdit = (suppressBlur = true): void => {
+  const commitFieldEdit = (explicitValue?: string): void => {
     const field = editingField()
     if (!field) return
     if (field === FIELD_ARTISTS && !hasNamedMainArtist(editArtists())) return
-    suppressFieldBlur = suppressBlur
     const trackIndex = editingTrackIndex()
     const value = field === FIELD_ARTISTS
       ? formatArtists(sortArtists(editArtists())).join('\n')
-      : editValue()
+      : (explicitValue ?? editValue())
     let next =
       trackIndex == null
         ? setFieldEditorValue(props.state.tags.proposed ?? {}, field, value)
@@ -320,14 +317,6 @@ export function UploadScreen(props: {
     void window.gravlax.upload.updateTagsProposed(snapshot(next))
     setEditingField(null)
     setEditingTrackIndex(null)
-  }
-
-  const onFieldBlur = (): void => {
-    if (suppressFieldBlur) {
-      suppressFieldBlur = false
-      return
-    }
-    commitFieldEdit(false)
   }
 
   const focusFieldEditor = (el: HTMLInputElement | HTMLTextAreaElement): void => {
@@ -491,7 +480,6 @@ export function UploadScreen(props: {
               onCommitEdit={commitFieldEdit}
               onEditValueChange={setEditValue}
               onEditArtist={editArtist}
-              onFieldBlur={onFieldBlur}
               focusFieldEditor={focusFieldEditor}
               onReload={() => {
                 cancelFieldEdit()
