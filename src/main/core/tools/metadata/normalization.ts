@@ -1,4 +1,5 @@
 import type { Artist, Release, Track } from '@shared/types'
+import type { StandardReleaseType } from '@shared/upload/releaseTypes'
 import {
   artistNameKey,
   deriveAlbumArtist,
@@ -9,7 +10,7 @@ import {
 
 const NONE_CATNO = new Set(['none', '[none]', '(none)', 'n/a', '[n/a]', '(n/a)'])
 
-const RELEASE_TYPE_MAP: Record<string, string> = {
+const RELEASE_TYPE_MAP: Record<string, StandardReleaseType> = {
   album: 'Album',
   ep: 'EP',
   single: 'Single',
@@ -17,8 +18,8 @@ const RELEASE_TYPE_MAP: Record<string, string> = {
   anthology: 'Anthology',
   soundtrack: 'Soundtrack',
   remix: 'Remix',
-  'live album': 'Live Album',
-  live: 'Live Album',
+  'live album': 'Live album',
+  live: 'Live album',
   interview: 'Interview',
   'dj-mix': 'DJ Mix',
   'dj mix': 'DJ Mix',
@@ -26,7 +27,7 @@ const RELEASE_TYPE_MAP: Record<string, string> = {
   mixtape: 'Mixtape'
 }
 
-export function mapReleaseTypeToken(value: string): string {
+export function mapReleaseTypeToken(value: string): StandardReleaseType | '' {
   const normalized = value.trim().toLowerCase()
   if (!normalized) return ''
   return RELEASE_TYPE_MAP[normalized] ?? ''
@@ -88,7 +89,11 @@ export function finalizeNormalizedRelease(release: Release): Release {
   return next
 }
 
-export function inferReleaseType(providerType: string, title: string, trackCount: number): string {
+export function inferReleaseType(
+  providerType: string,
+  title: string,
+  trackCount: number
+): StandardReleaseType {
   const mapped = mapReleaseTypeToken(providerType)
   if (mapped) return mapped
   const tracks: Track[] = Array.from({ length: Math.max(0, trackCount) }, (_, index) => ({
@@ -151,7 +156,10 @@ function mergeReleaseArtists(existing: Artist[], tracks: Track[]): Artist[] {
   return artists
 }
 
-function determineReleaseType(release: Release): { title: string; releaseType: string } {
+function determineReleaseType(release: Release): {
+  title: string
+  releaseType: StandardReleaseType
+} {
   let title = release.title ?? ''
   const tracks = release.tracks ?? []
   const numTracks = tracks.length
@@ -203,7 +211,7 @@ function determineReleaseType(release: Release): { title: string; releaseType: s
     return { title, releaseType: 'Compilation' }
   }
   if (/\blive\b/i.test(title)) {
-    return { title, releaseType: 'Live Album' }
+    return { title, releaseType: 'Live album' }
   }
   return { title, releaseType: providerType || 'Album' }
 }

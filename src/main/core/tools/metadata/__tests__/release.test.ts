@@ -213,7 +213,7 @@ describe('normalizeProviderRelease artists', () => {
       ''
     )
 
-    expect(release.releaseType).toBe('Live Album')
+    expect(release.releaseType).toBe('Live album')
     expect(release.year).toBe('2020-01-01')
     expect(release.groupYear).toBe('2019-05-01')
   })

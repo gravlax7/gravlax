@@ -20,6 +20,8 @@ export const STANDARD_RELEASE_TYPES = [
   'Unknown'
 ] as const
 
+export type StandardReleaseType = (typeof STANDARD_RELEASE_TYPES)[number]
+
 export const REDACTED_RELEASE_TYPES: Record<string, number> = {
   Album: 1,
   Soundtrack: 3,
