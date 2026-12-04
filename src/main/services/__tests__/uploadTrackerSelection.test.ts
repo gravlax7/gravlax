@@ -31,25 +31,26 @@ describe('health-based destination selection', () => {
     expect(reconcileUploadTrackerSelection({ phase: 'ready', selectedTrackerIds: ['orpheus'] }, cfg).selectedTrackerIds).toEqual(['orpheus'])
   })
 
-  it('does not reuse a passing result after credentials change', () => {
+  it('drops only the result whose credential changed', () => {
     const cfg = defaultConfig()
     cfg.trackers.redacted.enabled = true
     trackerHealthStore.recordResult(cfg, 'redacted', rows('redacted', 'available', 'available'))
     expect(trackerHealthStore.ready(cfg, 'redacted')).toBe(true)
     cfg.trackers.redacted.apiKey = 'new key'
     expect(trackerHealthStore.ready(cfg, 'redacted')).toBe(false)
+    expect(trackerHealthStore.rows(cfg, 'redacted').map((row) => row.id)).toEqual(['trackers:redacted:session'])
+    cfg.trackers.redacted.siteUrl = 'other.example'
     expect(trackerHealthStore.rows(cfg, 'redacted')).toEqual([])
   })
 
   it('ignores an older check that finishes after a newer one', () => {
     const cfg = defaultConfig()
     cfg.trackers.redacted.enabled = true
-    const old = trackerHealthStore.begin(cfg, 'redacted')
-    const current = trackerHealthStore.begin(cfg, 'redacted')
-    for (const row of rows('redacted', 'available', 'available')) {
-      trackerHealthStore.record(cfg, 'redacted', current, row)
-    }
-    trackerHealthStore.record(cfg, 'redacted', old, rows('redacted', 'failing', 'failing')[0]!)
+    const old = trackerHealthStore.begin(cfg, 'redacted', 'api')
+    const current = trackerHealthStore.begin(cfg, 'redacted', 'api')
+    trackerHealthStore.recordResult(cfg, 'redacted', rows('redacted', 'available', 'available').slice(1))
+    trackerHealthStore.record(cfg, 'redacted', 'api', current, rows('redacted', 'available', 'available')[0]!)
+    trackerHealthStore.record(cfg, 'redacted', 'api', old, rows('redacted', 'failing', 'failing')[0]!)
     expect(trackerHealthStore.ready(cfg, 'redacted')).toBe(true)
   })
 

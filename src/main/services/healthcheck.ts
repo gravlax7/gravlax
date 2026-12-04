@@ -1,6 +1,7 @@
 import type { Config } from '@shared/types/config'
 import type { HealthResult, HealthRow } from '@shared/types'
-import { trackerHealthRowId, validateToolHealth } from '@shared/upload/validation'
+import { trackerHealthRowId, validateToolHealth, type TrackerAuthMode } from '@shared/upload/validation'
+import type { UploadTrackerId } from '@shared/trackers'
 import {
   automaticToolResolver,
   type ToolId,
@@ -13,8 +14,12 @@ import { healthcheckTrackers, trackerHealthRowsReady } from '@main/core/tools/tr
 import { createQBittorrentClient } from '@main/core/tools/torrentClient'
 import { testSftpConnection } from '@main/core/tools/transfer'
 import { canEnableRedactedImageHost } from '@shared/config/trackers'
+import { trackerHealthStore } from './trackerHealthStore'
 
 export type HealthRowReporter = (row: HealthRow) => void
+type RowFilter = (rowId: string) => boolean
+
+const everyRow: RowFilter = () => true
 
 const BINARY_CHECKS: Array<{
   id: ToolId
@@ -55,6 +60,43 @@ const BINARY_CHECKS: Array<{
 
 let nextHealthcheckRunId = 0
 let lastHealthResult: HealthResult | null = null
+/** The settings each finished row was checked with. Tracker rows keep theirs in trackerHealthStore. */
+const checkedSettings = new Map<string, string>()
+
+/** The settings a health row depends on, or undefined when it has no known row. */
+function rowSettings(cfg: Config, rowId: string): string | undefined {
+  const [kind, name] = rowId.split(':')
+  if (kind === 'seedbox') return JSON.stringify(cfg.transfer)
+  if (kind === 'torrentClient') {
+    const t = cfg.torrentClient
+    return JSON.stringify([
+      t.enabled, t.url, t.allowInsecureHTTP, t.useApiKey, t.apiKey,
+      t.username, t.password, t.basicAuthUsername, t.basicAuthPassword
+    ])
+  }
+  if (kind === 'img') return JSON.stringify(cfg.imageHosts[name as keyof Config['imageHosts']])
+  if (kind === 'bin') return JSON.stringify(cfg.tools[name as ToolId])
+  if (kind === 'meta') {
+    const definition = providerDefinitions(cfg).find((candidate) => candidate.name === name)
+    if (definition) {
+      return JSON.stringify([definition.settings, cfg.metadataProviders.requestTimeoutSeconds])
+    }
+  }
+  return undefined
+}
+
+/** Rows from the last run whose result still holds for these settings. */
+function rowsStillValid(cfg: Config): HealthRow[] {
+  return (lastHealthResult?.rows ?? []).filter((row) => {
+    if (row.status === 'checking') return false
+    const [kind, id, mode] = row.id.split(':')
+    if (kind === 'trackers') {
+      return trackerHealthStore.complete(cfg, id as UploadTrackerId, mode as TrackerAuthMode)
+    }
+    const settings = rowSettings(cfg, row.id)
+    return settings !== undefined && checkedSettings.get(row.id) === settings
+  })
+}
 
 export function publishPreSubmitTrackerHealth(cfg: Config, trackerRows: readonly HealthRow[]): HealthResult {
   const rows = new Map((lastHealthResult?.rows ?? []).map((row) => [row.id, row]))
@@ -81,24 +123,36 @@ export async function runHealthcheck(
   let publishing = false
 
   const snapshot = (): HealthResult => {
-    const allRows = order.map((id) => ({ ...rows.get(id)! }))
+    const allRows = order.filter((id) => rows.has(id)).map((id) => ({ ...rows.get(id)! }))
     const result = { runId, overview: overviewFor(cfg, allRows), rows: allRows }
     if (!lastHealthResult || result.runId >= lastHealthResult.runId) lastHealthResult = result
     return result
   }
 
   const report: HealthRowReporter = (row) => {
-    if (!rows.has(row.id)) order.push(row.id)
+    if (!order.includes(row.id)) order.push(row.id)
     rows.set(row.id, row)
+    const settings = rowSettings(cfg, row.id)
+    if (row.status !== 'checking' && settings !== undefined) checkedSettings.set(row.id, settings)
     if (publishing) onUpdate?.(snapshot())
   }
 
+  // A settings save re-checks only the rows whose settings changed.
+  let want = everyRow
+  if (source === 'settings-save') {
+    order.push(...(lastHealthResult?.rows ?? []).map((row) => row.id))
+    const valid = rowsStillValid(cfg)
+    for (const row of valid) report(row)
+    const validIds = new Set(valid.map((row) => row.id))
+    want = (rowId) => !validIds.has(rowId)
+  }
+
   const tasks = [
-    healthcheckTrackers(cfg, undefined, source, report),
-    healthcheckSeed(cfg, report),
-    healthcheckImageHosts(cfg, report),
-    healthcheckMetadata(cfg, report),
-    healthcheckTools(tools, report)
+    healthcheckTrackers(cfg, undefined, source, report, want),
+    healthcheckSeed(cfg, report, want),
+    healthcheckImageHosts(cfg, report, want),
+    healthcheckMetadata(cfg, report, want),
+    healthcheckTools(tools, report, want)
   ]
   publishing = true
   onUpdate?.(snapshot())
@@ -124,8 +178,12 @@ function overviewFor(cfg: Config, rows: HealthRow[]): string {
     : 'Not ready to upload.'
 }
 
-async function healthcheckMetadata(cfg: Config, onRow?: HealthRowReporter): Promise<HealthRow[]> {
-  const definitions = providerDefinitions(cfg)
+async function healthcheckMetadata(
+  cfg: Config,
+  onRow?: HealthRowReporter,
+  want = everyRow
+): Promise<HealthRow[]> {
+  const definitions = providerDefinitions(cfg).filter((definition) => want(`meta:${definition.name}`))
   const providers = createProviders(cfg)
   const byName = new Map(providers.map((p) => [p.name, p]))
   for (const definition of definitions) {
@@ -184,9 +242,11 @@ export async function assertToolHealth(
 
 export async function healthcheckTools(
   tools: ToolResolver,
-  onRow?: HealthRowReporter
+  onRow?: HealthRowReporter,
+  want = everyRow
 ): Promise<HealthRow[]> {
-  for (const binary of BINARY_CHECKS) {
+  const checks = BINARY_CHECKS.filter((binary) => want(`bin:${binary.id}`))
+  for (const binary of checks) {
     onRow?.({
       id: `bin:${binary.id}`,
       name: binary.name,
@@ -199,7 +259,7 @@ export async function healthcheckTools(
   }
 
   const rows: HealthRow[] = []
-  for (const binary of BINARY_CHECKS) {
+  for (const binary of checks) {
     const resolution = await tools.resolve(binary.id, { refresh: true })
     if (resolution.status === 'missing') {
       const row: HealthRow = {
@@ -264,7 +324,18 @@ export async function healthcheckTools(
   return rows
 }
 
-async function healthcheckSeed(cfg: Config, onRow?: HealthRowReporter): Promise<HealthRow[]> {
+async function healthcheckSeed(
+  cfg: Config,
+  onRow?: HealthRowReporter,
+  want = everyRow
+): Promise<HealthRow[]> {
+  return Promise.all([
+    ...(want('seedbox') ? [healthcheckSeedbox(cfg, onRow)] : []),
+    ...(want('torrentClient') ? [healthcheckTorrentClient(cfg, onRow)] : [])
+  ])
+}
+
+async function healthcheckSeedbox(cfg: Config, onRow?: HealthRowReporter): Promise<HealthRow> {
   const seedbox: HealthRow = {
     id: 'seedbox',
     name: 'Seedbox',
@@ -272,16 +343,7 @@ async function healthcheckSeed(cfg: Config, onRow?: HealthRowReporter): Promise<
     status: cfg.transfer.enabled ? 'checking' : 'disabled',
     detail: cfg.transfer.enabled ? 'Checking…' : 'Disabled (local seeding)'
   }
-  const torrentClient: HealthRow = {
-    id: 'torrentClient',
-    name: 'Torrent Client',
-    group: 'Seeding',
-    status: cfg.torrentClient.enabled ? 'checking' : 'disabled',
-    detail: cfg.torrentClient.enabled ? 'Checking…' : 'Disabled'
-  }
-  onRow?.(seedbox)
-  onRow?.(torrentClient)
-
+  onRow?.({ ...seedbox })
   if (cfg.transfer.enabled) {
     try {
       await withTimeout(testSftpConnection(cfg.transfer), 5000)
@@ -293,7 +355,18 @@ async function healthcheckSeed(cfg: Config, onRow?: HealthRowReporter): Promise<
     }
   }
   onRow?.(seedbox)
+  return seedbox
+}
 
+async function healthcheckTorrentClient(cfg: Config, onRow?: HealthRowReporter): Promise<HealthRow> {
+  const torrentClient: HealthRow = {
+    id: 'torrentClient',
+    name: 'Torrent Client',
+    group: 'Seeding',
+    status: cfg.torrentClient.enabled ? 'checking' : 'disabled',
+    detail: cfg.torrentClient.enabled ? 'Checking…' : 'Disabled'
+  }
+  onRow?.({ ...torrentClient })
   if (cfg.torrentClient.enabled) {
     try {
       const client = createQBittorrentClient(cfg.torrentClient)
@@ -306,8 +379,7 @@ async function healthcheckSeed(cfg: Config, onRow?: HealthRowReporter): Promise<
     }
   }
   onRow?.(torrentClient)
-
-  return [seedbox, torrentClient]
+  return torrentClient
 }
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {

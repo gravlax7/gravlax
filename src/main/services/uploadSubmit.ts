@@ -106,7 +106,7 @@ export async function runSubmissions(options: RunSubmissionsOptions): Promise<vo
     }
 
     try {
-      await tracker.client.authenticate(signal)
+      await tracker.client.ensureAuthenticated(signal)
     } catch (err) {
       const message = errorText(err)
       for (const sub of pending) {

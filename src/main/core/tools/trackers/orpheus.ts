@@ -11,8 +11,13 @@ import type {
 export { ORPHEUS_RELEASE_TYPES }
 
 export const ORPHEUS_RATE_LIMITS: TrackerRateLimits = {
-  session: { maxRequests: 5, windowMs: 10_000 },
-  apiKey: { maxRequests: 5, windowMs: 10_000 }
+  windowMs: 10_000,
+  maxRequests: { session: 5, apiKey: 5 },
+  // From $LimitedPages in Orpheus's sections/ajax/index.php, for the actions gravlax sends.
+  ajax: {
+    browse: { maxRequests: 5, windowMs: 10_000 },
+    torrentgroup: { maxRequests: 15, windowMs: 60_000 }
+  }
 }
 
 export class OrpheusClient extends GazelleClient {

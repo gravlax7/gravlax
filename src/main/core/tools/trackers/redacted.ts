@@ -12,8 +12,8 @@ import type {
 export { REDACTED_RELEASE_TYPES }
 
 export const REDACTED_RATE_LIMITS: TrackerRateLimits = {
-  session: { maxRequests: 5, windowMs: 10_000 },
-  apiKey: { maxRequests: 10, windowMs: 10_000 }
+  windowMs: 10_000,
+  maxRequests: { session: 5, apiKey: 10 }
 }
 
 export class RedactedClient extends GazelleClient {

@@ -23,7 +23,7 @@ vi.mock('@main/core/tools/trackers', () => ({
       id: 'redacted',
       client: {
         announce: 'https://announce.example/secret',
-        authenticate: mocks.authenticate,
+        ensureAuthenticated: mocks.authenticate,
         torrentUrl: (torrentId: number) =>
           `https://redacted.example/torrents.php?torrentid=${torrentId}`,
         groupUrl: (groupId: number) => `https://redacted.example/torrents.php?id=${groupId}`

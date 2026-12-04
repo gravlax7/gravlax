@@ -14,9 +14,12 @@ function providersWithHealthcheck(providers: readonly ImageHostProvider[]) {
 
 export async function healthcheckImageHosts(
   cfg: Config,
-  onRow?: (row: HealthRow) => void
+  onRow?: (row: HealthRow) => void,
+  want: (rowId: string) => boolean = () => true
 ): Promise<HealthRow[]> {
-  const providers = providersWithHealthcheck(imageHostProviders)
+  const providers = providersWithHealthcheck(imageHostProviders).filter(({ healthTarget }) =>
+    want(`img:${healthTarget(cfg).id}`)
+  )
 
   for (const { healthTarget } of providers) {
     const host = healthTarget(cfg)

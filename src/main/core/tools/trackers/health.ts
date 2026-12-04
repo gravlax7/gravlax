@@ -23,7 +23,8 @@ export async function healthcheckTrackers(
   cfg: Config,
   trackerIds?: readonly UploadTrackerId[],
   source: TrackerHealthSource = 'other',
-  onRow?: (row: HealthRow) => void
+  onRow?: (row: HealthRow) => void,
+  want: (rowId: string) => boolean = () => true
 ): Promise<HealthRow[]> {
   const runId = ++nextHealthRunId
   const selected = trackerIds ? new Set(trackerIds) : null
@@ -32,29 +33,25 @@ export async function healthcheckTrackers(
 
   const groups = await Promise.all(
     definitions.map(async (definition) => {
-      if (source === 'settings-save' && trackerHealthStore.complete(cfg, definition.id)) {
-        const cached = trackerHealthStore.rows(cfg, definition.id)
-        cached.forEach((row) => onRow?.(row))
-        return cached
-      }
-      const revision = trackerHealthStore.begin(cfg, definition.id)
-      const tracker = byId.get(definition.id)
-      for (const mode of TRACKER_AUTH_MODES) {
+      const modes = TRACKER_AUTH_MODES.filter((mode) => want(trackerHealthRowId(definition.id, mode)))
+      const revisions = new Map(modes.map((mode) => {
+        const revision = trackerHealthStore.begin(cfg, definition.id, mode)
         const row = pendingTrackerRow(definition, mode)
-        trackerHealthStore.record(cfg, definition.id, revision, row)
+        trackerHealthStore.record(cfg, definition.id, mode, revision, row)
         onRow?.(row)
-      }
+        return [mode, revision] as const
+      }))
       const rows: HealthRow[] = []
-      for (const mode of TRACKER_AUTH_MODES) {
+      for (const [mode, revision] of revisions) {
         const row = await checkTrackerAuthentication({
           cfg,
           definition,
-          tracker,
+          tracker: byId.get(definition.id),
           mode,
           runId,
           source
         })
-        trackerHealthStore.record(cfg, definition.id, revision, row)
+        trackerHealthStore.record(cfg, definition.id, mode, revision, row)
         onRow?.(row)
         rows.push(row)
       }

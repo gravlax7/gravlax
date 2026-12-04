@@ -117,63 +117,74 @@ export function authHeaders(options: {
   return headers
 }
 
-export class RateLimiter {
-  private timestamps: number[] = []
+/** How long to stop sending after the tracker says we sent too much. Orpheus's longest window is 60 s. */
+const RATE_LIMIT_COOLDOWN_MS = 60_000
+/** The tracker receives a request a little after we send it, so its windows end later than ours. */
+const WINDOW_MARGIN_MS = 1000
 
-  constructor(
-    private readonly maxRequests: number,
-    private readonly windowMs: number
-  ) {}
+/**
+ * One budget per tracker site. Trackers count requests per user, so API key
+ * and session cookie requests draw from the same budget.
+ */
+export class SiteRateLimiter {
+  private sent: number[] = []
+  private ajaxWindowEnd = 0
+  private ajaxCount = 0
+  private blockedUntil = 0
 
-  async acquire(signal?: AbortSignal): Promise<void> {
+  constructor(private readonly limits: TrackerRateLimits) {}
+
+  async acquire(auth: 'apiKey' | 'session', action?: string, signal?: AbortSignal): Promise<void> {
+    const windowMs = this.limits.windowMs + WINDOW_MARGIN_MS
+    const maxRequests = this.limits.maxRequests[auth]
+    const ajax = action ? this.limits.ajax?.[action] : undefined
     for (;;) {
       if (signal?.aborted) throw abortReason(signal)
       const now = Date.now()
-      this.timestamps = this.timestamps.filter((t) => now - t < this.windowMs)
-      if (this.timestamps.length < this.maxRequests) {
-        this.timestamps.push(now)
+      if (now < this.blockedUntil) {
+        const seconds = Math.ceil((this.blockedUntil - now) / 1000)
+        throw new TrackerRequestError(`Rate limited by the tracker. Try again in ${seconds} s.`)
+      }
+      this.sent = this.sent.filter((t) => now - t < windowMs)
+      let waitMs = 0
+      if (this.sent.length >= maxRequests) {
+        waitMs = windowMs - (now - this.sent[this.sent.length - maxRequests]!)
+      }
+      if (ajax && now < this.ajaxWindowEnd && this.ajaxCount >= ajax.maxRequests) {
+        waitMs = Math.max(waitMs, this.ajaxWindowEnd - now)
+      }
+      if (waitMs <= 0) {
+        this.sent.push(now)
+        if (ajax) {
+          if (now >= this.ajaxWindowEnd) {
+            this.ajaxWindowEnd = now + ajax.windowMs + WINDOW_MARGIN_MS
+            this.ajaxCount = 0
+          }
+          this.ajaxCount++
+        }
         return
       }
-      const waitMs = this.windowMs - (now - this.timestamps[0]!) + 1
-      await sleep(Math.max(1, waitMs), signal)
+      await sleep(waitMs, signal)
     }
   }
 
-  reset(): void {
-    this.timestamps = []
-  }
-
-  get pendingCount(): number {
-    const now = Date.now()
-    return this.timestamps.filter((t) => now - t < this.windowMs).length
+  block(ms: number): void {
+    this.blockedUntil = Math.max(this.blockedUntil, Date.now() + ms)
   }
 }
 
-interface SiteRateLimiters {
-  session: RateLimiter
-  apiKey: RateLimiter
+interface Account {
+  authkey: string
+  passkey: string
 }
 
-const rateLimitersBySite = new Map<string, SiteRateLimiters>()
+const rateLimitersBySite = new Map<string, SiteRateLimiter>()
+/** Saves an index call for every new client built from the same credentials. */
+const accountsByCredentials = new Map<string, Account>()
 
-function rateLimitersForSite(siteUrl: string, rateLimits: TrackerRateLimits): SiteRateLimiters {
-  const key = siteUrl
-  const existing = rateLimitersBySite.get(key)
-  if (existing) return existing
-  const created: SiteRateLimiters = {
-    session: new RateLimiter(rateLimits.session.maxRequests, rateLimits.session.windowMs),
-    apiKey: new RateLimiter(rateLimits.apiKey.maxRequests, rateLimits.apiKey.windowMs)
-  }
-  rateLimitersBySite.set(key, created)
-  return created
-}
-
-export function resetTrackerRateLimiter(): void {
-  for (const limiters of rateLimitersBySite.values()) {
-    limiters.session.reset()
-    limiters.apiKey.reset()
-  }
+export function resetTrackerClients(): void {
   rateLimitersBySite.clear()
+  accountsByCredentials.clear()
 }
 
 function assertHTTPSURL(url: string, label: string): void {
@@ -192,10 +203,7 @@ export class GazelleClient {
   private readonly userAgent: string
   private readonly trackerId: string
   private readonly beforeRequest?: () => void
-  private readonly rateLimiters: SiteRateLimiters
-  private authkey: string | null = null
-  private passkey: string | null = null
-  private authenticated = false
+  private readonly rateLimiter: SiteRateLimiter
 
   constructor(options: GazelleClientOptions) {
     const siteHost = normalizeTrackerHost(options.siteUrl)
@@ -217,14 +225,28 @@ export class GazelleClient {
     this.userAgent = options.userAgent ?? GAZELLE_USER_AGENT
     this.trackerId = options.trackerId ?? 'unknown'
     this.beforeRequest = options.beforeRequest
-    this.rateLimiters = rateLimitersForSite(this.siteUrl, options.rateLimits)
+    let rateLimiter = rateLimitersBySite.get(this.siteUrl)
+    if (!rateLimiter) {
+      rateLimiter = new SiteRateLimiter(options.rateLimits)
+      rateLimitersBySite.set(this.siteUrl, rateLimiter)
+    }
+    this.rateLimiter = rateLimiter
+  }
+
+  private get accountKey(): string {
+    return JSON.stringify([this.siteUrl, this.apiKey, this.sessionCookie])
+  }
+
+  private get account(): Account | undefined {
+    return accountsByCredentials.get(this.accountKey)
   }
 
   get announce(): string {
-    if (!this.passkey) {
+    const passkey = this.account?.passkey
+    if (!passkey) {
       throw new TrackerRequestError('not authenticated: passkey unavailable')
     }
-    return `${this.announceUrl}/${this.passkey}/announce`
+    return `${this.announceUrl}/${passkey}/announce`
   }
 
   requestUrl(id: number): string {
@@ -241,9 +263,7 @@ export class GazelleClient {
 
   async authenticate(signal?: AbortSignal): Promise<GazelleIndexResponse> {
     const acctinfo = await this.index(true, signal)
-    this.authkey = acctinfo.authkey
-    this.passkey = acctinfo.passkey
-    this.authenticated = true
+    this.saveAccount(acctinfo)
     return acctinfo
   }
 
@@ -253,13 +273,20 @@ export class GazelleClient {
     if (mode === 'session' && !this.sessionCookie) {
       throw new TrackerRequestError('Missing session cookie')
     }
-    await this.index(mode === 'api', signal, 1, 30_000)
+    const acctinfo = await this.index(mode === 'api', signal, 1, 30_000)
+    // Keep the account authenticate() would have fetched, so uploads skip that call.
+    if (mode === 'api' || !this.apiKey) this.saveAccount(acctinfo)
   }
 
   async ensureAuthenticated(signal?: AbortSignal): Promise<void> {
-    if (!this.authenticated) {
-      await this.authenticate(signal)
-    }
+    if (!this.account) await this.authenticate(signal)
+  }
+
+  private saveAccount(acctinfo: GazelleIndexResponse): void {
+    accountsByCredentials.set(this.accountKey, {
+      authkey: acctinfo.authkey,
+      passkey: acctinfo.passkey
+    })
   }
 
   async apiCall<T = unknown>(
@@ -307,18 +334,6 @@ export class GazelleClient {
 
   async torrentGroup(groupId: number, signal?: AbortSignal): Promise<unknown> {
     return this.apiCall('torrentgroup', { id: groupId }, signal)
-  }
-
-  async torrent(torrentId: number, signal?: AbortSignal): Promise<unknown> {
-    return this.apiCall('torrent', { id: torrentId }, signal)
-  }
-
-  async searchRequests(search: string, signal?: AbortSignal): Promise<unknown> {
-    return this.apiCall('requests', { search }, signal)
-  }
-
-  async getRequest(id: number, signal?: AbortSignal): Promise<unknown> {
-    return this.apiCall('request', { id }, signal)
   }
 
   async checkLog(input: LogcheckerInput, signal?: AbortSignal): Promise<LogcheckerResult> {
@@ -410,7 +425,7 @@ export class GazelleClient {
   ): Promise<TrackerUploadResult> {
     await this.ensureAuthenticated(signal)
     const payload = cloneUploadData(data)
-    payload.auth = this.authkey ?? ''
+    payload.auth = this.account?.authkey ?? ''
 
     const resp = await this.request('POST', `${this.siteUrl}/ajax.php`, {
       query: { action: 'upload' },
@@ -468,7 +483,7 @@ export class GazelleClient {
     }
     await this.ensureAuthenticated(signal)
     const payload = cloneUploadData(data)
-    payload.auth = this.authkey ?? ''
+    payload.auth = this.account?.authkey ?? ''
 
     const groupIdValue = payload.groupid
     const groupId =
@@ -562,7 +577,7 @@ export class GazelleClient {
     await this.ensureAuthenticated(signal)
 
     const body = new URLSearchParams()
-    body.set('auth', this.authkey ?? '')
+    body.set('auth', this.account?.authkey ?? '')
     body.set('torrentid', String(torrentId))
     body.set('categoryid', '1')
     body.set('type', this.lossyReportType(source))
@@ -635,17 +650,16 @@ export class GazelleClient {
     trace: { attempt: number; maxAttempts: number; requestStarted: number }
   ): Promise<HttpResult> {
     const usesApiKey = usesApiKeyAuth(this.apiKey, options.preferApiKey)
-    await (usesApiKey
-      ? this.rateLimiters.apiKey
-      : this.rateLimiters.session
-    ).acquire(options.signal)
-    this.beforeRequest?.()
-
     const parsed = new URL(url)
     for (const [key, value] of Object.entries(options.query ?? {})) {
       if (value) parsed.searchParams.set(key, value)
     }
     const endpoint = trackerEndpoint(parsed)
+    const ajaxAction = parsed.pathname.endsWith('/ajax.php')
+      ? (parsed.searchParams.get('action') ?? undefined)
+      : undefined
+    await this.rateLimiter.acquire(usesApiKey ? 'apiKey' : 'session', ajaxAction, options.signal)
+    this.beforeRequest?.()
 
     const headers = authHeaders({
       apiKey: this.apiKey,
@@ -690,11 +704,8 @@ export class GazelleClient {
     const text = await response.text()
     const contentType = response.headers.get('content-type') ?? ''
     const kind = responseKind(contentType, text)
-    const retryableResponse =
-      response.status === 429 ||
-      [500, 502, 503, 504].includes(response.status) ||
-      /rate limit/i.test(text)
-    if (!retryableResponse || trace.attempt === trace.maxAttempts) {
+    const serverError = [500, 502, 503, 504].includes(response.status)
+    if (!serverError || trace.attempt === trace.maxAttempts) {
       logDiagnostic('tracker_request', {
         tracker: this.trackerId,
         attempts: trace.attempt,
@@ -717,15 +728,21 @@ export class GazelleClient {
       throw new TrackerRequestError('blocked by security page')
     }
 
-    if (response.status === 429 || /rate limit/i.test(text)) {
-      const retryAfterHeader = response.headers.get('Retry-After')
-      const retryAfter = Number(retryAfterHeader ?? '1')
-      const waitSeconds = Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter : 1
-      if (trace.attempt < trace.maxAttempts) await sleep(waitSeconds * 1000)
-      throw new RetryableError('rate limit exceeded')
+    // Never retry a rate limit: every extra request extends it, and Orpheus
+    // reports each one to its staff.
+    if (response.status === 429 || /rate limit/i.test(extractErrorMessage(text))) {
+      const retryAfterMs = Number(response.headers.get('Retry-After')) * 1000
+      const cooldownMs = Math.max(
+        RATE_LIMIT_COOLDOWN_MS,
+        Number.isFinite(retryAfterMs) ? retryAfterMs : 0
+      )
+      this.rateLimiter.block(cooldownMs)
+      throw new TrackerRequestError(
+        `Rate limited by the tracker. Try again in ${Math.ceil(cooldownMs / 1000)} s.`
+      )
     }
 
-    if ([500, 502, 503, 504].includes(response.status)) {
+    if (serverError) {
       throw new RetryableError(`server error ${response.status}`)
     }
 

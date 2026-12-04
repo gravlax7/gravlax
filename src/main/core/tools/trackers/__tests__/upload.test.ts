@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { GazelleClient, TrackerRequestError, resetTrackerRateLimiter } from '../gazelle'
+import { GazelleClient, TrackerRequestError, resetTrackerClients } from '../gazelle'
 import { ORPHEUS_RATE_LIMITS, ORPHEUS_RELEASE_TYPES, OrpheusClient } from '../orpheus'
 import { REDACTED_RATE_LIMITS, REDACTED_RELEASE_TYPES, RedactedClient } from '../redacted'
 import type { TrackerUploadFiles } from '../types'
 
 afterEach(() => {
-  resetTrackerRateLimiter()
+  resetTrackerClients()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })

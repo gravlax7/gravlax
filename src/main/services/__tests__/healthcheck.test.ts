@@ -32,6 +32,7 @@ vi.mock('@main/core/tools/versions', async (importOriginal) => {
 })
 
 import { assertToolHealth, runHealthcheck } from '../healthcheck'
+import { trackerHealthStore } from '../trackerHealthStore'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -265,6 +266,32 @@ describe('provider healthchecks', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+describe('settings save', () => {
+  it('re-checks only the rows whose settings changed and keeps row order', async () => {
+    const trackerRow = { id: 'trackers:redacted:api', name: 'Redacted API', group: 'Trackers', status: 'available' as const }
+    mocks.healthcheckTrackers.mockImplementation(async (_cfg, _ids, _source, _onRow, want = () => true) =>
+      want(trackerRow.id) ? [trackerRow] : [])
+    mocks.healthcheckImageHosts.mockImplementation(async (_cfg, _onRow, want = () => true) =>
+      want('img:catbox') ? [{ id: 'img:catbox', name: 'Catbox', group: 'Image Hosts', status: 'available' }] : [])
+    const tools = fakeResolver((id) => ({ status: 'available', path: `/tools/${id}`, source: 'path' }))
+    const cfg = defaultConfig()
+    const first = await runHealthcheck(cfg, tools, 'manual')
+    trackerHealthStore.recordResult(cfg, 'redacted', [trackerRow])
+    vi.mocked(tools.resolve).mockClear()
+
+    const next = structuredClone(cfg)
+    next.tools.sox = '/custom/sox'
+    const result = await runHealthcheck(next, tools, 'settings-save')
+
+    expect(vi.mocked(tools.resolve).mock.calls.map(([id]) => id)).toEqual(['sox'])
+    expect(mocks.healthcheckTrackers.mock.calls[1]?.[4]?.(trackerRow.id)).toBe(false)
+    expect(mocks.healthcheckImageHosts.mock.calls[1]?.[2]?.('img:catbox')).toBe(false)
+    expect(result.rows.map((row) => row.id)).toEqual(first.rows.map((row) => row.id))
+    expect(result.rows.find((row) => row.id === 'trackers:redacted:api')?.status).toBe('available')
+    trackerHealthStore.reset()
   })
 })
 

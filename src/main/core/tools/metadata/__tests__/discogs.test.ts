@@ -26,7 +26,7 @@ describe('Discogs provider', () => {
   it('registers after the existing providers and stays inactive by default', () => {
     const config = defaultConfig()
 
-    expect(providerDefinitions(config)).toEqual([
+    expect(providerDefinitions(config).map(({ name, enabled }) => ({ name, enabled }))).toEqual([
       { name: 'MusicBrainz', enabled: true },
       { name: 'Deezer', enabled: true },
       { name: 'Bandcamp', enabled: true },

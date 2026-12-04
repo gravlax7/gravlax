@@ -23,8 +23,14 @@ export interface RateLimitConfig {
 }
 
 export interface TrackerRateLimits {
-  session: RateLimitConfig
-  apiKey: RateLimitConfig
+  windowMs: number
+  /** All requests share one budget, as trackers count per user; the cap depends on how a request signs in. */
+  maxRequests: { session: number; apiKey: number }
+  /**
+   * ajax.php actions that share one per-user counter. The action that opens the
+   * counter sets how long it lasts, and each action has its own cap.
+   */
+  ajax?: Record<string, RateLimitConfig>
 }
 
 export interface GazelleClientOptions {

@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@main/core/config/defaults'
 import type { Config } from '@shared/types/config'
-import { resetTrackerRateLimiter } from '../gazelle'
+import { resetTrackerClients } from '../gazelle'
 import { previewBbcode, sanitizeTrackerPreviewHtml } from '../preview'
 
 afterEach(() => {
-  resetTrackerRateLimiter()
+  resetTrackerClients()
   vi.unstubAllGlobals()
 })
 

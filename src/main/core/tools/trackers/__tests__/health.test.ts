@@ -1,11 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@main/core/config/defaults'
-import { resetTrackerRateLimiter } from '../gazelle'
+import { resetTrackerClients } from '../gazelle'
 import { healthcheckTrackers, trackerHealthRowsReady } from '../health'
 import { trackerHealthStore } from '@main/services/trackerHealthStore'
 
 afterEach(() => {
-  resetTrackerRateLimiter()
+  resetTrackerClients()
   trackerHealthStore.reset()
   vi.unstubAllGlobals()
 })
@@ -46,18 +46,24 @@ function config() {
 }
 
 describe('healthcheckTrackers', () => {
-  it('reuses unchanged tracker results after settings save without a new request', async () => {
+  it('checks only the rows it is asked for', async () => {
     const cfg = config()
     const fetch = stubFetch(() => ({ status: 200, text: okIndex() }))
-    await healthcheckTrackers(cfg, undefined, 'manual')
-    expect(fetch).toHaveBeenCalledTimes(2)
-    const rows = await healthcheckTrackers(cfg, undefined, 'settings-save')
-    expect(rows[0]?.status).toBe('available')
-    expect(fetch).toHaveBeenCalledTimes(2)
-    cfg.trackers.redacted.apiKey = 'changed'
-    await healthcheckTrackers(cfg, undefined, 'settings-save')
-    expect(fetch).toHaveBeenCalledTimes(4)
+    const rows = await healthcheckTrackers(cfg, undefined, 'settings-save', undefined,
+      (rowId) => rowId === 'trackers:redacted:api')
+    expect(rows.map((row) => row.id)).toEqual(['trackers:redacted:api'])
+    expect(fetch).toHaveBeenCalledTimes(1)
   })
+
+  it('skips the session check once the API check hits a rate limit', async () => {
+    const cfg = config()
+    const fetch = stubFetch(() => ({ status: 429, text: '' }))
+    const rows = await healthcheckTrackers(cfg, ['redacted'], 'upload')
+    expect(rows.map((row) => row.status)).toEqual(['failing', 'failing'])
+    expect(rows[1]?.detail).toMatch(/Rate limited by the tracker/)
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
   it('checks API and session independently without auth fallback', async () => {
     const calls = stubFetch((headers) => {
       if (headers.get('Authorization') === 'api-key') return { status: 200, text: okIndex() }

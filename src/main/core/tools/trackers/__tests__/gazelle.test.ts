@@ -2,20 +2,19 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   GAZELLE_USER_AGENT,
   GazelleClient,
-  RateLimiter,
   TrackerLoginError,
   TrackerRequestError,
   authHeaders,
   encodeSessionCookie,
   parseTorrentGroupIdFromUrl,
-  resetTrackerRateLimiter,
+  resetTrackerClients,
   usesApiKeyAuth
 } from '../gazelle'
 import { ORPHEUS_RATE_LIMITS, ORPHEUS_RELEASE_TYPES } from '../orpheus'
 import { REDACTED_RATE_LIMITS, REDACTED_RELEASE_TYPES } from '../redacted'
 
 afterEach(() => {
-  resetTrackerRateLimiter()
+  resetTrackerClients()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -424,6 +423,8 @@ describe('release types', () => {
 })
 
 describe('rate limits', () => {
+  const browseOk = { status: 200, text: JSON.stringify({ status: 'success', response: { results: [] } }) }
+
   it('stops a queued request when its destination becomes unavailable', async () => {
     let allowed = true
     stubFetch(async () => ({ status: 200, text: '<strong>preview</strong>' }))
@@ -432,10 +433,7 @@ describe('rate limits', () => {
       beforeRequest: () => {
         if (!allowed) throw new Error('Tracker is unavailable')
       },
-      rateLimits: {
-        apiKey: { maxRequests: 1, windowMs: 40 },
-        session: { maxRequests: 1, windowMs: 40 }
-      }
+      rateLimits: { windowMs: 40, maxRequests: { apiKey: 1, session: 1 } }
     })
     await c.previewBbcode('first')
     const pending = c.previewBbcode('second')
@@ -444,61 +442,98 @@ describe('rate limits', () => {
     expect(fetch).toHaveBeenCalledTimes(1)
   })
 
-  it('uses RED and OPS documented burst windows', () => {
-    expect(REDACTED_RATE_LIMITS.session).toEqual({ maxRequests: 5, windowMs: 10_000 })
-    expect(REDACTED_RATE_LIMITS.apiKey).toEqual({ maxRequests: 10, windowMs: 10_000 })
-    expect(ORPHEUS_RATE_LIMITS.session).toEqual({ maxRequests: 5, windowMs: 10_000 })
-    expect(ORPHEUS_RATE_LIMITS.apiKey).toEqual({ maxRequests: 5, windowMs: 10_000 })
+  it('uses RED and OPS documented limits', () => {
+    expect(REDACTED_RATE_LIMITS).toEqual({ windowMs: 10_000, maxRequests: { session: 5, apiKey: 10 } })
+    expect(ORPHEUS_RATE_LIMITS.maxRequests).toEqual({ session: 5, apiKey: 5 })
+    expect(ORPHEUS_RATE_LIMITS.ajax?.torrentgroup).toEqual({ maxRequests: 15, windowMs: 60_000 })
     expect(usesApiKeyAuth('key', true)).toBe(true)
     expect(usesApiKeyAuth('key', false)).toBe(false)
   })
 
-  it('RateLimiter acquire aborts when the signal fires', async () => {
+  it('makes API key and session requests share one budget', async () => {
     vi.useFakeTimers()
     try {
-      const limiter = new RateLimiter(1, 10_000)
-      await limiter.acquire()
-      const pending = limiter.acquire(AbortSignal.timeout(50))
-      await vi.advanceTimersByTimeAsync(50)
-      await expect(pending).rejects.toMatchObject({ name: 'TimeoutError' })
+      stubFetch(async () => ({ status: 200, text: '<strong>preview</strong>' }))
+      const limits = { windowMs: 10_000, maxRequests: { apiKey: 2, session: 2 } }
+      const api = client({ apiKey: 'key', rateLimits: limits })
+      const session = client({ rateLimits: limits })
+      await api.previewBbcode('a')
+      await session.previewBbcode('b')
+      const pending = session.previewBbcode('c')
+      await vi.advanceTimersByTimeAsync(5000)
+      expect(fetch).toHaveBeenCalledTimes(2)
+      await vi.advanceTimersByTimeAsync(6100)
+      await pending
+      expect(fetch).toHaveBeenCalledTimes(3)
     } finally {
       vi.useRealTimers()
     }
   })
 
-  it('RateLimiter blocks once the burst window is full', async () => {
-    const limiter = new RateLimiter(2, 50)
-    await limiter.acquire()
-    await limiter.acquire()
-    expect(limiter.pendingCount).toBe(2)
-    const started = Date.now()
-    await limiter.acquire()
-    expect(Date.now() - started).toBeGreaterThanOrEqual(40)
+  it('keeps the ajax counter open for as long as the action that opened it', async () => {
+    vi.useFakeTimers()
+    try {
+      stubFetch(async (input) => (input.includes('action=index') ? okIndex() : browseOk))
+      const c = client({
+        apiKey: 'key',
+        rateLimits: {
+          windowMs: 10,
+          maxRequests: { apiKey: 100, session: 100 },
+          ajax: {
+            browse: { maxRequests: 2, windowMs: 10_000 },
+            torrentgroup: { maxRequests: 15, windowMs: 60_000 }
+          }
+        }
+      })
+      await c.torrentGroup(1)
+      await c.browse({ searchstr: 'a' })
+      const pending = c.browse({ searchstr: 'b' })
+      await vi.advanceTimersByTimeAsync(30_000)
+      expect(fetch).toHaveBeenCalledTimes(3)
+      await vi.advanceTimersByTimeAsync(31_100)
+      await pending
+      expect(fetch).toHaveBeenCalledTimes(4)
+    } finally {
+      vi.useRealTimers()
+    }
   })
 
-  it('honors Retry-After on HTTP 429 before retrying', async () => {
-    let calls = 0
+  it('stops all requests to the site after a rate limit instead of retrying', async () => {
     stubFetch(async (input) => {
       if (input.includes('action=index')) return okIndex()
-      calls += 1
-      if (calls === 1) {
-        return {
-          status: 429,
-          text: 'rate limit',
-          headers: { 'Retry-After': '0' }
-        }
-      }
       return {
         status: 200,
-        text: JSON.stringify({
-          status: 'success',
-          response: { results: [] }
-        })
+        text: JSON.stringify({ status: 'failure', error: 'Rate limit exceeded' })
       }
     })
-
     const c = client({ apiKey: 'key' })
-    await expect(c.browse({ searchstr: 'x' })).resolves.toEqual({ results: [] })
-    expect(calls).toBe(2)
+    await expect(c.browse({ searchstr: 'x' })).rejects.toThrow('Try again in 60 s')
+    expect(fetch).toHaveBeenCalledTimes(2)
+    await expect(c.checkAuthentication('session')).rejects.toThrow(/Rate limited/)
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('waits longer when Retry-After asks for it', async () => {
+    stubFetch(async () => ({ status: 429, text: '', headers: { 'Retry-After': '120' } }))
+    const c = client({ apiKey: 'key' })
+    await expect(c.previewBbcode('x')).rejects.toThrow('Try again in 120 s')
+    expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not mistake a response that mentions rate limits for one', async () => {
+    const text = JSON.stringify({ status: 'success', response: { results: [{ groupName: 'Rate Limit' }] } })
+    stubFetch(async (input) => (input.includes('action=index') ? okIndex() : { status: 200, text }))
+    const c = client({ apiKey: 'key' })
+    await expect(c.browse({ searchstr: 'x' })).resolves.toEqual({ results: [{ groupName: 'Rate Limit' }] })
+    expect(fetch).toHaveBeenCalledTimes(2)
+  })
+
+  it('reuses the account from a health check instead of calling index again', async () => {
+    stubFetch(async (input) => (input.includes('action=index') ? okIndex() : browseOk))
+    await client({ apiKey: 'key' }).checkAuthentication('api')
+    const c = client({ apiKey: 'key' })
+    await c.browse({ searchstr: 'x' })
+    expect(c.announce).toBe('https://announce.example.test/pk/announce')
+    expect(fetch).toHaveBeenCalledTimes(2)
   })
 })

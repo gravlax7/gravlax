@@ -10,7 +10,7 @@ import type {
 } from '@shared/types'
 import { totalUploads } from '@shared/types'
 import type { Config } from '@shared/types/config'
-import { UPLOAD_TRACKER_IDS, type UploadTrackerId } from '@shared/trackers'
+import type { UploadTrackerId } from '@shared/trackers'
 import type { UploadStats } from '@shared/types/stats'
 import { activeBackgroundTasks, UPLOAD_STEPS } from '@shared/upload/stepGating'
 import { validateToolHealth } from '@shared/upload/validation'
@@ -25,6 +25,16 @@ import { HealthcheckScreen } from './screens/HealthcheckScreen'
 import { useTheme } from './theme/useTheme'
 import { Button, Callout, Icon, type IconName } from './ui'
 import gravlaxLogo from './assets/gravlax-logo.svg'
+
+/** Settings sections that some health row depends on. */
+const HEALTH_SETTINGS = [
+  'trackers',
+  'tools',
+  'metadataProviders',
+  'imageHosts',
+  'torrentClient',
+  'transfer'
+] as const satisfies readonly (keyof Config)[]
 
 type Screen = 'upload' | 'settings' | 'health'
 type UploadView =
@@ -116,25 +126,24 @@ export default function App() {
   }
 
   const refreshHealth = async (
-    source: 'startup' | 'settings-save' | 'manual' = 'manual',
-    changedTrackers: readonly UploadTrackerId[] = []
+    source: 'startup' | 'settings-save' | 'manual' = 'manual'
   ): Promise<void> => {
     const requestSeq = ++healthRequestSeq
     waitingForNewHealthRun = true
     setHealthLoading(true)
-    setHealth((prev) => {
-      if (!prev) return prev
-      return {
-        ...prev,
-        overview: 'Checking dependencies…',
-        rows: prev.rows.map((row) => {
-          if (row.status === 'disabled') return row
-          if (source === 'settings-save' && row.group === 'Trackers' &&
-              !changedTrackers.some((id) => row.id.startsWith(`trackers:${id}:`))) return row
-          return { ...row, status: 'checking', detail: 'Checking…' }
-        })
-      }
-    })
+    // A settings save re-checks only the rows it affects; the main process marks those.
+    if (source !== 'settings-save') {
+      setHealth((prev) => {
+        if (!prev) return prev
+        return {
+          ...prev,
+          overview: 'Checking dependencies…',
+          rows: prev.rows.map((row) =>
+            row.status === 'disabled' ? row : { ...row, status: 'checking', detail: 'Checking…' }
+          )
+        }
+      })
+    }
     try {
       const next = await window.gravlax.health.refresh(source)
       if (requestSeq === healthRequestSeq) applyHealth(next)
@@ -173,19 +182,12 @@ export default function App() {
 
   const onConfigChange = (next: Config): void => {
     const previous = config()
-    const trackersChanged = JSON.stringify(previous?.trackers) !== JSON.stringify(next.trackers)
-    const changedTrackers = UPLOAD_TRACKER_IDS.filter((id) => {
-      const before = previous?.trackers[id]
-      const after = next.trackers[id]
-      return !before || JSON.stringify([before.enabled, before.siteUrl, before.apiKey, before.sessionCookie]) !==
-        JSON.stringify([after.enabled, after.siteUrl, after.apiKey, after.sessionCookie])
-    })
-    const toolsChanged = JSON.stringify(previous?.tools) !== JSON.stringify(next.tools)
+    const healthSettingsChanged = HEALTH_SETTINGS.some(
+      (section) => JSON.stringify(previous?.[section]) !== JSON.stringify(next[section])
+    )
     setConfig(next)
     if (uploadView().kind === 'menu') void loadStartEntries()
-    if (trackersChanged || toolsChanged) {
-      void refreshHealth('settings-save', changedTrackers)
-    }
+    if (healthSettingsChanged) void refreshHealth('settings-save')
   }
 
   const toolsBlockedReason = (): string | null => validateToolHealth(health()?.rows)
