@@ -69,7 +69,20 @@ describe('previewBbcode', () => {
   it('uses Orpheus only when Redacted is disabled', async () => {
     const cfg = config()
     cfg.trackers.redacted.enabled = false
-    const fetch = stubPreviewFetch(() => ({ text: '<strong>OPS</strong>' }))
+    const fetch = stubPreviewFetch((input) =>
+      input.includes('action=endpoint')
+        ? {
+            text: JSON.stringify({
+              status: 'success',
+              response: [
+                { endpoint: 'endpoint', alias: [], cost: 500, need_token: false },
+                { endpoint: 'preview', alias: [], cost: 1000, need_token: false }
+              ],
+              info: { balance: 59_500, ttl: 60, total: 1, overshoot: 0 }
+            })
+          }
+        : { text: '<strong>OPS</strong>' }
+    )
 
     await expect(previewBbcode(cfg, 'orpheus', '[b]OPS[/b]')).resolves.toBe('<strong>OPS</strong>')
     expect(String(fetch.mock.calls[0]?.[0])).toContain('https://orpheus.example/ajax.php')

@@ -51,18 +51,39 @@ export class TrackerRequestError extends Error {
   }
 }
 
-class RetryableError extends Error {
+export class RetryableError extends Error {
   constructor(message: string, options?: ErrorOptions) {
     super(message, options)
     this.name = 'RetryableError'
   }
 }
 
-interface HttpResult {
+export interface HttpResult {
   text: string
   url: string
   status: number
   headers: Headers
+}
+
+export interface RequestOnceOptions {
+  query?: Record<string, string>
+  body?: FormData | URLSearchParams
+  preferApiKey: boolean
+  timeoutMs: number
+  signal?: AbortSignal
+}
+
+export interface RequestTrace {
+  attempt: number
+  maxAttempts: number
+  requestStarted: number
+}
+
+export interface ExecutedHttpResponse {
+  response: Response
+  text: string
+  kind: string
+  serverError: boolean
 }
 
 export function torrentGroupUrl(siteUrl: string, groupId: number): string {
@@ -117,53 +138,51 @@ export function authHeaders(options: {
   return headers
 }
 
-/** How long to stop sending after the tracker says we sent too much. Orpheus's longest window is 60 s. */
-const RATE_LIMIT_COOLDOWN_MS = 60_000
+/** How long to stop sending after a tracker says we sent too much. */
+export const RATE_LIMIT_COOLDOWN_MS = 60_000
 /** The tracker receives a request a little after we send it, so its windows end later than ours. */
-const WINDOW_MARGIN_MS = 1000
+export const WINDOW_MARGIN_MS = 1000
+
+export function siteBudgetKey(siteUrl: string): string {
+  try {
+    const host = new URL(siteUrl).hostname.toLowerCase().replace(/\.+$/, '')
+    const labels = host.split('.').filter(Boolean)
+    return labels.length >= 2 ? labels.slice(-2).join('.') : host
+  } catch {
+    return siteUrl
+  }
+}
 
 /**
- * One budget per tracker site. Trackers count requests per user, so API key
- * and session cookie requests draw from the same budget.
+ * One budget per tracker domain. Trackers count requests per user, so API key
+ * and session cookie requests across hosts of the same domain draw from the same budget.
  */
 export class SiteRateLimiter {
   private sent: number[] = []
-  private ajaxWindowEnd = 0
-  private ajaxCount = 0
   private blockedUntil = 0
 
   constructor(private readonly limits: TrackerRateLimits) {}
 
-  async acquire(auth: 'apiKey' | 'session', action?: string, signal?: AbortSignal): Promise<void> {
+  assertNotBlocked(now = Date.now()): void {
+    if (now < this.blockedUntil) {
+      const seconds = Math.ceil((this.blockedUntil - now) / 1000)
+      throw new TrackerRequestError(`Rate limited by the tracker. Try again in ${seconds} s.`)
+    }
+  }
+
+  async acquire(auth: 'apiKey' | 'session', signal?: AbortSignal): Promise<void> {
     const windowMs = this.limits.windowMs + WINDOW_MARGIN_MS
     const maxRequests = this.limits.maxRequests[auth]
-    const ajax = action ? this.limits.ajax?.[action] : undefined
     for (;;) {
       if (signal?.aborted) throw abortReason(signal)
       const now = Date.now()
-      if (now < this.blockedUntil) {
-        const seconds = Math.ceil((this.blockedUntil - now) / 1000)
-        throw new TrackerRequestError(`Rate limited by the tracker. Try again in ${seconds} s.`)
-      }
+      this.assertNotBlocked(now)
       this.sent = this.sent.filter((t) => now - t < windowMs)
-      let waitMs = 0
-      if (this.sent.length >= maxRequests) {
-        waitMs = windowMs - (now - this.sent[this.sent.length - maxRequests]!)
-      }
-      if (ajax && now < this.ajaxWindowEnd && this.ajaxCount >= ajax.maxRequests) {
-        waitMs = Math.max(waitMs, this.ajaxWindowEnd - now)
-      }
-      if (waitMs <= 0) {
+      if (this.sent.length < maxRequests) {
         this.sent.push(now)
-        if (ajax) {
-          if (now >= this.ajaxWindowEnd) {
-            this.ajaxWindowEnd = now + ajax.windowMs + WINDOW_MARGIN_MS
-            this.ajaxCount = 0
-          }
-          this.ajaxCount++
-        }
         return
       }
+      const waitMs = windowMs - (now - this.sent[this.sent.length - maxRequests]!)
       await sleep(waitMs, signal)
     }
   }
@@ -181,10 +200,16 @@ interface Account {
 const rateLimitersBySite = new Map<string, SiteRateLimiter>()
 /** Saves an index call for every new client built from the same credentials. */
 const accountsByCredentials = new Map<string, Account>()
+const resetHooks: Array<() => void> = []
+
+export function onResetTrackerClients(hook: () => void): void {
+  resetHooks.push(hook)
+}
 
 export function resetTrackerClients(): void {
   rateLimitersBySite.clear()
   accountsByCredentials.clear()
+  for (const hook of resetHooks) hook()
 }
 
 function assertHTTPSURL(url: string, label: string): void {
@@ -197,13 +222,13 @@ export class GazelleClient {
   readonly siteUrl: string
   readonly announceUrl: string
   readonly releaseTypes: Record<string, number>
-  private readonly apiKey: string
-  private readonly sessionCookie: string
+  protected readonly apiKey: string
+  protected readonly sessionCookie: string
   private readonly timeoutMs: number
   private readonly userAgent: string
-  private readonly trackerId: string
-  private readonly beforeRequest?: () => void
-  private readonly rateLimiter: SiteRateLimiter
+  protected readonly trackerId: string
+  protected readonly beforeRequest?: () => void
+  protected readonly rateLimiter: SiteRateLimiter
 
   constructor(options: GazelleClientOptions) {
     const siteHost = normalizeTrackerHost(options.siteUrl)
@@ -225,10 +250,11 @@ export class GazelleClient {
     this.userAgent = options.userAgent ?? GAZELLE_USER_AGENT
     this.trackerId = options.trackerId ?? 'unknown'
     this.beforeRequest = options.beforeRequest
-    let rateLimiter = rateLimitersBySite.get(this.siteUrl)
+    const budgetKey = siteBudgetKey(this.siteUrl)
+    let rateLimiter = rateLimitersBySite.get(budgetKey)
     if (!rateLimiter) {
       rateLimiter = new SiteRateLimiter(options.rateLimits)
-      rateLimitersBySite.set(this.siteUrl, rateLimiter)
+      rateLimitersBySite.set(budgetKey, rateLimiter)
     }
     this.rateLimiter = rateLimiter
   }
@@ -640,27 +666,77 @@ export class GazelleClient {
   protected async requestOnce(
     method: string,
     url: string,
+    options: RequestOnceOptions,
+    trace: RequestTrace
+  ): Promise<HttpResult> {
+    const usesApiKey = usesApiKeyAuth(this.apiKey, options.preferApiKey)
+    const parsed = this.buildRequestUrl(url, options.query)
+    await this.rateLimiter.acquire(usesApiKey ? 'apiKey' : 'session', options.signal)
+    this.beforeRequest?.()
+    const httpResult = await this.executeHttp(method, parsed, options, trace)
+    return this.handleHttpResponse(httpResult)
+  }
+
+  protected buildRequestUrl(url: string, query?: Record<string, string>): URL {
+    const parsed = new URL(url)
+    for (const [key, value] of Object.entries(query ?? {})) {
+      if (value) parsed.searchParams.set(key, value)
+    }
+    return parsed
+  }
+
+  protected extraDiagnosticFields(
+    _kind: string,
+    _text: string
+  ): Record<string, string | number | boolean | null | undefined> {
+    return {}
+  }
+
+  protected handleHttpResponse(httpResult: ExecutedHttpResponse, extraCooldownMs = 0): HttpResult {
+    const { response, text, kind, serverError } = httpResult
+    if (response.status === 401 || kind === 'login-page') {
+      throw new TrackerLoginError(extractErrorMessage(text) || 'authentication failed')
+    }
+    if (kind === 'security-page') {
+      throw new TrackerRequestError('blocked by security page')
+    }
+
+    // Never retry a rate limit: every extra request extends it.
+    if (response.status === 429 || /rate limit/i.test(extractErrorMessage(text))) {
+      this.throwRateLimited(response.headers, extraCooldownMs)
+    }
+
+    if (serverError) {
+      throw new RetryableError(`server error ${response.status}`)
+    }
+
+    if (response.status < 200 || response.status >= 300) {
+      throw new TrackerRequestError(
+        extractErrorMessage(text) || `request failed with status ${response.status}`
+      )
+    }
+
+    return {
+      text,
+      url: response.url,
+      status: response.status,
+      headers: response.headers
+    }
+  }
+
+  protected async executeHttp(
+    method: string,
+    parsed: URL,
     options: {
-      query?: Record<string, string>
       body?: FormData | URLSearchParams
       preferApiKey: boolean
       timeoutMs: number
       signal?: AbortSignal
     },
-    trace: { attempt: number; maxAttempts: number; requestStarted: number }
-  ): Promise<HttpResult> {
+    trace: RequestTrace
+  ): Promise<ExecutedHttpResponse> {
     const usesApiKey = usesApiKeyAuth(this.apiKey, options.preferApiKey)
-    const parsed = new URL(url)
-    for (const [key, value] of Object.entries(options.query ?? {})) {
-      if (value) parsed.searchParams.set(key, value)
-    }
     const endpoint = trackerEndpoint(parsed)
-    const ajaxAction = parsed.pathname.endsWith('/ajax.php')
-      ? (parsed.searchParams.get('action') ?? undefined)
-      : undefined
-    await this.rateLimiter.acquire(usesApiKey ? 'apiKey' : 'session', ajaxAction, options.signal)
-    this.beforeRequest?.()
-
     const headers = authHeaders({
       apiKey: this.apiKey,
       sessionCookie: this.sessionCookie,
@@ -717,47 +793,26 @@ export class GazelleClient {
         redirected: Boolean(response.redirected) || response.url !== parsed.toString(),
         responseKind: kind,
         elapsedMs: Date.now() - trace.requestStarted,
-        ...jsonEnvelopeFields(kind, text)
+        ...jsonEnvelopeFields(kind, text),
+        ...this.extraDiagnosticFields(kind, text)
       })
     }
 
-    if (response.status === 401 || kind === 'login-page') {
-      throw new TrackerLoginError(extractErrorMessage(text) || 'authentication failed')
-    }
-    if (kind === 'security-page') {
-      throw new TrackerRequestError('blocked by security page')
-    }
+    return { response, text, kind, serverError }
+  }
 
-    // Never retry a rate limit: every extra request extends it, and Orpheus
-    // reports each one to its staff.
-    if (response.status === 429 || /rate limit/i.test(extractErrorMessage(text))) {
-      const retryAfterMs = Number(response.headers.get('Retry-After')) * 1000
-      const cooldownMs = Math.max(
-        RATE_LIMIT_COOLDOWN_MS,
-        Number.isFinite(retryAfterMs) ? retryAfterMs : 0
-      )
-      this.rateLimiter.block(cooldownMs)
-      throw new TrackerRequestError(
-        `Rate limited by the tracker. Try again in ${Math.ceil(cooldownMs / 1000)} s.`
-      )
-    }
-
-    if (serverError) {
-      throw new RetryableError(`server error ${response.status}`)
-    }
-
-    if (response.status < 200 || response.status >= 300) {
-      throw new TrackerRequestError(
-        extractErrorMessage(text) || `request failed with status ${response.status}`
-      )
-    }
-
-    return {
-      text,
-      url: response.url,
-      status: response.status,
-      headers: response.headers
-    }
+  protected throwRateLimited(headers: Headers, extraCooldownMs = 0): never {
+    const retryAfterHeader = headers.get('Retry-After')
+    const retryAfterSec = retryAfterHeader?.trim() ? Number(retryAfterHeader) : NaN
+    const retryAfterMs = Number.isFinite(retryAfterSec) && retryAfterSec > 0 ? retryAfterSec * 1000 : 0
+    const cooldownMs =
+      retryAfterMs > 0 || extraCooldownMs > 0
+        ? Math.max(retryAfterMs, extraCooldownMs)
+        : RATE_LIMIT_COOLDOWN_MS
+    this.rateLimiter.block(cooldownMs)
+    throw new TrackerRequestError(
+      `Rate limited by the tracker. Try again in ${Math.ceil(cooldownMs / 1000)} s.`
+    )
   }
 }
 
@@ -811,7 +866,7 @@ function parsePreviewResponse(text: string): string {
   return text
 }
 
-function extractErrorMessage(text: string): string {
+export function extractErrorMessage(text: string): string {
   try {
     const parsed = JSON.parse(text) as { error?: unknown }
     if (typeof parsed.error === 'string' && parsed.error.trim()) return parsed.error.trim()
@@ -821,17 +876,17 @@ function extractErrorMessage(text: string): string {
   return ''
 }
 
-function isAuthFailureMessage(message: string): boolean {
+export function isAuthFailureMessage(message: string): boolean {
   return /login|auth|session|cookie|unauthor|invalid(?: api)? key|credentials/i.test(message)
 }
 
-function abortReason(signal: AbortSignal): Error {
+export function abortReason(signal: AbortSignal): Error {
   return signal.reason instanceof Error
     ? signal.reason
     : new DOMException('The operation was aborted', 'AbortError')
 }
 
-function sleep(ms: number, signal?: AbortSignal): Promise<void> {
+export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
   if (!signal) return new Promise((resolve) => setTimeout(resolve, ms))
   return new Promise((resolve, reject) => {
     if (signal.aborted) {

@@ -14,7 +14,8 @@ import {
 import { diagnosticError, logDiagnostic } from '@main/core/diagnosticLog'
 import { trackerHealthStore } from '@main/services/trackerHealthStore'
 
-const TRACKER_HEALTH_TIMEOUT_MS = 30_000
+// Allows waiting up to one 60 s credit window plus the 30 s HTTP timeout on fetch.
+const TRACKER_HEALTH_TIMEOUT_MS = 95_000
 let nextHealthRunId = 0
 
 export type TrackerHealthSource = 'startup' | 'settings-save' | 'manual' | 'upload' | 'other'

@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@main/core/config/defaults'
 import { newState, stepIndex, type State } from '@main/core/uploadflow'
 import { workspaceRoot } from '@main/core/appdata/workspace'
@@ -8,6 +8,12 @@ import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binar
 import { trackerHealthStore } from '@main/services/trackerHealthStore'
 
 const mocks = vi.hoisted(() => ({ healthcheckTrackers: vi.fn() }))
+
+afterEach(() => {
+  trackerHealthStore.reset()
+  mocks.healthcheckTrackers.mockReset()
+  vi.useRealTimers()
+})
 
 vi.mock('@main/core/tools/trackers/health', () => ({
   healthcheckTrackers: mocks.healthcheckTrackers,
@@ -169,6 +175,98 @@ describe('UploadSession tracker health gate', () => {
     expect(hostImages).toHaveBeenCalledWith(cfg, ['redacted'], expect.any(Object))
     expect(session.getState().upload.phase).toBe('failed')
     expect(session.getState().upload.submissions).toBeUndefined()
+  })
+
+  it('skips pre-submit healthcheck when credentials passed within 5 minutes', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T12:00:00Z'))
+    const cfg = defaultConfig()
+    cfg.trackers.redacted = {
+      ...cfg.trackers.redacted,
+      enabled: true,
+      siteUrl: 'redacted.example',
+      announceUrl: 'announce.redacted.example',
+      apiKey: 'api-key',
+      sessionCookie: 'session-cookie',
+      coverImageHost: 'imgbb'
+    }
+    cfg.imageHosts.imgbb = { enabled: true, apiKey: 'image-key' }
+    trackerHealthStore.recordResult(cfg, 'redacted', [
+      { id: 'trackers:redacted:api', name: 'Redacted API', status: 'available', detail: 'Available' },
+      { id: 'trackers:redacted:session', name: 'Redacted Session', status: 'available', detail: 'Available' }
+    ])
+
+    const session = new UploadSession({
+      appVersion: 'test',
+      userDataPath: '',
+      getConfig: () => cfg,
+      trashItem: async () => undefined,
+      tools: automaticToolResolver,
+      send: () => undefined
+    })
+    const runtime = (session as unknown as { runtime: { apply: (next: State) => void } }).runtime
+    runtime.apply(validState())
+    vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
+    const hostImages = vi.fn().mockResolvedValue('Stopped after image host')
+    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+
+    await vi.advanceTimersByTimeAsync(4 * 60 * 1000)
+    await expect(session.submitUpload()).resolves.toEqual({
+      ok: false,
+      error: 'Stopped after image host'
+    })
+    expect(mocks.healthcheckTrackers).not.toHaveBeenCalled()
+    expect(hostImages).toHaveBeenCalledTimes(1)
+  })
+
+  it('re-runs pre-submit healthcheck after 5 minutes or credential change', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-12-05T12:00:00Z'))
+    const cfg = defaultConfig()
+    cfg.trackers.redacted = {
+      ...cfg.trackers.redacted,
+      enabled: true,
+      siteUrl: 'redacted.example',
+      announceUrl: 'announce.redacted.example',
+      apiKey: 'api-key',
+      sessionCookie: 'session-cookie',
+      coverImageHost: 'imgbb'
+    }
+    cfg.imageHosts.imgbb = { enabled: true, apiKey: 'image-key' }
+    trackerHealthStore.recordResult(cfg, 'redacted', [
+      { id: 'trackers:redacted:api', name: 'Redacted API', status: 'available', detail: 'Available' },
+      { id: 'trackers:redacted:session', name: 'Redacted Session', status: 'available', detail: 'Available' }
+    ])
+    mocks.healthcheckTrackers.mockResolvedValue([
+      { id: 'trackers:redacted:api', name: 'Redacted API', status: 'available' },
+      { id: 'trackers:redacted:session', name: 'Redacted Session', status: 'available' }
+    ])
+
+    const session = new UploadSession({
+      appVersion: 'test',
+      userDataPath: '',
+      getConfig: () => cfg,
+      trashItem: async () => undefined,
+      tools: automaticToolResolver,
+      send: () => undefined
+    })
+    const runtime = (session as unknown as { runtime: { apply: (next: State) => void } }).runtime
+    runtime.apply(validState())
+    vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
+    const hostImages = vi.fn().mockResolvedValue('Stopped after image host')
+    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+
+    await vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 1)
+    await session.submitUpload()
+    expect(mocks.healthcheckTrackers).toHaveBeenCalledTimes(1)
+
+    // Subsequent submit within 5 min skips again until credential changes.
+    await session.submitUpload()
+    expect(mocks.healthcheckTrackers).toHaveBeenCalledTimes(1)
+
+    cfg.trackers.redacted.apiKey = 'new-key'
+    await session.submitUpload()
+    expect(mocks.healthcheckTrackers).toHaveBeenCalledTimes(2)
   })
 })
 

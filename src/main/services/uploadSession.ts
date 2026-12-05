@@ -161,6 +161,7 @@ import type { ToolResolver } from '@main/core/tools/binaries'
 
 const FILE_CHECKS_STEP = stepIndex('file-checks') ?? 0
 const TRANSCODE_PROGRESS_UNITS = 1000
+const PRE_SUBMIT_HEALTH_FRESH_MS = 5 * 60 * 1000
 
 function sameTrackerAuthSettings(a: Config, b: Config, id: UploadTrackerId): boolean {
   const left = a.trackers[id]
@@ -576,11 +577,21 @@ export class UploadSession {
 
     await this.submit.run(
       async (task) => {
-        const trackerRows = await healthcheckTrackers(cfg, pendingTrackerIds, 'upload', (row) => {
-          const id = pendingTrackerIds.find((candidate) => row.id.startsWith(`trackers:${candidate}:`))
-          if (!id || !sameTrackerAuthSettings(cfg, this.deps.getConfig(), id)) return
-          this.deps.send('health:updated', publishPreSubmitTrackerHealth(cfg, [row]))
-        })
+        const freshTrackerIds = pendingTrackerIds.filter((id) =>
+          trackerHealthStore.freshReady(cfg, id, PRE_SUBMIT_HEALTH_FRESH_MS)
+        )
+        const staleTrackerIds = pendingTrackerIds.filter((id) => !freshTrackerIds.includes(id))
+        const freshRows = freshTrackerIds.flatMap((id) => trackerHealthStore.rows(cfg, id))
+        const checkedRows =
+          staleTrackerIds.length > 0
+            ? await healthcheckTrackers(cfg, staleTrackerIds, 'upload', (row) => {
+                const id = staleTrackerIds.find((candidate) =>
+                  row.id.startsWith(`trackers:${candidate}:`)
+                )
+                if (!id || !sameTrackerAuthSettings(cfg, this.deps.getConfig(), id)) return
+                this.deps.send('health:updated', publishPreSubmitTrackerHealth(cfg, [row]))
+              })
+            : []
         if (!task.fresh()) return
         const latestCfg = this.deps.getConfig()
         const changedTracker = pendingTrackerIds.find((id) => !sameTrackerAuthSettings(cfg, latestCfg, id))
@@ -590,10 +601,17 @@ export class UploadSession {
           outcome = { ok: false, error }
           return
         }
-        for (const id of pendingTrackerIds) {
-          trackerHealthStore.recordResult(cfg, id, trackerRows.filter((row) => row.id.startsWith(`trackers:${id}:`)))
+        if (checkedRows.length > 0) {
+          for (const id of staleTrackerIds) {
+            trackerHealthStore.recordResult(
+              cfg,
+              id,
+              checkedRows.filter((row) => row.id.startsWith(`trackers:${id}:`))
+            )
+          }
+          this.deps.send('health:updated', publishPreSubmitTrackerHealth(cfg, checkedRows))
         }
-        this.deps.send('health:updated', publishPreSubmitTrackerHealth(cfg, trackerRows))
+        const trackerRows = [...freshRows, ...checkedRows]
         const trackerHealthError = validateTrackerHealth(trackerRows, pendingTrackerIds)
         if (trackerHealthError) {
           this.apply(failUploadReport(this.state, trackerHealthError))

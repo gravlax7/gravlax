@@ -46,6 +46,21 @@ function okIndex(): { status: number; text: string } {
   }
 }
 
+function okEndpointCatalog(): { status: number; text: string } {
+  return {
+    status: 200,
+    text: JSON.stringify({
+      status: 'success',
+      response: [
+        { endpoint: 'endpoint', alias: [], cost: 500, need_token: false },
+        { endpoint: 'index', alias: [], cost: 1000, need_token: false },
+        { endpoint: 'upload', alias: [], cost: 5000, need_token: true }
+      ],
+      info: { balance: 59_500, ttl: 60, total: 1, overshoot: 0 }
+    })
+  }
+}
+
 const files: TrackerUploadFiles = {
   torrentData: new Uint8Array([1, 2, 3]),
   logFiles: []
@@ -135,6 +150,7 @@ describe('tracker upload paths', () => {
     const calls: string[] = []
     stubFetch(async (input) => {
       calls.push(input)
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       return {
         status: 200,
@@ -166,6 +182,7 @@ describe('tracker upload paths', () => {
     const calls: string[] = []
     stubFetch(async (input) => {
       calls.push(input)
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       return {
         status: 200,
@@ -196,6 +213,7 @@ describe('tracker upload paths', () => {
   it('RED enriches site page upload from upload.php form when groupid is set', async () => {
     const posted = { body: undefined as FormData | undefined }
     stubFetch(async (input, init) => {
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       if (input.includes('/upload.php?groupid=12') && (!init?.method || init.method === 'GET')) {
         return {
@@ -238,6 +256,7 @@ describe('tracker upload paths', () => {
 
   it('OPS site page success parser uses permalink hrefs', async () => {
     stubFetch(async (input) => {
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       return {
         status: 200,
@@ -277,6 +296,7 @@ describe('lossy master reports', () => {
   it('RED uses lossywebapproval for WEB and lossyapproval otherwise', async () => {
     const posts: Array<{ url: string; body: URLSearchParams; cookie: string | null }> = []
     stubFetch(async (input, init) => {
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       posts.push({
         url: input,
@@ -315,6 +335,7 @@ describe('lossy master reports', () => {
   it('OPS always uses lossyapproval', async () => {
     let type: string | null = null
     stubFetch(async (input, init) => {
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       type = (init?.body as URLSearchParams).get('type')
       return {
@@ -339,6 +360,7 @@ describe('lossy master reports', () => {
 
   it('rejects unexpected report redirects', async () => {
     stubFetch(async (input) => {
+      if (input.includes('action=endpoint')) return okEndpointCatalog()
       if (input.includes('action=index')) return okIndex()
       return {
         status: 200,

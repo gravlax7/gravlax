@@ -3,7 +3,7 @@ import type { HealthRow, UploadTrackerId } from '@shared/types'
 import { TRACKER_AUTH_MODES } from '@shared/trackers'
 import { trackerHealthRowId, type TrackerAuthMode } from '@shared/upload/validation'
 
-type Entry = { key: string; revision: number; row?: HealthRow }
+type Entry = { key: string; revision: number; row?: HealthRow; checkedAt?: number }
 
 /** The settings one tracker health row depends on. */
 export function trackerRowSettings(cfg: Config, id: UploadTrackerId, mode: TrackerAuthMode): string {
@@ -32,6 +32,20 @@ class TrackerHealthStore {
     return cfg.trackers[id].enabled && rows.length === 2 && rows.every((row) => row.status === 'available')
   }
 
+  /** Both auth modes passed for the current settings within maxAgeMs. */
+  freshReady(cfg: Config, id: UploadTrackerId, maxAgeMs: number, now = Date.now()): boolean {
+    if (!cfg.trackers[id].enabled) return false
+    return TRACKER_AUTH_MODES.every((mode) => {
+      const entry = this.entries.get(trackerHealthRowId(id, mode))
+      return (
+        entry?.key === trackerRowSettings(cfg, id, mode) &&
+        entry.row?.status === 'available' &&
+        entry.checkedAt !== undefined &&
+        now - entry.checkedAt < maxAgeMs
+      )
+    })
+  }
+
   /** The row has a finished result for the current settings. */
   complete(cfg: Config, id: UploadTrackerId, mode: TrackerAuthMode): boolean {
     const row = this.row(cfg, id, mode)
@@ -50,6 +64,7 @@ class TrackerHealthStore {
     const entry = this.entries.get(trackerHealthRowId(id, mode))
     if (!entry || entry.key !== trackerRowSettings(cfg, id, mode) || entry.revision !== revision) return
     entry.row = { ...row }
+    entry.checkedAt = row.status === 'available' ? Date.now() : undefined
     this.emit()
   }
 

@@ -8,6 +8,7 @@ import {
   encodeSessionCookie,
   parseTorrentGroupIdFromUrl,
   resetTrackerClients,
+  siteBudgetKey,
   usesApiKeyAuth
 } from '../gazelle'
 import { ORPHEUS_RATE_LIMITS, ORPHEUS_RELEASE_TYPES } from '../orpheus'
@@ -444,10 +445,11 @@ describe('rate limits', () => {
 
   it('uses RED and OPS documented limits', () => {
     expect(REDACTED_RATE_LIMITS).toEqual({ windowMs: 10_000, maxRequests: { session: 5, apiKey: 10 } })
-    expect(ORPHEUS_RATE_LIMITS.maxRequests).toEqual({ session: 5, apiKey: 5 })
-    expect(ORPHEUS_RATE_LIMITS.ajax?.torrentgroup).toEqual({ maxRequests: 15, windowMs: 60_000 })
+    expect(ORPHEUS_RATE_LIMITS).toEqual({ windowMs: 10_000, maxRequests: { session: 5, apiKey: 5 } })
     expect(usesApiKeyAuth('key', true)).toBe(true)
     expect(usesApiKeyAuth('key', false)).toBe(false)
+    expect(siteBudgetKey('https://www.example.test')).toBe('example.test')
+    expect(siteBudgetKey('https://example.test')).toBe('example.test')
   })
 
   it('makes API key and session requests share one budget', async () => {
@@ -465,34 +467,6 @@ describe('rate limits', () => {
       await vi.advanceTimersByTimeAsync(6100)
       await pending
       expect(fetch).toHaveBeenCalledTimes(3)
-    } finally {
-      vi.useRealTimers()
-    }
-  })
-
-  it('keeps the ajax counter open for as long as the action that opened it', async () => {
-    vi.useFakeTimers()
-    try {
-      stubFetch(async (input) => (input.includes('action=index') ? okIndex() : browseOk))
-      const c = client({
-        apiKey: 'key',
-        rateLimits: {
-          windowMs: 10,
-          maxRequests: { apiKey: 100, session: 100 },
-          ajax: {
-            browse: { maxRequests: 2, windowMs: 10_000 },
-            torrentgroup: { maxRequests: 15, windowMs: 60_000 }
-          }
-        }
-      })
-      await c.torrentGroup(1)
-      await c.browse({ searchstr: 'a' })
-      const pending = c.browse({ searchstr: 'b' })
-      await vi.advanceTimersByTimeAsync(30_000)
-      expect(fetch).toHaveBeenCalledTimes(3)
-      await vi.advanceTimersByTimeAsync(31_100)
-      await pending
-      expect(fetch).toHaveBeenCalledTimes(4)
     } finally {
       vi.useRealTimers()
     }
@@ -518,6 +492,17 @@ describe('rate limits', () => {
     const c = client({ apiKey: 'key' })
     await expect(c.previewBbcode('x')).rejects.toThrow('Try again in 120 s')
     expect(fetch).toHaveBeenCalledTimes(1)
+  })
+
+  it('never asks action=endpoint for RED', async () => {
+    const calls: string[] = []
+    stubFetch(async (input) => {
+      calls.push(input)
+      return okIndex()
+    })
+    const c = client({ apiKey: 'key', rateLimits: REDACTED_RATE_LIMITS })
+    await c.checkAuthentication('api')
+    expect(calls.some((url) => url.includes('action=endpoint'))).toBe(false)
   })
 
   it('does not mistake a response that mentions rate limits for one', async () => {
