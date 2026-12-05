@@ -1,4 +1,6 @@
-export function keySymbol(key: string, platform: NodeJS.Platform): string {
+import type { Platform } from '@shared/api'
+
+export function keySymbol(key: string, platform: Platform): string {
   const lower = key.toLowerCase()
   if (lower === 'ctrl') {
     return platform === 'darwin' ? '⌘' : '⌃'
@@ -32,7 +34,7 @@ export function keySymbol(key: string, platform: NodeJS.Platform): string {
   }
 }
 
-export function formatKeybind(keys: string[], platform: NodeJS.Platform): string {
+export function formatKeybind(keys: string[], platform: Platform): string {
   return keys.map((k) => keySymbol(k, platform)).join('')
 }
 

@@ -1,11 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import type { Config } from '@shared/types/config'
-import type { RcloneRemote } from '@shared/config/rcloneConf'
 import {
   applySalmonImport,
   buildSalmonImportPlan,
   rewriteTemplateTokens,
   type ImportRow,
+  type RcloneRemote,
   type SalmonImportInput,
   type SalmonImportPlan
 } from '@shared/config/salmonImport'

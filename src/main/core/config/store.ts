@@ -1,4 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile } from 'node:fs/promises'
+import { writeFileAtomic } from '@main/core/appdata/writeFileAtomic'
 import { dirname, join } from 'node:path'
 import { sanitizeCoverImageHosts, supportsSpectralUpload } from '@shared/config/imageHosts'
 import { isThemePreference } from '@shared/theme'
@@ -277,6 +278,10 @@ export function normalizeImageHosts(
 }
 
 export function mergeLoadedConfig(raw: unknown): Config {
+  return tidyConfig(normalizeLoadedConfig(raw))
+}
+
+function normalizeLoadedConfig(raw: unknown): Config {
   const cfg = defaultConfig()
   if (!raw || typeof raw !== 'object') {
     return cfg
@@ -332,6 +337,11 @@ export function mergeLoadedConfig(raw: unknown): Config {
       Object.assign(cfg[key] as object, obj[key])
     }
   }
+  return cfg
+}
+
+/** Checks that depend on other fields, such as an image host that needs a tracker API key. */
+function tidyConfig(cfg: Config): Config {
   if (cfg.spectral.imageHost !== '' && !supportsSpectralUpload(cfg.spectral.imageHost)) {
     cfg.spectral.imageHost = ''
   }
@@ -342,23 +352,20 @@ export function mergeLoadedConfig(raw: unknown): Config {
   return cfg
 }
 
-export async function loadConfig(path: string): Promise<Config> {
+/** `fill` adds the secrets before the checks that need them. */
+export async function loadConfig(path: string, fill: (cfg: Config) => Promise<Config> = async (cfg) => cfg): Promise<Config> {
+  let raw: unknown = {}
   try {
-    const data = await readFile(path, 'utf8')
-    return mergeLoadedConfig(JSON.parse(data))
+    raw = JSON.parse(await readFile(path, 'utf8'))
   } catch (err) {
-    const code = (err as NodeJS.ErrnoException).code
-    if (code === 'ENOENT') {
-      return defaultConfig()
-    }
-    throw new Error(`read config: ${String(err)}`)
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') throw new Error(`read config: ${String(err)}`)
   }
+  return tidyConfig(await fill(normalizeLoadedConfig(raw)))
 }
 
 export async function saveConfig(path: string, cfg: Config): Promise<void> {
   await mkdir(dirname(path), { recursive: true, mode: 0o755 })
-  const data = `${JSON.stringify(cfg, null, 2)}\n`
-  await writeFile(path, data, { mode: 0o600 })
+  await writeFileAtomic(path, `${JSON.stringify(cfg, null, 2)}\n`)
 }
 
 export function gravlaxConfigPath(userData: string): string {

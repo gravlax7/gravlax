@@ -213,4 +213,6 @@ export interface NotifyPayload {
   level: NotifyLevel
   message: string
   durationMs?: number
+  /** A page the UI offers to open, for hosts that cannot open it themselves. */
+  url?: string
 }

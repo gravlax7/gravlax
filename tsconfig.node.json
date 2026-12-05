@@ -21,8 +21,12 @@
   "include": [
     "electron.vite.config.ts",
     "vitest.config.ts",
+    "vite.server.config.ts",
+    "scripts/dev-server.ts",
+    "scripts/pack-server.ts",
     "src/main/**/*",
     "src/preload/**/*",
+    "src/server/**/*",
     "src/shared/**/*",
     "__tests__/**/*"
   ]

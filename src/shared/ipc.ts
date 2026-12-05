@@ -27,6 +27,7 @@ import type {
   UploadTrackerId
 } from './types/upload'
 import { WORKFLOW_STEPS } from './upload/workflow'
+import { SECRET_FIELDS } from './config/secrets'
 
 export type StepChangeResult =
   | { ok: true }
@@ -53,10 +54,32 @@ export type ConfigSaveResult =
 
 export interface ConfigSaveOptions {
   confirmWorkspaceChange?: Pick<WorkspaceChange, 'from' | 'to'>
+  /** Secret fields to empty. A blank secret field otherwise keeps its value. */
+  clearSecrets?: string[]
+}
+
+/** The config with every secret blank. `secretsSet` names the secret fields that have a value. */
+export interface LoadedConfig {
+  config: Config
+  secretsSet: string[]
+}
+
+export interface FsListOptions {
+  /** Missing lists the browse roots. */
+  path?: string
+  kind: 'directory' | 'file'
+  extensions?: string[]
+  showHidden?: boolean
+}
+
+export interface FsListResult {
+  path: string | null
+  parent: string | null
+  entries: Array<{ name: string; path: string; kind: 'directory' | 'file' }>
 }
 
 export interface IpcInvokeMap {
-  'config:load': { args: []; result: Config }
+  'config:load': { args: []; result: LoadedConfig }
   'config:save': { args: [Config, ConfigSaveOptions?]; result: ConfigSaveResult }
   'config:resetSection': { args: [SectionID]; result: Config }
   'config:validate': { args: [Config]; result: ValidationIssue[] }
@@ -119,14 +142,13 @@ export interface IpcInvokeMap {
   'dialog:pickFile': { args: [{ filters?: Array<{ name: string; extensions: string[] }> }?]; result: string | null }
   'shell:revealPath': { args: [string]; result: void }
   'shell:openPath': { args: [string]; result: void }
-  'shell:openExternal': { args: [string]; result: void }
-  'clipboard:writeText': { args: [string]; result: void }
+  'fs:list': { args: [FsListOptions]; result: FsListResult }
   'health:refresh': {
     args: [('startup' | 'settings-save' | 'manual')?]
     result: HealthResult
   }
   'diagnostics:report': { args: []; result: string }
-  'diagnostics:revealLogs': { args: []; result: void }
+  'diagnostics:logPath': { args: []; result: string }
   'updates:check': { args: []; result: UpdateCheckResult }
 }
 
@@ -243,7 +265,7 @@ const configInput: z.ZodType<Config> = z.object({
   })
 })
 
-/** Runtime validation for values crossing Electron's process boundary. */
+/** Runtime validation for values crossing from the UI to the backend. */
 export const IPC_ARGUMENT_SCHEMAS: {
   [C in IpcInvokeChannel]: z.ZodType<IpcInvokeArgs<C>>
 } = {
@@ -255,7 +277,8 @@ export const IPC_ARGUMENT_SCHEMAS: {
       z.object({
         confirmWorkspaceChange: z
           .object({ from: z.string().min(1), to: z.string().min(1) })
-          .optional()
+          .optional(),
+        clearSecrets: z.array(z.enum(SECRET_FIELDS as [string, ...string[]])).optional()
       })
     ])
   ]) as z.ZodType<IpcInvokeArgs<'config:save'>>,
@@ -319,11 +342,17 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'dialog:pickFile': optionalOneArgument(z.object({ filters: z.array(z.object({ name: z.string(), extensions: z.array(z.string()) })).optional() })),
   'shell:revealPath': z.tuple([z.string().min(1)]),
   'shell:openPath': z.tuple([z.string().min(1)]),
-  'shell:openExternal': z.tuple([z.url()]),
-  'clipboard:writeText': z.tuple([z.string().min(1)]),
+  'fs:list': z.tuple([
+    z.object({
+      path: z.string().min(1).optional(),
+      kind: z.enum(['directory', 'file']),
+      extensions: z.array(z.string()).optional(),
+      showHidden: z.boolean().optional()
+    })
+  ]),
   'health:refresh': optionalOneArgument(z.enum(['startup', 'settings-save', 'manual'])),
   'diagnostics:report': noArgs,
-  'diagnostics:revealLogs': noArgs,
+  'diagnostics:logPath': noArgs,
   'updates:check': noArgs
 }
 

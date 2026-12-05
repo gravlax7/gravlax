@@ -1,6 +1,7 @@
 import { For, Show } from 'solid-js'
 import type { NotifyPayload } from '@shared/types'
-import { Icon, IconButton, type IconName } from '../ui'
+import { Button, Icon, IconButton, type IconName } from '../ui'
+import { openExternal } from '../host'
 
 export type ToastItem = NotifyPayload & { id: number }
 
@@ -43,6 +44,13 @@ export function ToastStack(props: {
               <Icon name={levelIcon(item.level)} size={16} />
             </span>
             <div class="ui-toast-message">{item.message}</div>
+            <Show when={item.url}>
+              {(url) => (
+                <Button variant="ghost" size="sm" onClick={() => openExternal(url())}>
+                  Open
+                </Button>
+              )}
+            </Show>
             <IconButton icon="x" label="Dismiss" size="sm" onClick={() => props.onDismiss(item.id)} />
           </div>
         )}

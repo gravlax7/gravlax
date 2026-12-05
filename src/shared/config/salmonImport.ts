@@ -1,6 +1,5 @@
 import type { Config, SectionID } from '@shared/types/config'
 import { UPLOAD_TRACKER_IDS } from '@shared/trackers'
-import type { RcloneRemote } from '@shared/config/rcloneConf'
 import { sanitizeCoverImageHosts } from '@shared/config/imageHosts'
 import { sections } from '@shared/config/sections'
 import { validateReleaseFolderTemplate, validateTrackFileTemplate } from '@shared/upload/naming'
@@ -10,6 +9,13 @@ import { validateReleaseFolderTemplate, validateTrackFileTemplate } from '@share
  * reads the files and hands the parsed tables in, so this is unit-testable and
  * usable from either process.
  */
+
+/** One `[remote]` section of rclone.conf. */
+export interface RcloneRemote {
+  name: string
+  type: string
+  values: Record<string, string>
+}
 
 export type ImportOrigin = 'toml' | 'rclone'
 

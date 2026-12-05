@@ -29,11 +29,18 @@ export type IconName =
   | 'users'
   | 'arrow-left-right'
   | 'clock'
+  | 'file'
 
 const paths: Record<IconName, () => JSX.Element> = {
   folder: () => (
     <>
       <path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l1.5 2H18.5A2.5 2.5 0 0 1 21 9.5v7A2.5 2.5 0 0 1 18.5 19h-13A2.5 2.5 0 0 1 3 16.5v-9Z" />
+    </>
+  ),
+  file: () => (
+    <>
+      <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+      <path d="M14 3v5h5" />
     </>
   ),
   check: () => <path d="M5 12.5 9.5 17 19 7" />,

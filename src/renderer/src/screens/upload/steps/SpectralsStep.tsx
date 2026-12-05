@@ -12,7 +12,7 @@ import {
   SegmentedControl,
   Skeleton
 } from '../../../ui'
-import { spectralUrl } from '../pathUtil'
+import { fileUrl, isWeb } from '../../../host'
 
 export function SpectralsStep(props: {
   state: UploadFlowStateJSON
@@ -71,7 +71,7 @@ export function SpectralsStep(props: {
         />
       </div>
 
-      <Show when={props.spectrals[0]}>
+      <Show when={!isWeb() && props.spectrals[0]}>
         <Button
           variant="ghost"
           size="sm"
@@ -148,7 +148,7 @@ export function SpectralsStep(props: {
                       aria-label={`Enlarge full spectral for ${pair.filename}`}
                       onClick={() => props.onOpenLightbox(lightboxIndexFor(pair, false))}
                     >
-                      <img src={spectralUrl(pair.full)} alt={`Full spectral for ${pair.filename}`} />
+                      <img src={fileUrl(pair.full)} alt={`Full spectral for ${pair.filename}`} />
                     </button>
                     <button
                       type="button"
@@ -156,7 +156,7 @@ export function SpectralsStep(props: {
                       aria-label={`Enlarge zoom spectral for ${pair.filename}`}
                       onClick={() => props.onOpenLightbox(lightboxIndexFor(pair, true))}
                     >
-                      <img src={spectralUrl(pair.zoom)} alt={`Zoom spectral for ${pair.filename}`} />
+                      <img src={fileUrl(pair.zoom)} alt={`Zoom spectral for ${pair.filename}`} />
                     </button>
                   </div>
                 </Card>

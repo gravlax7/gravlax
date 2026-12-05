@@ -1,0 +1,5 @@
+#!/bin/sh
+# Starts the Gravlax server from an unpacked release. Needs Node 24 on PATH.
+set -e
+dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+exec node "$dir/out/server/index.js" "$@"

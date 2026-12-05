@@ -1,8 +1,9 @@
 import { For } from 'solid-js'
+import type { Platform } from '@shared/api'
 import { formatKeybind } from '../keybinds'
 import { ariaBool } from './aria'
 
-export function Kbd(props: { keys: string[]; platform: NodeJS.Platform; class?: string }) {
+export function Kbd(props: { keys: string[]; platform: Platform; class?: string }) {
   return (
     <span class={`ui-kbd ${props.class ?? ''}`}>{formatKeybind(props.keys, props.platform)}</span>
   )

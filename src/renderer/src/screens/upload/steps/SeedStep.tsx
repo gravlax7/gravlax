@@ -10,7 +10,12 @@ import { UPLOAD_TRACKER_IDS, trackerCode } from '@shared/trackers'
 import { etaSeconds, formatByteSize, formatEta, formatTransferRate } from '@shared/format'
 import { TrackerIcon, trackerLabel } from '../../../components/TrackerIcon'
 import { SubmissionLinks } from '../SubmissionLinks'
+import { copyText, download, isWeb, openExternal } from '../../../host'
 import { Badge, Button, Callout, Card, EmptyState, Icon, ProgressBar, type BadgeTone } from '../../../ui'
+
+function torrentUrl(submissionId: string): string {
+  return `/api/torrent/${encodeURIComponent(submissionId)}`
+}
 
 /** Transfers and copies both move the release; injects hand it to the client. */
 function isPlacement(task: SeedTask): boolean {
@@ -69,6 +74,10 @@ export function SeedStep(props: {
   } | null>(null)
 
   const saveOne = async (submission: UploadSubmission): Promise<void> => {
+    if (isWeb()) {
+      download(torrentUrl(submission.id))
+      return
+    }
     setSaving(submission.id)
     setSaveMessage(null)
     const result = await window.gravlax.upload.saveTorrent(submission.id)
@@ -82,6 +91,14 @@ export function SeedStep(props: {
   }
 
   const saveAll = async (): Promise<void> => {
+    if (isWeb()) {
+      // Firefox and Safari drop downloads started in the same tick, so space them out.
+      for (const [index, submission] of torrents().entries()) {
+        if (index > 0) await new Promise((resolve) => setTimeout(resolve, 300))
+        download(torrentUrl(submission.id))
+      }
+      return
+    }
     setSaving('all')
     setSaveMessage(null)
     const result = await window.gravlax.upload.saveTorrents()
@@ -99,7 +116,7 @@ export function SeedStep(props: {
 
   const copyDataPath = async (submissionId: string, path: string): Promise<void> => {
     try {
-      await window.gravlax.clipboard.writeText(path)
+      await copyText(path)
       setCopiedSubmission(submissionId)
       window.setTimeout(() => {
         if (copiedSubmission() === submissionId) setCopiedSubmission(null)
@@ -167,7 +184,7 @@ export function SeedStep(props: {
                           <Button
                             variant="secondary"
                             size="sm"
-                            onClick={() => void window.gravlax.shell.openExternal(url())}
+                            onClick={() => openExternal(url())}
                           >
                             <Icon name="external-link" size={14} />
                             Open group
@@ -242,10 +259,12 @@ export function SeedStep(props: {
             <div class="seed-card-header">
               <div>
                 <div class="seed-card-title">Torrent files</div>
-                <div class="seed-card-help">Save or reveal the generated .torrent files.</div>
+                <div class="seed-card-help">
+                  {isWeb() ? 'Download the generated .torrent files.' : 'Save or reveal the generated .torrent files.'}
+                </div>
               </div>
               <div class="seed-torrents-header-actions">
-                <Show when={torrentFolder()}>
+                <Show when={!isWeb() && torrentFolder()}>
                   {(folder) => (
                     <Button
                       variant="ghost"
@@ -265,7 +284,7 @@ export function SeedStep(props: {
                   onClick={() => void saveAll()}
                 >
                   <Icon name="download" size={14} />
-                  Save all
+                  {isWeb() ? 'Download all' : 'Save all'}
                 </Button>
               </div>
             </div>
@@ -319,17 +338,19 @@ export function SeedStep(props: {
                         onClick={() => void saveOne(submission)}
                       >
                         <Icon name="download" size={14} />
-                        Save as
+                        {isWeb() ? 'Download' : 'Save as'}
                       </Button>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() =>
-                          void window.gravlax.shell.revealPath(submission.torrentPath!)
-                        }
-                      >
-                        Reveal
-                      </Button>
+                      <Show when={!isWeb()}>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() =>
+                            void window.gravlax.shell.revealPath(submission.torrentPath!)
+                          }
+                        >
+                          Reveal
+                        </Button>
+                      </Show>
                     </div>
                   </div>
                 )}

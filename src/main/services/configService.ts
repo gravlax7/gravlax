@@ -12,13 +12,29 @@ import {
 import { diagnosticError, logDiagnostic } from '@main/core/diagnosticLog'
 import { normalizeTrackerHosts } from '@shared/config/trackers'
 
+/** Where the secret config fields live. The desktop keeps them in config.json; the server encrypts them. */
+export interface SecretStore {
+  /** Fills the secret fields of the config read from config.json. */
+  read(cfg: Config): Promise<Config>
+  /** Stores the secret fields and returns what to write to config.json. */
+  write(cfg: Config): Promise<Config>
+}
+
+export const plainSecretStore: SecretStore = {
+  read: async (cfg) => cfg,
+  write: async (cfg) => cfg
+}
+
 export class ConfigService {
   private cfg: Config = defaultConfig()
   private readonly path: string
   private loaded = false
   private revision = 0
 
-  constructor(private readonly userDataPath: string) {
+  constructor(
+    private readonly userDataPath: string,
+    private readonly secrets: SecretStore = plainSecretStore
+  ) {
     this.path = gravlaxConfigPath(userDataPath)
   }
 
@@ -34,9 +50,20 @@ export class ConfigService {
     if (this.loaded) {
       return this.get()
     }
-    this.cfg = await loadConfig(this.path)
+    this.cfg = await loadConfig(this.path, (cfg) => this.secrets.read(cfg))
     this.loaded = true
     return this.get()
+  }
+
+  /**
+   * Reads the config again once the secret store can decrypt, and writes both
+   * files back. That also moves secrets found in plain text into the store.
+   */
+  async reload(): Promise<void> {
+    this.cfg = await loadConfig(this.path, (cfg) => this.secrets.read(cfg))
+    this.loaded = true
+    this.revision += 1
+    await this.write(this.cfg)
   }
 
   async save(cfg: Config): Promise<{ ok: true } | { ok: false; issues: ValidationIssue[] }> {
@@ -46,7 +73,7 @@ export class ConfigService {
       return { ok: false, issues }
     }
     try {
-      await saveConfig(this.path, normalized)
+      await this.write(normalized)
     } catch (error) {
       logDiagnostic('config_save_failed', diagnosticError(error))
       throw error
@@ -79,7 +106,7 @@ export class ConfigService {
     this.cfg = structuredClone(next)
     this.revision += 1
     try {
-      await saveConfig(this.path, this.cfg)
+      await this.write(this.cfg)
     } catch (error) {
       logDiagnostic('config_startup_update_failed', diagnosticError(error))
       throw error
@@ -88,12 +115,16 @@ export class ConfigService {
     return true
   }
 
+  /** The config with one section at its defaults. Nothing changes until it is saved. */
   reset(section: SectionID): Config {
-    this.cfg = resetSection(this.cfg, section)
-    return this.get()
+    return resetSection(this.get(), section)
   }
 
   validate(cfg: Config): ValidationIssue[] {
     return validate(cfg)
+  }
+
+  private async write(cfg: Config): Promise<void> {
+    await saveConfig(this.path, await this.secrets.write(cfg))
   }
 }

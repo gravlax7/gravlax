@@ -1,6 +1,7 @@
 import { Show } from 'solid-js'
 import type { UploadSubmission } from '@shared/types'
 import { lossyReportPhrase } from '@shared/upload/lossyReport'
+import { openExternal } from '../../host'
 
 /** Torrent link and lossy-report note for one tracker submission. */
 export function SubmissionLinks(props: { submission: UploadSubmission; sourceMedia?: string }) {
@@ -11,7 +12,7 @@ export function SubmissionLinks(props: { submission: UploadSubmission; sourceMed
           <button
             type="button"
             class="upload-submission-link"
-            onClick={() => void window.gravlax.shell.openExternal(url())}
+            onClick={() => void openExternal(url())}
           >
             Open torrent
           </button>
