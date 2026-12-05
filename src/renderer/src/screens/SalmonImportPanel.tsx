@@ -5,6 +5,7 @@ import { applySalmonImport, buildSalmonImportPlan } from '@shared/config/salmonI
 import { sections } from '@shared/config/sections'
 import { Modal } from '../components/Modal'
 import { Badge, Button, Callout, EmptyState, Icon, IconButton } from '../ui'
+import { pickFile } from '../host'
 
 const TOML_FILTERS = [
   { name: 'smoked-salmon config', extensions: ['toml'] },
@@ -49,14 +50,14 @@ export function SalmonImportPanel(props: {
   }
 
   const pickToml = async (): Promise<void> => {
-    const path = await window.gravlax.dialog.pickFile({ filters: TOML_FILTERS })
+    const path = await pickFile({ filters: TOML_FILTERS })
     if (!path) return
     setTomlPath(path)
     await load({ tomlPath: path })
   }
 
   const pickRcloneConf = async (): Promise<void> => {
-    const path = await window.gravlax.dialog.pickFile({ filters: CONF_FILTERS })
+    const path = await pickFile({ filters: CONF_FILTERS })
     if (!path) return
     await load({ tomlPath: tomlPath(), rcloneConfPath: path })
   }

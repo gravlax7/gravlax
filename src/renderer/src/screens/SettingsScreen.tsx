@@ -26,6 +26,7 @@ import { TrackerIcon, trackerIdFromFieldName } from '../components/TrackerIcon'
 import { ImageHostIcon, imageHostIdFromFieldName } from '../components/ImageHostIcon'
 import { blurOnEnter, hasPrimaryModifier } from '../keybinds'
 import { Badge, Button, Callout, Divider, HelpTip, Icon, IconButton, Kbd, type IconName } from '../ui'
+import { isWeb, openExternal, pickDirectory, pickFile } from '../host'
 
 /** Not a config section — a pane in the same sidebar. Kept out of SectionID so
  *  Config indexing, resetSection and the IPC enum stay exhaustive. */
@@ -475,7 +476,7 @@ export function SettingsScreen(props: {
                           onPickPath={async () => {
                             const path =
                               field.type === 'file'
-                                ? await window.gravlax.dialog.pickFile({
+                                ? await pickFile({
                                     filters:
                                       current().id === 'tools'
                                         ? window.gravlax.platform === 'win32'
@@ -489,7 +490,7 @@ export function SettingsScreen(props: {
                                             { name: 'All files', extensions: ['*'] }
                                           ]
                                   })
-                                : await window.gravlax.dialog.pickDirectory()
+                                : await pickDirectory()
                             if (path) {
                               const next = await applyField(draft(), current().id, field, path)
                               markDirty(next)
@@ -603,7 +604,7 @@ function UpdatesPanel(props: {
   const openRelease = (): void => {
     const result = props.result
     if (result?.status !== 'available') return
-    void window.gravlax.shell.openExternal(result.releaseUrl)
+    openExternal(result.releaseUrl)
   }
 
   const message = (): string => {
@@ -624,7 +625,9 @@ function UpdatesPanel(props: {
           <div>
             <div style={{ 'font-weight': 600 }}>Update available</div>
             <div style={{ 'margin-top': '4px' }}>
-                Download Gravlax v{latestVersion()}, then install it manually.
+                {isWeb()
+                  ? `Gravlax v${latestVersion()} is out. Pull the new image or download the new server build.`
+                  : `Download Gravlax v${latestVersion()}, then install it manually.`}
             </div>
           </div>
         </Callout>
@@ -651,7 +654,7 @@ function UpdatesPanel(props: {
           </div>
         </div>
         <div style={{ display: 'flex', gap: '8px', 'flex-shrink': 0 }}>
-          <Show when={props.result?.status === 'available'}>
+          <Show when={!isWeb() && props.result?.status === 'available'}>
             <Button variant="primary" onClick={openRelease}>
               Download latest release
             </Button>
@@ -714,7 +717,7 @@ function WorkspacePanel(props: {
           <Button
             variant="secondary"
             onClick={async () => {
-              const path = await window.gravlax.dialog.pickDirectory()
+              const path = await pickDirectory()
               if (path) props.onChange(path)
             }}
           >

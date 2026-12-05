@@ -66,7 +66,7 @@ describe('IPC argument contract', () => {
 
   it('accepts safe diagnostic commands and known health check sources', () => {
     expect(parseIpcArguments('diagnostics:report', [])).toEqual([])
-    expect(parseIpcArguments('diagnostics:revealLogs', [])).toEqual([])
+    expect(parseIpcArguments('diagnostics:logPath', [])).toEqual([])
     expect(parseIpcArguments('health:refresh', ['settings-save'])).toEqual(['settings-save'])
     expect(() => parseIpcArguments('health:refresh', ['other'])).toThrow()
   })
@@ -88,11 +88,13 @@ describe('IPC argument contract', () => {
     expect(() => parseIpcArguments('upload:setRenameTrackFiles', ['false'])).toThrow()
   })
 
-  it('accepts clipboard text and rejects an empty value', () => {
-    expect(parseIpcArguments('clipboard:writeText', ['/downloads/music'])).toEqual([
-      '/downloads/music'
+  it('checks folder browser requests', () => {
+    expect(parseIpcArguments('fs:list', [{ kind: 'directory' }])).toEqual([{ kind: 'directory' }])
+    expect(parseIpcArguments('fs:list', [{ path: '/music', kind: 'file', extensions: ['toml'] }])).toEqual([
+      { path: '/music', kind: 'file', extensions: ['toml'] }
     ])
-    expect(() => parseIpcArguments('clipboard:writeText', [''])).toThrow()
+    expect(() => parseIpcArguments('fs:list', [{ path: '', kind: 'directory' }])).toThrow()
+    expect(() => parseIpcArguments('fs:list', [{ kind: 'other' }])).toThrow()
   })
 
   it('accepts a metadata URL and rejects an empty one', () => {

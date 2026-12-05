@@ -15,6 +15,7 @@ import { formatByteSize } from '@shared/format'
 import { Badge, Button, Callout, Card, Icon, IconButton, ariaBool } from '../../ui'
 import { TrackerIcon, trackerLabel } from '../../components/TrackerIcon'
 import { createSelectedGroupId } from './groupSelection'
+import { openExternal } from '../../host'
 
 function formatGroupTitle(s: {
   artist: string
@@ -228,7 +229,7 @@ function TrackerGroupPanel(props: {
                   size="sm"
                   onClick={(event: MouseEvent) => {
                     event.stopPropagation()
-                    void window.gravlax.shell.openExternal(result().url)
+                    void openExternal(result().url)
                   }}
                 />
               </div>
@@ -259,7 +260,7 @@ function TrackerGroupPanel(props: {
                   label="Open group on tracker"
                   size="sm"
                   onClick={() => {
-                    void window.gravlax.shell.openExternal(d().url)
+                    void openExternal(d().url)
                   }}
                 />
               </div>

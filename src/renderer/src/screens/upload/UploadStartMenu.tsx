@@ -10,6 +10,7 @@ import type {
 import { UPLOAD_STEPS } from '@shared/upload/stepGating'
 import { TrackerIcon, trackerLabel } from '../../components/TrackerIcon'
 import { Badge, Button, Callout, EmptyState, Icon, Spinner } from '../../ui'
+import { openExternal, pickDirectory } from '../../host'
 
 export function UploadStartMenu(props: {
   entries: UploadStartEntries | null
@@ -34,7 +35,7 @@ export function UploadStartMenu(props: {
 
   const browse = async (): Promise<void> => {
     if (blocked()) return
-    const path = await window.gravlax.dialog.pickDirectory()
+    const path = await pickDirectory()
     if (path) props.onOpenPath(path)
   }
 
@@ -43,7 +44,7 @@ export function UploadStartMenu(props: {
     setDragging(false)
     if (blocked()) return
     const file = event.dataTransfer?.files[0]
-    if (!file) return
+    if (!file || !window.gravlax.files) return
     const path = window.gravlax.files.getPathForFile(file)
     if (path) props.onOpenPath(path)
   }
@@ -67,20 +68,22 @@ export function UploadStartMenu(props: {
           <div
             class={`upload-start-picker ${dragging() ? 'upload-start-picker-active' : ''} ${blocked() ? 'upload-start-picker-blocked' : ''}`}
           >
-            <div
-              class="upload-start-drop"
-              onDragOver={(event) => {
-                event.preventDefault()
-                if (blocked()) return
-                setDragging(true)
-              }}
-              onDragLeave={() => setDragging(false)}
-              onDrop={onDrop}
-            >
-              <Icon name="folder" size={16} />
-              <span>Drop a release folder here</span>
-            </div>
-            <span class="upload-start-picker-or">or</span>
+            <Show when={window.gravlax.files}>
+              <div
+                class="upload-start-drop"
+                onDragOver={(event) => {
+                  event.preventDefault()
+                  if (blocked()) return
+                  setDragging(true)
+                }}
+                onDragLeave={() => setDragging(false)}
+                onDrop={onDrop}
+              >
+                <Icon name="folder" size={16} />
+                <span>Drop a release folder here</span>
+              </div>
+              <span class="upload-start-picker-or">or</span>
+            </Show>
             <Button variant="secondary" size="sm" onClick={() => void browse()} disabled={blocked()}>
               <Icon name="folder" size={14} /> Browse…
             </Button>
@@ -269,7 +272,7 @@ export function UploadedSummary(props: {
                     type="button"
                     class="upload-start-row upload-summary-row"
                     disabled={!submission.url}
-                    onClick={() => submission.url && void window.gravlax.shell.openExternal(submission.url)}
+                    onClick={() => submission.url && openExternal(submission.url)}
                   >
                     <span class="upload-start-row-icon">
                       <TrackerIcon trackerId={submission.trackerId} size={20} />

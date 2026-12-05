@@ -1,6 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import type { HealthResult, HealthRow, HealthStatus } from '@shared/types'
 import { isEditableTarget } from '../keybinds'
+import { copyText, fileUrl, isWeb, openExternal } from '../host'
 import { Badge, Button, Callout, Card, EmptyState, Icon, Spinner, type BadgeTone, type IconName } from '../ui'
 
 export function HealthcheckScreen(props: {
@@ -10,6 +11,7 @@ export function HealthcheckScreen(props: {
 }) {
   const [reportCopied, setReportCopied] = createSignal(false)
   const [diagnosticError, setDiagnosticError] = createSignal('')
+  const [logPath, setLogPath] = createSignal('')
   let copiedTimer: number | undefined
 
   // The last result that finished loading; a refresh in flight keeps the previous one.
@@ -41,7 +43,7 @@ export function HealthcheckScreen(props: {
   const copyReport = async (): Promise<void> => {
     try {
       const report = await window.gravlax.diagnostics.report()
-      await window.gravlax.clipboard.writeText(report)
+      await copyText(report)
       setDiagnosticError('')
       setReportCopied(true)
       if (copiedTimer !== undefined) window.clearTimeout(copiedTimer)
@@ -53,7 +55,9 @@ export function HealthcheckScreen(props: {
 
   const revealLogs = async (): Promise<void> => {
     try {
-      await window.gravlax.diagnostics.revealLogs()
+      const path = await window.gravlax.diagnostics.logPath()
+      if (isWeb()) setLogPath(path)
+      else await window.gravlax.shell.revealPath(path)
       setDiagnosticError('')
     } catch (error) {
       setDiagnosticError(error instanceof Error ? error.message : 'Could not reveal the log file.')
@@ -111,7 +115,7 @@ export function HealthcheckScreen(props: {
             </Button>
             <Button variant="ghost" onClick={() => void revealLogs()}>
               <Icon name="folder" size={14} />
-              Reveal logs
+              {isWeb() ? 'Show logs' : 'Reveal logs'}
             </Button>
             <Button variant="secondary" loading={props.loading} onClick={() => props.onRefresh()}>
               <Show when={!props.loading}>
@@ -121,6 +125,20 @@ export function HealthcheckScreen(props: {
             </Button>
           </div>
         </div>
+
+        <Show when={logPath()}>
+          {(path) => (
+            <Callout tone="info">
+              <Icon name="info" size={16} />
+              <div>
+                <div class="mono">{path()}</div>
+                <a href={fileUrl(path())} download>
+                  Download log
+                </a>
+              </div>
+            </Callout>
+          )}
+        </Show>
 
         <Show when={diagnosticError()}>
           <Callout tone="error">
@@ -219,7 +237,7 @@ export function HealthcheckScreen(props: {
                                     <button
                                       type="button"
                                       class="mono health-install-link"
-                                      onClick={() => void window.gravlax.shell.openExternal(url())}
+                                      onClick={() => openExternal(url())}
                                     >
                                       {url()}
                                       <Icon name="external-link" size={14} />

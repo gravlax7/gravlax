@@ -1,6 +1,6 @@
 import { Show, createSignal, onSettled } from 'solid-js'
 import { Button, IconButton } from '../../ui'
-import { spectralUrl } from './pathUtil'
+import { fileUrl } from '../../host'
 
 export function Lightbox(props: {
   images: Array<{ src: string; label: string }>
@@ -67,7 +67,7 @@ export function Lightbox(props: {
           <div class="ui-lightbox-scroll">
             <img
               class={`ui-lightbox-img ${zoomed() ? 'ui-lightbox-img-zoomed' : ''}`}
-              src={spectralUrl(current()?.src ?? '')}
+              src={fileUrl(current()?.src ?? '')}
               alt={current()?.label ?? 'Spectral'}
             />
           </div>

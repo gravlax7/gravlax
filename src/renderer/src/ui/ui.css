@@ -586,6 +586,74 @@
   color: #fff;
 }
 
+.ui-modal.path-picker {
+  width: min(640px, calc(100vw - 32px));
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.path-picker-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.path-picker-path {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg-secondary);
+}
+
+.path-picker-list {
+  height: min(360px, 50vh);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 4px;
+}
+
+.path-picker-entry {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--fg-primary);
+}
+
+.path-picker-entry:hover {
+  background: var(--bg-hover);
+}
+
+.path-picker-entry[data-active='true'] {
+  background: var(--accent);
+  color: var(--accent-fg);
+}
+
+.path-picker-empty,
+.path-picker-error {
+  margin: 0;
+  padding: 8px;
+  color: var(--fg-secondary);
+}
+
+.path-picker-error {
+  color: var(--error);
+}
+
+.path-picker-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
 button.toggle {
   position: relative;
   display: inline-block;

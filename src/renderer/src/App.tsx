@@ -18,6 +18,7 @@ import { isLightTheme } from '@shared/theme'
 import { StatusBar, summarizeHealth } from './components/StatusBar'
 import { TaskWidget } from './components/TaskWidget'
 import { ToastStack, type ToastItem } from './components/Toast'
+import { PathPickerHost } from './components/PathPicker'
 import { UploadScreen } from './screens/upload/UploadScreen'
 import { UploadStartMenu, UploadedSummary } from './screens/upload/UploadStartMenu'
 import { SettingsScreen } from './screens/SettingsScreen'
@@ -77,6 +78,7 @@ export default function App() {
   let appliedHealthRunId = 0
   let waitingForNewHealthRun = false
 
+  const macTitlebar = window.gravlax.host === 'desktop' && window.gravlax.platform === 'darwin'
   const theme = useTheme(() => config()?.appearance.theme ?? 'system')
 
   const loadStartEntries = async (): Promise<void> => {
@@ -341,10 +343,10 @@ export default function App() {
 
   return (
     <div
-      class={['app-shell', { 'app-shell-native-titlebar': window.gravlax.platform !== 'darwin' }]}
+      class={['app-shell', { 'app-shell-native-titlebar': !macTitlebar }]}
       style={{ display: 'flex', height: '100%', 'flex-direction': 'column' }}
     >
-      <Show when={window.gravlax.platform === 'darwin'}>
+      <Show when={macTitlebar}>
         <div
           class="app-drag"
           style={{
@@ -513,6 +515,7 @@ export default function App() {
         uploadCount={stats() ? totalUploads(stats()!) : 0}
       />
       <ToastStack items={toasts()} onDismiss={dismissToast} />
+      <PathPickerHost />
     </div>
   )
 }

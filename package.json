@@ -13,7 +13,9 @@
   },
   "scripts": {
     "dev": "electron-vite dev",
+    "dev:server": "bun run scripts/dev-server.ts",
     "build": "electron-vite build",
+    "build:server": "electron-vite build && vite build -c vite.server.config.ts",
     "preview": "electron-vite preview",
     "audit": "bun audit --audit-level=high",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
@@ -26,7 +28,8 @@
     "dist": "bun run build && electron-builder",
     "dist:mac": "bun run build && electron-builder --mac",
     "dist:linux": "bun run build && electron-builder --linux",
-    "dist:win": "bun run build && electron-builder --win"
+    "dist:win": "bun run build && electron-builder --win",
+    "dist:server": "bun run build:server && bun run scripts/pack-server.ts"
   },
   "dependencies": {
     "@solidjs/web": "2.0.0",

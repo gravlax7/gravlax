@@ -40,7 +40,7 @@ import { Toggle } from '../../../components/Toggle'
 import { blurOnEnter } from '../../../keybinds'
 import { TrackerIcon, trackerLabel } from '../../../components/TrackerIcon'
 import { ArtistsEditor, type ArtistEditAction } from '../ArtistsEditor'
-import { spectralUrl } from '../pathUtil'
+import { fileUrl, isWeb, openExternal } from '../../../host'
 import { createFocusBuffer } from '../focusBuffer'
 import { GroupSuggestions } from '../GroupSuggestions'
 import { SubmissionLinks } from '../SubmissionLinks'
@@ -340,7 +340,7 @@ function CoverImageField(props: {
   const localPath = createMemo(() => (props.coverPath ?? '').trim())
   const previewSrc = createMemo(() => {
     const local = localPath()
-    if (local) return spectralUrl(local)
+    if (local) return fileUrl(local)
     const url = trimmed()
     return url
   })
@@ -412,11 +412,12 @@ function CoverImageField(props: {
   const openCover = (): void => {
     const local = localPath()
     if (local) {
-      void window.gravlax.shell.openPath(local)
+      if (isWeb()) openExternal(fileUrl(local))
+      else void window.gravlax.shell.openPath(local)
       return
     }
     const url = trimmed()
-    if (url) void window.gravlax.shell.openExternal(url)
+    if (url) openExternal(url)
   }
 
   return (
@@ -608,15 +609,17 @@ export function UploadStep(props: {
         <span>
           During beta, it's recommended you check files manually before uploading.
         </span>
-        <Button
-          variant="secondary"
-          size="sm"
-          disabled={!props.state.draft.workspacePath}
-          onClick={() => void openWorkspace()}
-        >
-          <Icon name="folder" size={14} />
-          Open Workspace
-        </Button>
+        <Show when={!isWeb()}>
+          <Button
+            variant="secondary"
+            size="sm"
+            disabled={!props.state.draft.workspacePath}
+            onClick={() => void openWorkspace()}
+          >
+            <Icon name="folder" size={14} />
+            Open Workspace
+          </Button>
+        </Show>
       </Callout>
       <Show when={workspaceOpenError()}>
         <Callout tone="error">{workspaceOpenError()}</Callout>

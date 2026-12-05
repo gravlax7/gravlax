@@ -11,6 +11,7 @@ import {
   providerStatusTone,
   styleMetadataDisplay
 } from '../metadataDisplay'
+import { openExternal } from '../../../host'
 
 export function MetadataStep(props: {
   state: UploadFlowStateJSON
@@ -203,7 +204,7 @@ export function MetadataStep(props: {
                           size="sm"
                           onClick={(event: MouseEvent) => {
                             event.stopPropagation()
-                            void window.gravlax.shell.openExternal(result.url!)
+                            void openExternal(result.url!)
                           }}
                         />
                       </Show>
