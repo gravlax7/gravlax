@@ -85,11 +85,16 @@ file the server can reach.
 ## Docker
 
 ```bash
-bun run build:server
-docker build -t gravlax .
 docker run -d --name gravlax -p 7480:7480 \
   -v gravlax-data:/data -v /path/to/music:/music \
-  gravlax
+  ghcr.io/gravlax7/gravlax:latest
+```
+
+To build the image from source instead:
+
+```bash
+bun run build:server
+docker build -t gravlax .
 ```
 
 Mount every music folder you want Gravlax to see, and add it (`/music` here)
@@ -102,9 +107,10 @@ keeps the folder.
 ## Shared seedbox (no Docker)
 
 Needs Node 24 and `sox`, `flac` (1.5.0 or newer), `metaflac` and `lame`.
+Download `gravlax-server-<version>.tar.gz` from the GitHub release, or build it
+locally with `bun run dist:server`:
 
 ```bash
-bun run dist:server   # writes dist/gravlax-server-<version>.tar.gz
 tar -xzf gravlax-server-<version>.tar.gz
 ./gravlax-server-<version>/gravlax-server --port 7480
 ```
