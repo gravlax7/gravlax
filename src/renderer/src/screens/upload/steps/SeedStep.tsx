@@ -92,7 +92,11 @@ export function SeedStep(props: {
 
   const saveAll = async (): Promise<void> => {
     if (isWeb()) {
-      for (const submission of torrents()) download(torrentUrl(submission.id))
+      // Firefox and Safari drop downloads started in the same tick, so space them out.
+      for (const [index, submission] of torrents().entries()) {
+        if (index > 0) await new Promise((resolve) => setTimeout(resolve, 300))
+        download(torrentUrl(submission.id))
+      }
       return
     }
     setSaving('all')
@@ -255,7 +259,9 @@ export function SeedStep(props: {
             <div class="seed-card-header">
               <div>
                 <div class="seed-card-title">Torrent files</div>
-                <div class="seed-card-help">Save or reveal the generated .torrent files.</div>
+                <div class="seed-card-help">
+                  {isWeb() ? 'Download the generated .torrent files.' : 'Save or reveal the generated .torrent files.'}
+                </div>
               </div>
               <div class="seed-torrents-header-actions">
                 <Show when={!isWeb() && torrentFolder()}>

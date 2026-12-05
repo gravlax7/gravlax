@@ -1,7 +1,10 @@
-import type { IpcInvokeArgs, IpcInvokeChannel, IpcInvokeResult } from '@shared/ipc'
+import type { ConfigSaveResult, IpcInvokeArgs, IpcInvokeChannel, IpcInvokeResult } from '@shared/ipc'
+import type { Config } from '@shared/types/config'
 import { parseIpcArguments } from '@shared/ipc'
+import { hideSecrets, keepSecrets } from '@shared/config/secrets'
 import type { HostDeps } from './backend'
 import type { ConfigService } from './services/configService'
+import type { PathPolicy } from './services/pathPolicy'
 import type { UploadSession } from './services/uploadSession'
 import type { UploadStatsService } from './services/uploadStatsService'
 import type { TorrentExportService } from './services/torrentExportService'
@@ -40,25 +43,36 @@ export async function invokeHandler<C extends IpcInvokeChannel>(
 
 export function createHandlers(deps: HandlerDeps): Handlers {
   const { configService: config, uploadSession: upload, uploadStatsService: stats, host } = deps
+  // On the server the tool paths come from flags: show those, and never save others.
+  const withHostTools = (cfg: Config): Config => (host.toolPaths ? { ...cfg, tools: host.toolPaths } : cfg)
 
   return {
-    'config:load': () => config.ensureLoaded(),
-    'config:save': (cfg, options) =>
-      saveConfigWithWorkspaceChange(
+    // Secrets only go one way: the UI gets them blank, and a blank one it sends back keeps its value.
+    'config:load': async () => hideSecrets(withHostTools(await config.ensureLoaded())),
+    'config:save': async (input, options) => {
+      const current = config.get()
+      const cfg = keepSecrets(input, current, options?.clearSecrets)
+      const issue = await pathIssue(host.pathPolicy, current, cfg)
+      if (issue) return issue
+      return saveConfigWithWorkspaceChange(
         { userDataPath: deps.userDataPath, configService: config, uploadSession: upload },
-        cfg,
+        host.toolPaths ? { ...cfg, tools: current.tools } : cfg,
         options
-      ),
-    'config:resetSection': (section) => config.reset(section),
-    'config:validate': (cfg) => config.validate(cfg),
-    'config:readSalmonImportSources': (options) => readSalmonImportSources(options),
+      )
+    },
+    'config:resetSection': (section) => hideSecrets(withHostTools(config.reset(section))).config,
+    'config:validate': (cfg) => config.validate(keepSecrets(cfg, config.get())),
+    'config:readSalmonImportSources': (options) => readSalmonImportSources(options, host.pathPolicy.check),
     'stats:load': () => stats.get(),
 
     'upload:setCurrentStep': (index) => upload.setCurrentStep(index),
     'upload:setCurrentStepConfirmed': (index) => upload.setCurrentStep(index, true),
     'upload:listStartEntries': () => upload.listStartEntries(),
-    'upload:startNew': (path) => upload.startNew(path),
-    'upload:resume': (workspacePath) => upload.resume(workspacePath),
+    'upload:startNew': async (path) => upload.startNew(await host.pathPolicy.check(path)),
+    'upload:resume': async (workspacePath) => {
+      await host.pathPolicy.check(workspacePath)
+      return upload.resume(workspacePath)
+    },
     'upload:selectSourceMedia': (media) => upload.selectSourceMedia(media),
     'upload:setLossyMaster': (value) => upload.setLossyMaster(value),
     'upload:setLossyComment': (value) => upload.setLossyComment(value),
@@ -120,4 +134,28 @@ export function createHandlers(deps: HandlerDeps): Handlers {
     'diagnostics:logPath': () => diagnosticLogPath(),
     'updates:check': () => host.checkForUpdates()
   }
+}
+
+const PATH_FIELDS = [
+  ['directories', 'source'],
+  ['directories', 'torrents'],
+  ['directories', 'seeding'],
+  ['directories', 'workspace'],
+  ['cleanup', 'archiveDirectory'],
+  ['transfer', 'privateKeyPath']
+] as const
+
+/** Checks each path field the save changes, so narrower roots don't block saving the rest. */
+async function pathIssue(policy: PathPolicy, current: Config, next: Config): Promise<ConfigSaveResult | null> {
+  for (const [section, field] of PATH_FIELDS) {
+    const value = (next[section] as unknown as Record<string, string>)[field]?.trim()
+    if (!value || value === (current[section] as unknown as Record<string, string>)[field]) continue
+    try {
+      await policy.check(value)
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err)
+      return { ok: false, reason: 'validation', issues: [{ section, field, message }] }
+    }
+  }
+  return null
 }

@@ -1,16 +1,11 @@
 import { createDecipheriv } from 'node:crypto'
+import type { RcloneRemote } from '@shared/config/salmonImport'
 
 /**
  * rclone.conf is an INI file: `[remote]` sections of `key = value` lines. This
  * reads it well enough to resolve the sftp remote a smoked-salmon seedbox
- * points at. Node-side only — `revealPassword` needs `node:crypto`.
+ * points at.
  */
-export interface RcloneRemote {
-  name: string
-  type: string
-  values: Record<string, string>
-}
-
 export type RcloneConfResult =
   | { ok: true; remotes: RcloneRemote[] }
   | { ok: false; error: 'encrypted' | 'malformed'; message: string }

@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { readSalmonImportSources } from '@main/services/salmonImportService'
+import { unrestrictedPathPolicy } from '@main/services/pathPolicy'
 import { buildSalmonImportPlan } from '@shared/config/salmonImport'
 import { defaultConfig } from '@main/core/config/defaults'
 
@@ -72,9 +73,11 @@ afterEach(() => {
   else process.env['RCLONE_CONFIG'] = originalRcloneConfig
 })
 
+const allow = unrestrictedPathPolicy().check
+
 describe('readSalmonImportSources', () => {
   it('reads a config.toml and the rclone.conf its seedbox points at', async () => {
-    const result = await readSalmonImportSources({ tomlPath })
+    const result = await readSalmonImportSources({ tomlPath }, allow)
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -115,7 +118,7 @@ describe('readSalmonImportSources', () => {
     const result = await readSalmonImportSources({
       tomlPath,
       rcloneConfPath: join(dir, 'absent.conf')
-    })
+    }, allow)
 
     expect(result.ok).toBe(true)
     if (!result.ok) return
@@ -130,14 +133,14 @@ describe('readSalmonImportSources', () => {
     const localOnly = join(dir, 'local.toml')
     await writeFile(localOnly, "[[seedbox]]\ntype = 'local'\ndirectory = '/srv/data'\n", 'utf8')
 
-    const result = await readSalmonImportSources({ tomlPath: localOnly })
+    const result = await readSalmonImportSources({ tomlPath: localOnly }, allow)
     expect(result.ok).toBe(true)
     if (!result.ok) return
     expect(result.input.rclone).toBeUndefined()
   })
 
   it('fails cleanly when the file does not exist', async () => {
-    const result = await readSalmonImportSources({ tomlPath: join(dir, 'nope.toml') })
+    const result = await readSalmonImportSources({ tomlPath: join(dir, 'nope.toml') }, allow)
     expect(result).toMatchObject({ ok: false })
   })
 })

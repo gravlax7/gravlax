@@ -29,8 +29,10 @@ export async function listFolder(policy: PathPolicy, options: FsListOptions): Pr
   entries.sort((a, b) =>
     a.kind === b.kind ? compareNatural(a.name.toLowerCase(), b.name.toLowerCase()) : a.kind === 'directory' ? -1 : 1
   )
+  // Up goes back to the list of roots when the parent is off limits.
   const parent = dirname(path)
-  return { path, parent: parent === path ? null : parent, entries }
+  const allowed = parent !== path && (await policy.check(parent).then(() => true, () => false))
+  return { path, parent: allowed ? parent : null, entries }
 }
 
 function matchesExtension(name: string, extensions: string[] | undefined): boolean {

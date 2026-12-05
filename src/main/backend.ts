@@ -4,7 +4,7 @@ import type { ToolsConfig } from '@shared/types/config'
 import type { UpdateCheckResult } from '@shared/types'
 import { createHandlers, type Handlers } from './handlers'
 import { UploadSession } from './services/uploadSession'
-import { ConfigService } from './services/configService'
+import { ConfigService, type SecretStore } from './services/configService'
 import { UploadStatsService } from './services/uploadStatsService'
 import { TorrentExportService } from './services/torrentExportService'
 import type { PathPolicy } from './services/pathPolicy'
@@ -32,13 +32,17 @@ export interface HostDeps {
   openExternal: (url: string) => Promise<void>
   checkForUpdates: () => Promise<UpdateCheckResult>
   pathPolicy: PathPolicy
-  /** Tool paths set by the host; they win over the config. */
-  toolPaths?: Partial<ToolsConfig>
+  /** Set by the server from its flags. The config's tool paths are then ignored and can't be changed. */
+  toolPaths?: ToolsConfig
+  /** Set by the server, which encrypts the secrets. The desktop keeps them in config.json. */
+  secretStore?: SecretStore
 }
 
 export interface Backend {
   handlers: Handlers
   flushPersist: () => Promise<void>
+  /** Reads the config again, for when the secret store can first decrypt. */
+  reloadConfig: () => Promise<void>
   /** Resolves a file the UI may read (spectrals, cover art), or throws a `FileAccessError`. */
   resolveWorkspaceFile: (path: string) => Promise<string>
   /** Finished torrent files by submission ID. */
@@ -63,11 +67,11 @@ export async function createBackend(host: HostDeps): Promise<Backend> {
     arch: process.arch
   })
 
-  const configService = new ConfigService(userDataPath)
+  const configService = new ConfigService(userDataPath, host.secretStore)
   await configService.ensureLoaded()
   await runStartupTasks(STARTUP_TASKS, { appVersion, userDataPath, configService })
 
-  const toolResolver = new SystemToolResolver(() => ({ ...configService.get().tools, ...host.toolPaths }))
+  const toolResolver = new SystemToolResolver(() => host.toolPaths ?? configService.get().tools)
   const uploadStatsService = new UploadStatsService(userDataPath, (stats) => {
     host.send('stats:changed', stats)
   })
@@ -122,6 +126,7 @@ export async function createBackend(host: HostDeps): Promise<Backend> {
       host
     }),
     flushPersist: () => uploadSession.flushPersist(),
+    reloadConfig: () => configService.reload(),
     resolveWorkspaceFile,
     torrentPath: (submissionId) => {
       const submission = (uploadSession.getState().upload.submissions ?? []).find(

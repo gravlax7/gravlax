@@ -43,6 +43,13 @@ describe('createWebTransport', () => {
     expect(fetch).toHaveBeenCalledWith('/api/invoke/upload%3AgetState', expect.objectContaining({ method: 'POST' }))
   })
 
+  it('drops trailing omitted arguments instead of sending null', async () => {
+    const fetch = vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) => new Response(JSON.stringify({ result: null })))
+    const transport = createWebTransport({ createEventSource: fakeEventSource, fetch, platform: 'linux' })
+    await transport.invoke('upload:setFilenameOverride', ['track-1', undefined])
+    expect(fetch.mock.calls[0]![1]!.body).toBe('["track-1"]')
+  })
+
   it('throws the server message when a call fails', async () => {
     const fetch = vi.fn(async () => new Response(JSON.stringify({ error: 'nope' }), { status: 500 }))
     const transport = createWebTransport({ createEventSource: fakeEventSource, fetch, platform: 'linux' })

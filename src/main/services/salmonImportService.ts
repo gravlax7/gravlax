@@ -2,9 +2,8 @@ import { readFile } from 'fs/promises'
 import { homedir, userInfo } from 'os'
 import { join } from 'path'
 import { parseSalmonToml } from '@main/core/config/salmonToml'
-import { expandPath } from '@main/core/config/paths'
-import { parseRcloneConf, revealRclonePassword, type RcloneRemote } from '@shared/config/rcloneConf'
-import type { RcloneSource, SalmonImportInput } from '@shared/config/salmonImport'
+import { parseRcloneConf, revealRclonePassword } from '@main/core/config/rcloneConf'
+import type { RcloneRemote, RcloneSource, SalmonImportInput } from '@shared/config/salmonImport'
 
 export type SalmonImportSourcesResult =
   | { ok: true; input: SalmonImportInput }
@@ -14,13 +13,14 @@ export type SalmonImportSourcesResult =
  * Reads the files an import plan is built from. Obscured rclone passwords are
  * revealed here so `node:crypto` stays out of the renderer bundle.
  */
-export async function readSalmonImportSources(options: {
-  tomlPath: string
-  rcloneConfPath?: string
-}): Promise<SalmonImportSourcesResult> {
+export async function readSalmonImportSources(
+  options: { tomlPath: string; rcloneConfPath?: string },
+  /** Returns the path to read, or throws when it is not allowed. */
+  check: (path: string) => Promise<string>
+): Promise<SalmonImportSourcesResult> {
   let text: string
   try {
-    text = await readFile(expandPath(options.tomlPath).path, 'utf8')
+    text = await readFile(await check(options.tomlPath), 'utf8')
   } catch (error) {
     return { ok: false, error: `Could not open ${options.tomlPath}: ${describe(error)}` }
   }
@@ -30,7 +30,7 @@ export async function readSalmonImportSources(options: {
 
   const input: SalmonImportInput = { toml: parsed.data }
   if (usesRclone(parsed.data)) {
-    input.rclone = await readRcloneSource(options.rcloneConfPath)
+    input.rclone = await readRcloneSource(check, options.rcloneConfPath)
   }
   return { ok: true, input }
 }
@@ -63,12 +63,12 @@ export function rcloneConfCandidates(): string[] {
   return candidates
 }
 
-async function readRcloneSource(explicitPath?: string): Promise<RcloneSource> {
+async function readRcloneSource(check: (path: string) => Promise<string>, explicitPath?: string): Promise<RcloneSource> {
   const candidates = explicitPath ? [explicitPath] : rcloneConfCandidates()
   for (const candidate of candidates) {
     let text: string
     try {
-      text = await readFile(expandPath(candidate).path, 'utf8')
+      text = await readFile(await check(candidate), 'utf8')
     } catch {
       continue
     }

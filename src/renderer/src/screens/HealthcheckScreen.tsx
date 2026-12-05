@@ -1,7 +1,7 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import type { HealthResult, HealthRow, HealthStatus } from '@shared/types'
 import { isEditableTarget } from '../keybinds'
-import { copyText, fileUrl, isWeb, openExternal } from '../host'
+import { copyText, isWeb, openExternal } from '../host'
 import { Badge, Button, Callout, Card, EmptyState, Icon, Spinner, type BadgeTone, type IconName } from '../ui'
 
 export function HealthcheckScreen(props: {
@@ -42,8 +42,8 @@ export function HealthcheckScreen(props: {
 
   const copyReport = async (): Promise<void> => {
     try {
-      const report = await window.gravlax.diagnostics.report()
-      await copyText(report)
+      // Not awaited first: Safari forgets the click once a fetch is awaited.
+      await copyText(window.gravlax.diagnostics.report())
       setDiagnosticError('')
       setReportCopied(true)
       if (copiedTimer !== undefined) window.clearTimeout(copiedTimer)
@@ -132,7 +132,7 @@ export function HealthcheckScreen(props: {
               <Icon name="info" size={16} />
               <div>
                 <div class="mono">{path()}</div>
-                <a href={fileUrl(path())} download>
+                <a href="/api/diagnostics/log" download="tracker-diagnostics.log">
                   Download log
                 </a>
               </div>

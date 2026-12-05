@@ -1,4 +1,4 @@
-import { Errored, Show, createEffect, createSignal, createStore, onSettled, reconcile } from 'solid-js'
+import { Errored, Show, createEffect, createMemo, createSignal, createStore, onSettled, reconcile } from 'solid-js'
 import type {
   HealthResult,
   NotifyPayload,
@@ -15,6 +15,7 @@ import type { UploadStats } from '@shared/types/stats'
 import { activeBackgroundTasks, UPLOAD_STEPS } from '@shared/upload/stepGating'
 import { validateToolHealth } from '@shared/upload/validation'
 import { isLightTheme } from '@shared/theme'
+import { markSecrets } from '@shared/config/secrets'
 import { StatusBar, summarizeHealth } from './components/StatusBar'
 import { TaskWidget } from './components/TaskWidget'
 import { ToastStack, type ToastItem } from './components/Toast'
@@ -59,6 +60,12 @@ export default function App() {
     })
   }
   const [config, setConfig] = createSignal<Config | null>(null)
+  const [secretsSet, setSecretsSet] = createSignal<string[]>([])
+  /** The config with saved secrets marked, for the upload checks that ask whether a key is set. */
+  const uploadConfig = createMemo(() => {
+    const cfg = config()
+    return cfg && markSecrets(cfg, secretsSet())
+  })
   const [stats, setStats] = createSignal<UploadStats | null>(null)
   const [health, setHealth] = createSignal<HealthResult | null>(null)
   const [healthLoading, setHealthLoading] = createSignal(false)
@@ -182,12 +189,14 @@ export default function App() {
     if (result.ok) setConfig(next)
   }
 
-  const onConfigChange = (next: Config): void => {
+  const onConfigChange = (next: Config, nextSecretsSet: string[], secretsChanged: boolean): void => {
     const previous = config()
-    const healthSettingsChanged = HEALTH_SETTINGS.some(
-      (section) => JSON.stringify(previous?.[section]) !== JSON.stringify(next[section])
-    )
+    // Every secret sits in a health section, and the config here never shows them.
+    const healthSettingsChanged =
+      secretsChanged ||
+      HEALTH_SETTINGS.some((section) => JSON.stringify(previous?.[section]) !== JSON.stringify(next[section]))
     setConfig(next)
+    setSecretsSet(nextSecretsSet)
     if (uploadView().kind === 'menu') void loadStartEntries()
     if (healthSettingsChanged) void refreshHealth('settings-save')
   }
@@ -229,9 +238,10 @@ export default function App() {
       })
     ]
     void (async () => {
-      const config = await window.gravlax.config.load()
+      const loaded = await window.gravlax.config.load()
       if (disposed) return
-      setConfig(config)
+      setConfig(loaded.config)
+      setSecretsSet(loaded.secretsSet)
       const stats = await window.gravlax.stats.load()
       if (disposed) return
       setStats(stats)
@@ -468,7 +478,7 @@ export default function App() {
                 <UploadScreen
                   state={state()!}
                   stateEvent={stateEvent()!}
-                  config={config()!}
+                  config={uploadConfig()!}
                   health={health()}
                   healthLoading={healthLoading()}
                   onExit={openUploadMenu}
@@ -485,6 +495,7 @@ export default function App() {
             <Show when={screen() === 'settings' && config()}>
               <SettingsScreen
                 config={config()!}
+                secretsSet={secretsSet()}
                 stats={stats()}
                 update={update()}
                 updateChecking={updateChecking()}

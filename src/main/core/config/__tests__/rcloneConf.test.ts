@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseRcloneConf, revealRclonePassword } from '@shared/config/rcloneConf'
+import { parseRcloneConf, revealRclonePassword } from '../rcloneConf'
 
 describe('parseRcloneConf', () => {
   it('reads remotes, ignoring comments and blank lines', () => {

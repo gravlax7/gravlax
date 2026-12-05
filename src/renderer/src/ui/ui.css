@@ -601,6 +601,8 @@
 }
 
 .path-picker-path {
+  flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3418,4 +3420,121 @@ button.toggle.toggle-on .toggle-thumb {
 .status-bar-item:hover {
   background: var(--bg-hover);
   color: var(--fg-primary);
+}
+
+/* Server login and first-run setup */
+.auth-screen {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+}
+
+.auth-card {
+  width: min(380px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.auth-card h1 {
+  margin: 0;
+  font-size: var(--text-xl);
+}
+
+.auth-card label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.auth-card label.auth-remember {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: var(--weight-normal);
+}
+
+.auth-logo {
+  width: 40px;
+  height: 40px;
+}
+
+.auth-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-secondary);
+}
+
+.auth-off-bar {
+  position: fixed;
+  top: 0;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1000;
+  padding: 2px var(--space-3);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  background: var(--error);
+  color: #fff;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  pointer-events: none;
+}
+
+.account-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: 560px;
+}
+
+.account-form label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: var(--weight-medium);
+}
+
+.account-toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.account-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  max-width: 560px;
+}
+
+.account-panel section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.account-panel section + section {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--border);
+}
+
+.account-panel h3 {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+
+.account-hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--fg-secondary);
+}
+
+.account-logins {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
 }

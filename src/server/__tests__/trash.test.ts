@@ -12,6 +12,7 @@ vi.mock('node:fs/promises', async (importOriginal) => {
 
 let root: string
 const now = () => new Date('2026-01-02T03:04:05.678Z')
+const allow = async () => {}
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'gravlax-trash-'))
@@ -25,17 +26,25 @@ afterEach(async () => {
 
 describe('trashInDataDir', () => {
   it('moves the folder into a dated trash folder', async () => {
-    await trashInDataDir(join(root, 'data'), now)(join(root, 'music/Album'))
+    await trashInDataDir(join(root, 'data'), allow, now)(join(root, 'music/Album'))
     expect((await stat(join(root, 'data/trash/2026-01-02T03-04-05-678Z/Album'))).isDirectory()).toBe(true)
     await expect(stat(join(root, 'music/Album'))).rejects.toThrow()
   })
 
   it('keeps the folder when it is on another drive', async () => {
     vi.mocked(fs.rename).mockRejectedValueOnce(Object.assign(new Error('cross-device'), { code: 'EXDEV' }))
-    await expect(trashInDataDir(join(root, 'data'), now)(join(root, 'music/Album'))).rejects.toThrow(
+    await expect(trashInDataDir(join(root, 'data'), allow, now)(join(root, 'music/Album'))).rejects.toThrow(
       'different drive'
     )
     expect((await stat(join(root, 'music/Album'))).isDirectory()).toBe(true)
     expect(await readdir(join(root, 'data/trash'))).toEqual([])
+  })
+
+  it('keeps a folder the path check refuses', async () => {
+    const refuse = async () => {
+      throw new Error('outside the folders you allowed')
+    }
+    await expect(trashInDataDir(join(root, 'data'), refuse, now)(join(root, 'music/Album'))).rejects.toThrow('outside')
+    expect((await stat(join(root, 'music/Album'))).isDirectory()).toBe(true)
   })
 })

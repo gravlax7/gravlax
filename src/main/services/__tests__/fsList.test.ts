@@ -33,6 +33,17 @@ describe('listFolder', () => {
     expect(result.parent).not.toBeNull()
   })
 
+  it('goes up to the list of roots when the parent is off limits', async () => {
+    const check = async (path: string) => (path.startsWith(root) ? path : Promise.reject(new Error('outside')))
+    const result = await listFolder({ roots: () => [root], check }, { path: root, kind: 'directory' })
+    expect(result.parent).toBeNull()
+  })
+
+  it('goes up past a root when the parent is allowed, as from home on desktop', async () => {
+    const result = await listFolder({ roots: () => [root], check: async (path) => path }, { path: root, kind: 'directory' })
+    expect(result.parent).not.toBeNull()
+  })
+
   it('shows hidden entries when asked', async () => {
     const result = await listFolder(policy, { path: root, kind: 'directory', showHidden: true })
     expect(names(result)).toEqual(['.hidden', 'CD2', 'CD10'])

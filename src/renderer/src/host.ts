@@ -9,12 +9,19 @@ export function openExternal(url: string): void {
   window.open(url, '_blank', 'noopener')
 }
 
-export async function copyText(text: string): Promise<void> {
+/** Copies text, which may still be loading: the clipboard write starts while the click still counts. */
+export async function copyText(text: string | Promise<string>): Promise<void> {
   if (!navigator.clipboard) throw new Error('Copy failed: the clipboard needs HTTPS or localhost.')
   try {
-    await navigator.clipboard.writeText(text)
+    if (typeof text === 'string' || typeof ClipboardItem === 'undefined') {
+      await navigator.clipboard.writeText(await text)
+    } else {
+      const blob = text.then((value) => new Blob([value], { type: 'text/plain' }))
+      await navigator.clipboard.write([new ClipboardItem({ 'text/plain': blob })])
+    }
   } catch {
-    throw new Error('Copy failed.')
+    // Report why the text failed to load, if it did.
+    throw await Promise.resolve(text).then(() => new Error('Copy failed.'), (err: unknown) => err)
   }
 }
 

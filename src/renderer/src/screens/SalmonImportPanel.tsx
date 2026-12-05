@@ -2,6 +2,7 @@ import { For, Show, createMemo, createSignal } from 'solid-js'
 import type { Config, NotifyPayload } from '@shared/types/config'
 import type { ImportRow, SalmonImportPlan } from '@shared/config/salmonImport'
 import { applySalmonImport, buildSalmonImportPlan } from '@shared/config/salmonImport'
+import { isSecretMark, markSecrets, unmarkSecrets } from '@shared/config/secrets'
 import { sections } from '@shared/config/sections'
 import { Modal } from '../components/Modal'
 import { Badge, Button, Callout, EmptyState, Icon, IconButton } from '../ui'
@@ -18,6 +19,8 @@ const CONF_FILTERS = [
 
 export function SalmonImportPanel(props: {
   config: Config
+  /** Secret fields with a saved value; `config` has them blank. */
+  secretsSet: string[]
   onApply: (next: Config) => void
   onNotify: (payload: NotifyPayload) => void
 }) {
@@ -41,7 +44,7 @@ export function SalmonImportPanel(props: {
         setError(result.error)
         return
       }
-      const next = buildSalmonImportPlan(result.input, props.config)
+      const next = buildSalmonImportPlan(result.input, markSecrets(props.config, props.secretsSet))
       setPlan(next)
       setSelected(new Set(next.rows.filter((row) => row.defaultSelected).map((row) => row.id)))
     } finally {
@@ -74,7 +77,7 @@ export function SalmonImportPanel(props: {
   const apply = (): void => {
     const current = plan()
     if (!current) return
-    props.onApply(applySalmonImport(props.config, current, selected()))
+    props.onApply(unmarkSecrets(applySalmonImport(markSecrets(props.config, props.secretsSet), current, selected())))
     const count = selectedRows().length
     props.onNotify({
       level: 'success',
@@ -234,6 +237,7 @@ function ImportRowView(props: {
 }) {
   const display = (value: string): string => {
     if (value === '') return '(empty)'
+    if (isSecretMark(value)) return '(saved, hidden)'
     if (props.row.sensitive && !props.revealed) return '•'.repeat(Math.min(value.length, 12))
     return value
   }

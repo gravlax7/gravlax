@@ -11,6 +11,7 @@ import {
 } from '@shared/config/imageHosts'
 import { sections } from '@shared/config/sections'
 import { normalizeTrackerHosts } from '@shared/config/trackers'
+import { hideSecrets, markSecrets } from '@shared/config/secrets'
 import { normalizeTrackerHost } from '@shared/config/network'
 import {
   descriptionTemplateName,
@@ -27,6 +28,7 @@ import { ImageHostIcon, imageHostIdFromFieldName } from '../components/ImageHost
 import { blurOnEnter, hasPrimaryModifier } from '../keybinds'
 import { Badge, Button, Callout, Divider, HelpTip, Icon, IconButton, Kbd, type IconName } from '../ui'
 import { isWeb, openExternal, pickDirectory, pickFile } from '../host'
+import { AccountPanel } from './AccountPanel'
 
 /** Not a config section — a pane in the same sidebar. Kept out of SectionID so
  *  Config indexing, resetSection and the IPC enum stay exhaustive. */
@@ -45,6 +47,11 @@ const STATISTICS_PANE = {
   title: 'Statistics',
   description: 'Your successful uploads by format and tracker.'
 }
+const ACCOUNT_PANE = {
+  id: 'account' as const,
+  title: 'Account',
+  description: 'Your password, the folders this server may use, and recent logins.'
+}
 const UPDATES_PANE = {
   id: 'updates' as const,
   title: 'Updates',
@@ -56,12 +63,14 @@ type PaneID =
   | typeof WORKSPACE_PANE.id
   | typeof STATISTICS_PANE.id
   | typeof UPDATES_PANE.id
+  | typeof ACCOUNT_PANE.id
 
 const SECTION_ICONS: Partial<Record<PaneID, IconName>> = {
   import: 'upload',
   workspace: 'trash-2',
   statistics: 'activity',
   updates: 'download',
+  account: 'user',
   appearance: 'sun',
   directories: 'folder',
   tools: 'settings',
@@ -78,10 +87,12 @@ const SECTION_ICONS: Partial<Record<PaneID, IconName>> = {
 
 export function SettingsScreen(props: {
   config: Config
+  /** Secret fields with a value. The config itself has them blank. */
+  secretsSet: string[]
   stats: UploadStats | null
   update: UpdateCheckResult | null
   updateChecking: boolean
-  onChange: (cfg: Config) => void
+  onChange: (cfg: Config, secretsSet: string[], secretsChanged: boolean) => void
   onBack: () => void
   onNotify: (payload: NotifyPayload) => void
   onCheckUpdates: () => void
@@ -99,6 +110,12 @@ export function SettingsScreen(props: {
   const [resetPrompt, setResetPrompt] = createSignal(false)
   const [workspaceChangePrompt, setWorkspaceChangePrompt] = createSignal<WorkspaceChange>()
   const [revealed, setRevealed] = createSignal<Record<string, boolean>>({})
+  /** Set secrets to empty on the next save. */
+  const [cleared, setCleared] = createSignal<string[]>([])
+  const secretSet = (key: string): boolean => props.secretsSet.includes(key) && !cleared().includes(key)
+  const savedSecrets = (): string[] => props.secretsSet.filter((key) => !cleared().includes(key))
+  /** The draft with set secrets marked, for choices that depend on them, such as the RED image host. */
+  const draftWithSecrets = (): Config => markSecrets(draft(), savedSecrets())
   const [query, setQuery] = createSignal('')
 
   onSettled(() => {
@@ -128,13 +145,19 @@ export function SettingsScreen(props: {
         ? STATISTICS_PANE.title
         : paneId() === 'updates'
           ? UPDATES_PANE.title
-          : IMPORT_PANE.title)
+          : paneId() === 'account'
+            ? ACCOUNT_PANE.title
+            : IMPORT_PANE.title)
   const paneDescription = (): string | undefined => {
     const current = section()
+    if (current?.id === 'tools' && isWeb()) {
+      return 'Set on the server with --sox, --flac, --metaflac and --lame. Empty finds the tool on PATH.'
+    }
     if (current) return current.description
     if (paneId() === 'workspace') return WORKSPACE_PANE.description
     if (paneId() === 'statistics') return STATISTICS_PANE.description
     if (paneId() === 'updates') return UPDATES_PANE.description
+    if (paneId() === 'account') return ACCOUNT_PANE.description
     return IMPORT_PANE.description
   }
 
@@ -145,7 +168,8 @@ export function SettingsScreen(props: {
         | typeof IMPORT_PANE
         | typeof WORKSPACE_PANE
         | typeof STATISTICS_PANE
-        | typeof UPDATES_PANE,
+        | typeof UPDATES_PANE
+        | typeof ACCOUNT_PANE,
       keywords: string
     ): boolean =>
       pane.title.toLowerCase().includes(q) ||
@@ -158,7 +182,9 @@ export function SettingsScreen(props: {
     )
     const matchesStatistics = matchesPane(STATISTICS_PANE, 'uploads formats trackers')
     const matchesUpdates = matchesPane(UPDATES_PANE, 'version release download update')
-    if (!q) return [...sections(), IMPORT_PANE, STATISTICS_PANE, WORKSPACE_PANE, UPDATES_PANE]
+    const account = isWeb() ? [ACCOUNT_PANE] : []
+    const matchesAccount = matchesPane(ACCOUNT_PANE, 'password log out logout login browse folders roots server')
+    if (!q) return [...sections(), ...account, IMPORT_PANE, STATISTICS_PANE, WORKSPACE_PANE, UPDATES_PANE]
     const matched = sections().filter((s) => {
       if (s.title.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q)) return true
       return s.fields.some(
@@ -170,6 +196,7 @@ export function SettingsScreen(props: {
     })
     return [
       ...matched,
+      ...(matchesAccount ? account : []),
       ...(matchesImport ? [IMPORT_PANE] : []),
       ...(matchesStatistics ? [STATISTICS_PANE] : []),
       ...(matchesWorkspace ? [WORKSPACE_PANE] : []),
@@ -193,12 +220,10 @@ export function SettingsScreen(props: {
   const save = async (confirmedChange?: WorkspaceChange): Promise<boolean> => {
     const normalized = normalizeTrackerHosts(draft())
     setDraft(normalized)
-    const result = await window.gravlax.config.save(
-      normalized,
-      confirmedChange
-        ? { confirmWorkspaceChange: { from: confirmedChange.from, to: confirmedChange.to } }
-        : undefined
-    )
+    const result = await window.gravlax.config.save(normalized, {
+      ...(confirmedChange && { confirmWorkspaceChange: { from: confirmedChange.from, to: confirmedChange.to } }),
+      clearSecrets: cleared()
+    })
     if (!result.ok) {
       if (result.reason === 'workspace-reset-required') {
         setWorkspaceChangePrompt(result.change)
@@ -223,7 +248,13 @@ export function SettingsScreen(props: {
     setIssues([])
     setWorkspaceChangePrompt(undefined)
     setDirty(false)
-    props.onChange(normalized)
+    // Don't keep typed secrets around: show them as set instead.
+    const typed = hideSecrets(normalized)
+    const secretsSet = [...new Set([...savedSecrets(), ...typed.secretsSet])]
+    const secretsChanged = cleared().length > 0 || typed.secretsSet.length > 0
+    setDraft(typed.config)
+    setCleared([])
+    props.onChange(typed.config, secretsSet, secretsChanged)
     props.onNotify({ level: 'success', message: 'Settings saved.' })
     return true
   }
@@ -382,11 +413,19 @@ export function SettingsScreen(props: {
                         <Show
                           when={paneId() === 'updates'}
                           fallback={
-                            <SalmonImportPanel
-                              config={draft()}
-                              onApply={(next) => markDirty(next)}
-                              onNotify={props.onNotify}
-                            />
+                            <Show
+                              when={paneId() === 'account'}
+                              fallback={
+                                <SalmonImportPanel
+                                  config={draft()}
+                                  secretsSet={savedSecrets()}
+                                  onApply={(next) => markDirty(next)}
+                                  onNotify={props.onNotify}
+                                />
+                              }
+                            >
+                              <AccountPanel onNotify={props.onNotify} />
+                            </Show>
                           }
                         >
                           <UpdatesPanel
@@ -427,10 +466,16 @@ export function SettingsScreen(props: {
                           section={current().id}
                           field={field}
                           value={fieldValue(draft(), current().id, field)}
-                          options={enumOptions(draft(), current().id, field)}
+                          options={enumOptions(draftWithSecrets(), current().id, field)}
+                          secretSet={secretSet(`${current().id}.${field.name}`)}
+                          onClearSecret={() => {
+                            setCleared((keys) => [...keys, `${current().id}.${field.name}`])
+                            setDirty(true)
+                          }}
                           issue={issues().find((i) => i.section === current().id && i.field === field.name)}
                           revealed={Boolean(revealed()[`${current().id}.${field.name}`])}
                           disabled={
+                            (current().id === 'tools' && isWeb()) ||
                             // qBittorrent derives the location from the category
                             // under ATM. The stored value is left untouched so
                             // turning ATM back off restores what was typed.
@@ -569,6 +614,8 @@ export function SettingsScreen(props: {
             if (!current) return
             const next = await window.gravlax.config.resetSection(current.id)
             setDraft(next)
+            const secrets = props.secretsSet.filter((key) => key.startsWith(`${current.id}.`))
+            setCleared((keys) => [...new Set([...keys, ...secrets])])
             setDirty(true)
           }}
         />
@@ -920,8 +967,11 @@ function FieldRow(props: {
   options: string[]
   issue?: ValidationIssue
   revealed: boolean
+  /** A secret with a saved value, which the UI never sees. */
+  secretSet: boolean
   disabled?: boolean
   onReveal: () => void
+  onClearSecret: () => void
   onChange: (value: string | boolean | number) => void
   onBlur: () => void
   onPickPath: () => void
@@ -1064,6 +1114,7 @@ function FieldRow(props: {
                   : 'text'
             }
             value={props.value}
+            placeholder={props.secretSet ? 'Set, type to replace' : props.field.placeholder}
             disabled={props.disabled}
             onInput={(e) =>
               props.onChange(
@@ -1079,6 +1130,9 @@ function FieldRow(props: {
               disabled={props.disabled}
               onClick={props.onReveal}
             />
+          </Show>
+          <Show when={props.secretSet && props.value === ''}>
+            <IconButton icon="x" label="Clear" disabled={props.disabled} onClick={props.onClearSecret} />
           </Show>
         </div>
       </Show>

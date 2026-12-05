@@ -27,6 +27,7 @@ import type {
   UploadTrackerId
 } from './types/upload'
 import { WORKFLOW_STEPS } from './upload/workflow'
+import { SECRET_FIELDS } from './config/secrets'
 
 export type StepChangeResult =
   | { ok: true }
@@ -53,6 +54,14 @@ export type ConfigSaveResult =
 
 export interface ConfigSaveOptions {
   confirmWorkspaceChange?: Pick<WorkspaceChange, 'from' | 'to'>
+  /** Secret fields to empty. A blank secret field otherwise keeps its value. */
+  clearSecrets?: string[]
+}
+
+/** The config with every secret blank. `secretsSet` names the secret fields that have a value. */
+export interface LoadedConfig {
+  config: Config
+  secretsSet: string[]
 }
 
 export interface FsListOptions {
@@ -70,7 +79,7 @@ export interface FsListResult {
 }
 
 export interface IpcInvokeMap {
-  'config:load': { args: []; result: Config }
+  'config:load': { args: []; result: LoadedConfig }
   'config:save': { args: [Config, ConfigSaveOptions?]; result: ConfigSaveResult }
   'config:resetSection': { args: [SectionID]; result: Config }
   'config:validate': { args: [Config]; result: ValidationIssue[] }
@@ -268,7 +277,8 @@ export const IPC_ARGUMENT_SCHEMAS: {
       z.object({
         confirmWorkspaceChange: z
           .object({ from: z.string().min(1), to: z.string().min(1) })
-          .optional()
+          .optional(),
+        clearSecrets: z.array(z.enum(SECRET_FIELDS as [string, ...string[]])).optional()
       })
     ])
   ]) as z.ZodType<IpcInvokeArgs<'config:save'>>,

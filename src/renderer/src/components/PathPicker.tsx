@@ -18,7 +18,12 @@ export function requestPath(options: Omit<PathRequest, 'resolve'>): Promise<stri
 
 /** Mount once. Shows the folder browser while a `requestPath` call waits. */
 export function PathPickerHost() {
-  return <Show when={request()}>{(current) => <PathPicker request={current()} />}</Show>
+  // Keyed, so a new request starts a fresh picker.
+  return (
+    <Show when={request()} keyed>
+      {(current) => <PathPicker request={current} />}
+    </Show>
+  )
 }
 
 function PathPicker(props: { request: PathRequest }) {
@@ -26,6 +31,9 @@ function PathPicker(props: { request: PathRequest }) {
   const [selected, setSelected] = createSignal<string | null>(null)
   const [error, setError] = createSignal('')
   const [loading, setLoading] = createSignal(false)
+  const [showHidden, setShowHidden] = createSignal(false)
+  // Only the latest listing may land, so a slow one can't replace a newer folder.
+  let latest = 0
 
   const close = (path: string | null): void => {
     props.request.resolve(path)
@@ -33,21 +41,29 @@ function PathPicker(props: { request: PathRequest }) {
   }
 
   const open = async (path?: string): Promise<void> => {
+    const call = ++latest
     setLoading(true)
     setError('')
     try {
       const next = await window.gravlax.fs.list({
         path,
         kind: props.request.kind,
-        extensions: props.request.extensions
+        extensions: props.request.extensions,
+        showHidden: showHidden()
       })
+      if (call !== latest) return
       setListing(next)
       setSelected(null)
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (call === latest) setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setLoading(false)
+      if (call === latest) setLoading(false)
     }
+  }
+
+  const toggleHidden = (): void => {
+    setShowHidden((value) => !value)
+    void open(listing()?.path ?? undefined)
   }
 
   const choice = (): string | null =>
@@ -82,19 +98,23 @@ function PathPicker(props: { request: PathRequest }) {
             Up
           </Button>
           <span class="mono path-picker-path">{listing()?.path ?? 'Places'}</span>
+          <Button variant="ghost" size="sm" aria-pressed={showHidden() ? "true" : "false"} onClick={toggleHidden}>
+            {showHidden() ? 'Hide hidden' : 'Show hidden'}
+          </Button>
         </div>
         <Show when={error()}>{(message) => <p class="path-picker-error">{message()}</p>}</Show>
         <div class="path-picker-list">
           <For
             each={listing()?.entries ?? []}
-            fallback={<p class="path-picker-empty">{loading() ? 'Loading…' : 'Nothing here.'}</p>}
+            fallback={<p class="path-picker-empty">{loading() ? 'Loading…' : emptyText(listing())}</p>}
           >
             {(entry) => (
               <button
                 type="button"
                 class="path-picker-entry"
                 data-active={selected() === entry.path ? 'true' : 'false'}
-                onClick={() => setSelected(entry.path)}
+                // A folder can't be the answer when a file is asked for.
+                onClick={() => setSelected(entry.kind === props.request.kind ? entry.path : null)}
                 onDblClick={() => (entry.kind === 'directory' ? void open(entry.path) : close(entry.path))}
               >
                 <Icon name={entry.kind === 'directory' ? 'folder' : 'file'} size={14} />
@@ -114,4 +134,8 @@ function PathPicker(props: { request: PathRequest }) {
       </div>
     </div>
   )
+}
+
+function emptyText(listing: FsListResult | null): string {
+  return listing && listing.path === null ? 'No folders allowed yet. Add one in Settings → Account.' : 'Nothing here.'
 }

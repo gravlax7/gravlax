@@ -6,12 +6,15 @@ import type {
   IpcInvokeResult
 } from './ipc'
 
+/** The operating systems the UI cares about: the same names as Node's `process.platform`. */
+export type Platform = 'darwin' | 'win32' | 'linux' | (string & {})
+
 /** How the UI reaches the backend: Electron IPC on the desktop, HTTP in a browser. */
 export interface Transport {
   invoke<C extends IpcInvokeChannel>(channel: C, args: IpcInvokeArgs<C>): Promise<IpcInvokeResult<C>>
   on<C extends IpcEventChannel>(channel: C, callback: (payload: IpcEventMap[C]) => void): () => void
   host: 'desktop' | 'web'
-  platform: NodeJS.Platform
+  platform: Platform
 }
 
 export function createApi(transport: Transport, files?: { getPathForFile: (file: File) => string }) {

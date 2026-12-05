@@ -5,8 +5,10 @@ import { resolve } from 'node:path'
 import solid from '@solidjs/vite-plugin'
 import { createServer } from 'vite'
 
-const SERVER_PORT = 7480
 const extraArgs = process.argv.slice(2)
+// Vite proxies to the server, so it must know a --port passed through.
+const portFlag = extraArgs.indexOf('--port')
+const SERVER_PORT = portFlag >= 0 ? Number(extraArgs.splice(portFlag, 2)[1]) : 7480
 
 const build = ['vite', 'build', '-c', 'vite.server.config.ts']
 if (spawnSync('npx', build, { stdio: 'inherit' }).status !== 0) process.exit(1)
