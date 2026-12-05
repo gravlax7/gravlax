@@ -874,9 +874,21 @@ button.toggle.toggle-on .toggle-thumb {
   opacity: 0.55;
 }
 
-.upload-start-row-action {
+.upload-start-row-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
   margin-right: var(--space-2);
   flex-shrink: 0;
+}
+
+.upload-start-row-action {
+  flex-shrink: 0;
+}
+
+.upload-start-row-remove:hover:not(:disabled) {
+  color: var(--error);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
 }
 
 .upload-start-row-icon {

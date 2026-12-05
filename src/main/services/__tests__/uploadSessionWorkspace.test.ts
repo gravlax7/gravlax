@@ -463,3 +463,82 @@ describe('finishing an upload', () => {
     expect(entries.uploadedEntries).toHaveLength(1)
   })
 })
+
+describe('removing a saved upload', () => {
+  it('removes an inactive saved upload, preserves the active session and original folder, and returns a source folder to New', async () => {
+    const config = defaultConfig()
+    config.directories.source = sourceRoot
+    const album = await makeSource('album')
+    const other = await makeSource('other')
+
+    const session = newSession(config)
+    await session.startNew(album)
+    await session.flushPersist()
+    const firstEntries = await session.listStartEntries()
+    const albumEntry = firstEntries.resumeEntries.find((entry) => entry.sourcePath === album)!
+
+    await session.startNew(other)
+    await session.flushPersist()
+    const activeWorkspacePath = session.getState().draft.workspacePath
+
+    await session.removeResume(albumEntry.workspacePath)
+
+    expect(session.getState().draft.workspacePath).toBe(activeWorkspacePath)
+    expect(session.getState().draft.sourcePath).toBe(other)
+    await expect(readdir(uploadWorkspaceRootForPath(albumEntry.workspacePath))).rejects.toMatchObject({
+      code: 'ENOENT'
+    })
+    await expect(readFile(join(album, '01.flac'), 'utf8')).resolves.toBe('not really a flac')
+
+    const entries = await session.listStartEntries()
+    expect(entries.resumeEntries.map((entry) => entry.sourcePath)).toEqual([other])
+    expect(entries.newEntries.map((entry) => entry.sourcePath)).toEqual([album])
+  })
+
+  it('cancels and resets state when removing the active saved upload', async () => {
+    const album = await makeSource('active-album')
+    const session = newSession()
+    await session.startNew(album)
+    const workspacePath = session.getState().draft.workspacePath
+
+    await session.removeResume(workspacePath)
+
+    expect(session.getState()).toEqual(newState())
+    await expect(readdir(uploadWorkspaceRootForPath(workspacePath))).rejects.toMatchObject({
+      code: 'ENOENT'
+    })
+    expect((await session.listStartEntries()).resumeEntries).toHaveLength(0)
+  })
+
+  it('removes duplicate unfinished workspaces for the same source', async () => {
+    const album = await makeSource('dup-album')
+    const first = await copyFolderToUploadWorkspace(userDataPath, album)
+    const second = await copyFolderToUploadWorkspace(userDataPath, album)
+    expect(await workspaceDirs()).toHaveLength(2)
+
+    const session = newSession()
+    await session.removeResume(second)
+
+    expect(await workspaceDirs()).toHaveLength(0)
+    await expect(readdir(uploadWorkspaceRootForPath(first))).rejects.toMatchObject({ code: 'ENOENT' })
+    expect((await session.listStartEntries()).resumeEntries).toHaveLength(0)
+  })
+
+  it('removes a saved upload in a custom workspace and when the original source folder is gone', async () => {
+    const custom = join(userDataPath, 'custom-workspace')
+    await mkdir(custom)
+    await prepareWorkspaceRoot(userDataPath, custom)
+    const config = defaultConfig()
+    config.directories.workspace = custom
+
+    const album = await makeSource('gone-album')
+    const workspacePath = await copyFolderToUploadWorkspace(userDataPath, album, custom)
+    await rm(album, { recursive: true, force: true })
+
+    const session = newSession(config)
+    await session.removeResume(workspacePath)
+
+    expect(await readdir(custom)).toEqual(['.gravlax-workspace'])
+    expect((await session.listStartEntries()).resumeEntries).toHaveLength(0)
+  })
+})

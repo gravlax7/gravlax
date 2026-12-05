@@ -9,7 +9,8 @@ import type {
 } from '@shared/types'
 import { UPLOAD_STEPS } from '@shared/upload/stepGating'
 import { TrackerIcon, trackerLabel } from '../../components/TrackerIcon'
-import { Badge, Button, Callout, EmptyState, Icon, Spinner } from '../../ui'
+import { Modal } from '../../components/Modal'
+import { Badge, Button, Callout, EmptyState, Icon, IconButton, Spinner } from '../../ui'
 
 export function UploadStartMenu(props: {
   entries: UploadStartEntries | null
@@ -19,10 +20,12 @@ export function UploadStartMenu(props: {
   onOpenPath: (path: string) => void
   onResume: (entry: UploadStartResumeEntry) => void
   onRestart: (entry: UploadStartResumeEntry) => void
+  onRemove: (entry: UploadStartResumeEntry) => void
   onUploaded: (entry: UploadedReleaseRecord) => void
   onOpenHealth: () => void
 }) {
   const [dragging, setDragging] = createSignal(false)
+  const [confirmRemove, setConfirmRemove] = createSignal<UploadStartResumeEntry | null>(null)
   const count = () => {
     const entries = props.entries
     return entries
@@ -141,6 +144,8 @@ export function UploadStartMenu(props: {
                         ? { label: 'Restart', onClick: () => props.onRestart(entry) }
                         : undefined
                     }
+                    onRemove={() => setConfirmRemove(entry)}
+                    removeDisabled={props.loading}
                   />
                 )}
               </For>
@@ -172,6 +177,27 @@ export function UploadStartMenu(props: {
           </Show>
         </div>
       </div>
+
+      <Show when={confirmRemove()}>
+        {(entry) => (
+          <Modal
+            title="Remove saved upload?"
+            description={
+              entry().sourceExists
+                ? `This permanently deletes the saved working copy for "${entry().name}". Your original release folder will not be deleted.`
+                : `This permanently deletes the saved working copy for "${entry().name}". The original release folder is no longer at its saved path.`
+            }
+            options={['Remove', 'Cancel']}
+            destructiveIndex={0}
+            defaultIndex={1}
+            onChoose={(index) => {
+              const target = entry()
+              setConfirmRemove(null)
+              if (index === 0) props.onRemove(target)
+            }}
+          />
+        )}
+      </Show>
     </div>
   )
 }
@@ -198,6 +224,8 @@ function StartRow(props: {
   disabled?: boolean
   onClick: () => void
   action?: { label: string; onClick: () => void }
+  onRemove?: () => void
+  removeDisabled?: boolean
 }) {
   return (
     <div class="upload-start-row">
@@ -219,12 +247,28 @@ function StartRow(props: {
         </Show>
         <Icon name="chevron-right" size={14} />
       </button>
-      <Show when={props.action}>
-        {(action) => (
-          <Button variant="ghost" size="sm" class="upload-start-row-action" disabled={props.disabled} onClick={action().onClick}>
-            <Icon name="refresh-cw" size={14} /> {action().label}
-          </Button>
-        )}
+      <Show when={props.action || props.onRemove}>
+        <div class="upload-start-row-actions">
+          <Show when={props.action}>
+            {(action) => (
+              <Button variant="ghost" size="sm" class="upload-start-row-action" disabled={props.disabled} onClick={action().onClick}>
+                <Icon name="refresh-cw" size={14} /> {action().label}
+              </Button>
+            )}
+          </Show>
+          <Show when={props.onRemove}>
+            {(onRemove) => (
+              <IconButton
+                icon="trash-2"
+                label="Remove saved upload"
+                size="sm"
+                class="upload-start-row-remove"
+                disabled={props.removeDisabled}
+                onClick={onRemove()}
+              />
+            )}
+          </Show>
+        </div>
       </Show>
     </div>
   )

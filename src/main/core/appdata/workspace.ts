@@ -217,9 +217,15 @@ export function uploadWorkspaceBelongsToUserData(
   workspacePath: string,
   workspaceDirectory = ''
 ): boolean {
+  if (!workspacePath) return false
   const root = workspaceRoot(userDataPath, workspaceDirectory)
-  const candidateRoot = dirname(workspacePath)
-  return dirname(candidateRoot) === root
+  if (!root) return false
+  const resolvedRoot = resolve(root)
+  const resolvedCandidate = resolve(workspacePath)
+  const candidateRoot = dirname(resolvedCandidate)
+  if (pathKey(candidateRoot) === pathKey(resolvedRoot)) return false
+  if (basename(candidateRoot) === WORKSPACE_MARKER_FILE) return false
+  return pathKey(dirname(candidateRoot)) === pathKey(resolvedRoot)
 }
 
 export async function removeUploadWorkspace(path: string): Promise<void> {

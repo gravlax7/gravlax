@@ -66,6 +66,7 @@ export function registerIpc(deps: IpcDeps): void {
   handle('upload:listStartEntries', () => upload.listStartEntries())
   handle('upload:startNew', (path) => upload.startNew(path))
   handle('upload:resume', (workspacePath) => upload.resume(workspacePath))
+  handle('upload:removeResume', (workspacePath) => upload.removeResume(workspacePath))
   handle('upload:selectSourceMedia', (media) => upload.selectSourceMedia(media))
   handle('upload:setLossyMaster', (value) => upload.setLossyMaster(value))
   handle('upload:setLossyComment', (value) => upload.setLossyComment(value))

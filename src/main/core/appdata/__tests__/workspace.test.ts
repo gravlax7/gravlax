@@ -8,6 +8,7 @@ import {
   prepareWorkspaceRoot,
   replaceWorkingCopyFromSource,
   sourceRestoreStatus,
+  uploadWorkspaceBelongsToUserData,
   uploadWorkspaceRootForPath,
   validateWorkspaceTarget,
   workspaceAvailable,
@@ -146,5 +147,20 @@ describe('custom workspace root', () => {
       available: false,
       error: 'Workspace folder is not available.'
     })
+  })
+
+  it('validates upload workspace paths strictly inside the active workspace root', () => {
+    const defaultRoot = workspaceRoot(userDataPath)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'upload-1', 'Album'))).toBe(true)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, '')).toBe(false)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'Album'))).toBe(false)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, '.gravlax-workspace', 'Album'))).toBe(false)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'upload-1', '..', 'Album'))).toBe(false)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, '..', 'other', 'Album'))).toBe(false)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, '/elsewhere/upload-1/Album')).toBe(false)
+
+    const custom = join(root, 'custom-workspace')
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(custom, 'upload-1', 'Album'), custom)).toBe(true)
+    expect(uploadWorkspaceBelongsToUserData(userDataPath, join(defaultRoot, 'upload-1', 'Album'), custom)).toBe(false)
   })
 })

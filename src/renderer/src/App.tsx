@@ -331,6 +331,19 @@ export default function App() {
     }
   }
 
+  const removeResume = async (entry: UploadStartResumeEntry): Promise<void> => {
+    setStartLoading(true)
+    try {
+      await window.gravlax.upload.removeResume(entry.workspacePath)
+      await loadStartEntries()
+    } catch (err) {
+      showToast({ level: 'error', message: `Could not remove upload: ${String(err)}` })
+      await loadStartEntries()
+    } finally {
+      setStartLoading(false)
+    }
+  }
+
   createEffect(
     () => ({ reason: toolsBlockedReason(), view: uploadView().kind }),
     ({ reason, view }) => {
@@ -458,6 +471,7 @@ export default function App() {
                   onOpenPath={openPath}
                   onResume={(entry) => void resumeUpload(entry)}
                   onRestart={(entry) => startNew(entry.sourcePath)}
+                  onRemove={(entry) => void removeResume(entry)}
                   onUploaded={(entry) => setUploadView({ kind: 'uploaded', entry })}
                   onOpenHealth={() => setScreen('health')}
                 />

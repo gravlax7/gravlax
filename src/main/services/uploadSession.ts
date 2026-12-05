@@ -114,6 +114,7 @@ import {
 } from '@main/core/tools/transcode'
 import {
   copyFolderToUploadWorkspace,
+  listUploadWorkspaces,
   readUploadFlow,
   readUploadWorkspaceSource,
   removeUploadWorkspace,
@@ -127,7 +128,7 @@ import {
   workspaceAvailable,
   sourceRestoreStatus
 } from '@main/core/appdata/workspace'
-import { expandPath } from '@main/core/config/paths'
+import { expandPath, pathKey } from '@main/core/config/paths'
 import { saveUploadedRelease } from '@main/core/appdata/uploadHistory'
 import { generateSpectrals, listSpectralPairs } from '@main/core/tools/spectrals/generate'
 import { spectralIdsForRelease } from '@shared/upload/spectralIds'
@@ -1088,6 +1089,34 @@ export class UploadSession {
     await this.maybeAutoDetectSourceMedia(workspacePath, stillOnWorkspace)
     if (!stillOnWorkspace()) return
     this.scheduleReadyTasks()
+  }
+
+  async removeResume(workspacePath: string): Promise<void> {
+    const workspaceDirectory = this.deps.getConfig().directories.workspace
+    if (!uploadWorkspaceBelongsToUserData(this.deps.userDataPath, workspacePath, workspaceDirectory)) {
+      throw new Error('Upload workspace is outside the current Gravlax workspace.')
+    }
+    const workspaceRootPath = uploadWorkspaceRootForPath(resolve(workspacePath))
+    const sourcePath = await readUploadWorkspaceSource(workspaceRootPath).catch(() => '')
+    const rootsToRemove = new Map<string, string>([[pathKey(workspaceRootPath), workspaceRootPath]])
+    if (sourcePath) {
+      const sourceKey = pathKey(sourcePath)
+      const workspaces = await listUploadWorkspaces(this.deps.userDataPath, workspaceDirectory)
+      for (const workspace of workspaces) {
+        if (pathKey(workspace.sourcePath) !== sourceKey) continue
+        if (workspace.snapshot?.seed?.phase === 'done') continue
+        rootsToRemove.set(pathKey(workspace.workspaceRootPath), workspace.workspaceRootPath)
+      }
+    }
+    const currentRoot = uploadWorkspaceRootForPath(this.state.draft.workspacePath)
+    if (currentRoot && rootsToRemove.has(pathKey(currentRoot))) {
+      await this.tasks.cancelAndWait()
+      this.apply(newState(), { persist: false })
+      await this.flushPersist()
+    }
+    for (const root of rootsToRemove.values()) {
+      await removeUploadWorkspace(root)
+    }
   }
 
   private async copyFresh(

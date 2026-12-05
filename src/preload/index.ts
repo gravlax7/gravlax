@@ -47,6 +47,7 @@ const api = {
     listStartEntries: () => invoke('upload:listStartEntries'),
     startNew: (path: string) => invoke('upload:startNew', path),
     resume: (workspacePath: string) => invoke('upload:resume', workspacePath),
+    removeResume: (workspacePath: string) => invoke('upload:removeResume', workspacePath),
     selectSourceMedia: (media: IpcInvokeArgs<'upload:selectSourceMedia'>[0]) =>
       invoke('upload:selectSourceMedia', media),
     setLossyMaster: (value: boolean) => invoke('upload:setLossyMaster', value),

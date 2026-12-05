@@ -30,4 +30,11 @@ describe('workspace staleness', () => {
       'outside the current Gravlax workspace'
     )
   })
+
+  it('rejects removing a saved upload path outside app data', async () => {
+    const session = newSession()
+    await expect(session.removeResume('/elsewhere/upload-a/Album')).rejects.toThrow(
+      'outside the current Gravlax workspace'
+    )
+  })
 })

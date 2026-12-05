@@ -71,6 +71,7 @@ export interface IpcInvokeMap {
   'upload:listStartEntries': { args: []; result: UploadStartEntries }
   'upload:startNew': { args: [string]; result: void }
   'upload:resume': { args: [string]; result: void }
+  'upload:removeResume': { args: [string]; result: void }
   'upload:selectSourceMedia': { args: [SourceMedia]; result: void }
   'upload:setLossyMaster': { args: [boolean]; result: void }
   'upload:setLossyComment': { args: [string]; result: void }
@@ -271,6 +272,7 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'upload:listStartEntries': noArgs,
   'upload:startNew': z.tuple([z.string().min(1)]),
   'upload:resume': z.tuple([z.string().min(1)]),
+  'upload:removeResume': z.tuple([z.string().min(1)]),
   'upload:selectSourceMedia': z.tuple([z.enum(SOURCE_MEDIA_OPTIONS)]),
   'upload:setLossyMaster': z.tuple([z.boolean()]),
   'upload:setLossyComment': z.tuple([z.string()]),

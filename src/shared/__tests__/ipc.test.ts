@@ -131,6 +131,13 @@ describe('IPC argument contract', () => {
     ;(cfg.torrentClient as { useApiKey: unknown }).useApiKey = 'yes'
     expect(() => parseIpcArguments('config:save', [cfg])).toThrow()
   })
+
+  it('accepts upload:removeResume with a workspace path and rejects an empty string', () => {
+    expect(parseIpcArguments('upload:removeResume', ['/userdata/workspace/upload-1/Album'])).toEqual([
+      '/userdata/workspace/upload-1/Album'
+    ])
+    expect(() => parseIpcArguments('upload:removeResume', [''])).toThrow()
+  })
 })
 
 function configInput(): Config {
