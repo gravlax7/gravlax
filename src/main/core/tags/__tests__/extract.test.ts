@@ -242,12 +242,35 @@ describe('extractAlbumReleaseWithEmbeddedCoverArt', () => {
     expect(result.release.urls).toEqual(['https://example.invalid/release'])
     expect(result.release.tracks?.[0]?.artists).toEqual([
       { name: 'Main', role: 'main' },
+      { name: 'Guest', role: 'guest' },
       { name: 'Writer', role: 'composer' },
       { name: 'Maestro', role: 'conductor' },
       { name: 'Remixer', role: 'remixer' },
       { name: 'DJ', role: 'dj/compiler' },
       { name: 'Producer', role: 'producer' },
       { name: 'Arranger', role: 'arranger' }
+    ])
+  })
+
+  it('extracts guest credits from ARTIST when ARTISTS lists main artists', async () => {
+    const result = await extractAlbumReleaseWithEmbeddedCoverArt(
+      await writeTestFlac([
+        "ALBUM=No Man's Land",
+        'ALBUMARTIST=Arma Jackson',
+        'ALBUMARTISTS=Arma Jackson',
+        'TITLE=Guess What',
+        'ARTISTS=Arma Jackson',
+        "ARTIST=Arma Jackson, Extra Main (feat. Jok'air)"
+      ], 0)
+    )
+
+    expect(result.release.tracks?.[0]?.artists).toEqual([
+      { name: 'Arma Jackson', role: 'main' },
+      { name: "Jok'air", role: 'guest' }
+    ])
+    expect(result.release.artists).toEqual([
+      { name: 'Arma Jackson', role: 'main' },
+      { name: "Jok'air", role: 'guest' }
     ])
   })
 })

@@ -29,6 +29,7 @@ import {
   type State
 } from '@main/core/uploadflow'
 import {
+  normalizeArtistRole,
   pendingSeparatorArtists,
   preserveSeparatorArtistChoices
 } from '@shared/tags/editor'
@@ -254,6 +255,7 @@ export class UploadSessionFileChanges {
           applied.cover = release.cover
         }
         if (writeTags) {
+          applied = restoreWrittenTrackGuests(release, applied)
           applied = preserveSeparatorArtistChoices(release, applied)
         }
       } catch {
@@ -475,6 +477,27 @@ export class UploadSessionFileChanges {
       }
     })
   }
+}
+
+function restoreWrittenTrackGuests(source: Release, target: Release): Release {
+  if (!source.tracks || !target.tracks || source.tracks.length !== target.tracks.length) {
+    return target
+  }
+
+  const sourceTracks = source.tracks
+  const tracks = target.tracks.map((track, index) => {
+    const guests = (sourceTracks[index]?.artists ?? [])
+      .filter((artist) => normalizeArtistRole(artist.role ?? '') === 'guest' && (artist.name ?? '').trim())
+      .map((artist) => ({ ...artist, name: (artist.name ?? '').trim(), role: 'guest' }))
+    if (guests.length === 0) return track
+
+    const kept = (track.artists ?? []).filter((artist) => normalizeArtistRole(artist.role ?? '') !== 'guest')
+    const split = kept.findIndex((artist) => normalizeArtistRole(artist.role ?? '') !== 'main')
+    const at = split < 0 ? kept.length : split
+    return { ...track, artists: [...kept.slice(0, at), ...guests, ...kept.slice(at)] }
+  })
+
+  return { ...target, tracks }
 }
 
 function fileChangeProgressLabel(

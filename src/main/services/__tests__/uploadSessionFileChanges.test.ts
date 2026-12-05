@@ -570,6 +570,100 @@ describe('UploadSessionFileChanges folder renames', () => {
     expect(startTranscodeInspection).toHaveBeenCalledOnce()
   })
 
+  it('preserves multiple track guests without triggering separator prompts or rewrites', async () => {
+    const naming = await vi.importActual<typeof import('@shared/upload/naming')>('@shared/upload/naming')
+    mocks.buildFilesRenamePlan.mockImplementation(naming.buildFilesRenamePlan)
+
+    const { service, getState, notify } = setup()
+    const lead = { name: 'Lead', role: 'main' }
+    const guestA = { name: 'Guest A', role: 'guest' }
+    const guestB = { name: 'Guest B', role: 'guest' }
+    const producer = { name: 'Producer', role: 'producer' }
+    const tracks = [{
+      title: 'Track',
+      trackNumber: '1',
+      discNumber: '1',
+      artists: [lead, guestA, guestB, producer]
+    }]
+
+    service.updateTagsProposed({
+      title: 'New Album',
+      artists: [lead, guestA, guestB],
+      tracks
+    })
+
+    mocks.applyTagsAndRenames.mockImplementation(async ({ plan }: { plan: FilesRenamePlan }) => ({
+      workspacePath: `/workspace/${plan.folderName}`,
+      folderName: plan.folderName,
+      currentPaths: plan.files.map((file) => ({ id: file.id, currentPath: file.targetPath })),
+      payloadPaths: (plan.payloadFiles ?? []).map((file) => ({ id: file.id, currentPath: file.targetPath })),
+      changedFileCount: plan.files.filter((file) => file.changed).length,
+      strippedPictureCount: 0
+    }))
+    mocks.extractAlbumReleaseWithEmbeddedCoverArt.mockResolvedValueOnce({
+      release: {
+        title: 'New Album',
+        artists: [lead, { name: 'Guest A & Guest B', role: 'guest' }, producer],
+        tracks: [{
+          title: 'Track',
+          trackNumber: '1',
+          discNumber: '1',
+          artists: [lead, { name: 'Guest A & Guest B', role: 'guest' }, producer]
+        }]
+      },
+      embeddedCoverArtCount: 0
+    })
+
+    await expect(service.applyTagsAndNames(true)).resolves.toEqual({ ok: true })
+    expect(getState().tags.current?.tracks?.[0]?.artists).toEqual([lead, guestA, guestB, producer])
+    expect(getState().tags.proposed?.tracks?.[0]?.artists).toEqual([lead, guestA, guestB, producer])
+
+    notify.mockClear()
+    await expect(service.applyTagsAndNames(true)).resolves.toEqual({ ok: true })
+    expect(mocks.applyTagsAndRenames).toHaveBeenCalledOnce()
+    expect(notify).not.toHaveBeenCalled()
+  })
+
+  it('preserves four or more track guests when rereading returns feat. Various', async () => {
+    const { service, getState } = setup()
+    const lead = { name: 'Lead', role: 'main' }
+    const guests = [
+      { name: 'Guest 1', role: 'guest' },
+      { name: 'Guest 2', role: 'guest' },
+      { name: 'Guest 3', role: 'guest' },
+      { name: 'Guest 4', role: 'guest' }
+    ]
+
+    service.updateTagsProposed({
+      title: 'New Album',
+      artists: [lead, ...guests],
+      tracks: [{
+        title: 'Posse Cut',
+        trackNumber: '1',
+        discNumber: '1',
+        artists: [lead, ...guests]
+      }]
+    })
+
+    mocks.extractAlbumReleaseWithEmbeddedCoverArt.mockResolvedValueOnce({
+      release: {
+        title: 'New Album',
+        artists: [lead, { name: 'Various', role: 'guest' }],
+        tracks: [{
+          title: 'Posse Cut',
+          trackNumber: '1',
+          discNumber: '1',
+          artists: [lead, { name: 'Various', role: 'guest' }]
+        }]
+      },
+      embeddedCoverArtCount: 0
+    })
+
+    await expect(service.applyTagsAndNames(true)).resolves.toEqual({ ok: true })
+    expect(getState().tags.current?.tracks?.[0]?.artists).toEqual([lead, ...guests])
+    expect(getState().tags.proposed?.tracks?.[0]?.artists).toEqual([lead, ...guests])
+  })
+
   it('stays on tags when rereading finds a new unresolved separator artist', async () => {
     const { service, getState, startTranscodeInspection, notify } = setup()
     service.updateTagsProposed({

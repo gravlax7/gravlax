@@ -1,6 +1,7 @@
 import type { Artist, Release, Track } from '@shared/types'
 import type { StandardReleaseType } from '@shared/upload/releaseTypes'
 import {
+  albumArtistDisplayNames,
   artistNameKey,
   deriveAlbumArtist,
   normalizeArtistRole,
@@ -72,6 +73,9 @@ export function createProviderArtistList(): {
 
 export function finalizeNormalizedRelease(release: Release): Release {
   const next = { ...release }
+  if (next.tracks) {
+    next.tracks = demoteTrackOnlyArtistsToGuests(next.artists ?? [], next.tracks)
+  }
   next.artists = mergeReleaseArtists(next.artists ?? [], next.tracks ?? [])
   if (!next.albumArtist) {
     next.albumArtist = deriveAlbumArtist(next.artists ?? [])
@@ -128,6 +132,37 @@ function processLabel(label: string, artists: Artist[]): string {
     if (labelLower === name || labelLower.startsWith(name)) return 'Self-Released'
   }
   return trimmed
+}
+
+function demoteTrackOnlyArtistsToGuests(releaseArtists: Artist[], tracks: Track[]): Track[] {
+  const releaseMains = albumArtistDisplayNames(releaseArtists)
+  if (releaseMains.length === 0 || releaseMains[0]?.trim().toLowerCase() === 'various artists') {
+    return tracks
+  }
+
+  const mainKeys = new Set(releaseMains.map(artistNameKey).filter(Boolean))
+  return tracks.map((track) => {
+    const artists = track.artists ?? []
+    const hasReleaseMain = artists.some(
+      (artist) => normalizeArtistRole(artist.role ?? '') === 'main' && mainKeys.has(artistNameKey(artist.name ?? ''))
+    )
+    if (!hasReleaseMain) return track
+
+    const next: Artist[] = []
+    const seen = new Set<string>()
+    for (const artist of artists) {
+      const name = (artist.name ?? '').trim()
+      const nameKey = artistNameKey(name)
+      if (!nameKey) continue
+      const rawRole = normalizeArtistRole(artist.role ?? '')
+      const role = rawRole === 'main' && !mainKeys.has(nameKey) ? 'guest' : rawRole
+      const key = `${nameKey}\0${role}`
+      if (seen.has(key)) continue
+      seen.add(key)
+      next.push({ ...artist, name, role })
+    }
+    return { ...track, artists: next }
+  })
 }
 
 function mergeReleaseArtists(existing: Artist[], tracks: Track[]): Artist[] {

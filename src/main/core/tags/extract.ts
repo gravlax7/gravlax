@@ -207,17 +207,9 @@ function buildTrack(tagSet: FlacTags): Track {
   if (!discNumber) discNumber = '1'
   const trackNumber = firstAliasValue(tagSet.values, 'TRACKNUMBER')
   const title = firstAliasValue(tagSet.values, 'TITLE')
-  const namedMains = mergeAliasValues(tagSet.values, 'ARTISTS')
-  let genericArtists =
-    namedMains.length > 0
-      ? namedMains.map((name) => ({ name, role: 'main' }))
-      : parseArtistCreditValues(tagValues(tagSet, ...TAG_ALIASES.ARTIST))
+  let genericArtists = readGenericArtists(tagSet, 'ARTISTS', TAG_ALIASES.ARTIST)
   if (genericArtists.length === 0) {
-    const namedAlbumMains = mergeAliasValues(tagSet.values, 'ALBUMARTISTS')
-    genericArtists =
-      namedAlbumMains.length > 0
-        ? namedAlbumMains.map((name) => ({ name, role: 'main' }))
-        : parseArtistCreditValues(tagValues(tagSet, ...TAG_ALIASES.ALBUMARTIST))
+    genericArtists = readGenericArtists(tagSet, 'ALBUMARTISTS', TAG_ALIASES.ALBUMARTIST)
   }
   const composers = parseRoleCreditValues(mergeAliasValues(tagSet.values, 'COMPOSER'), 'composer')
   const conductors = parseRoleCreditValues(mergeAliasValues(tagSet.values, 'CONDUCTOR'), 'conductor')
@@ -249,6 +241,22 @@ function buildTrack(tagSet: FlacTags): Track {
     title,
     artists
   })
+}
+
+function readGenericArtists(
+  tagSet: FlacTags,
+  namedKey: 'ARTISTS' | 'ALBUMARTISTS',
+  creditKeys: readonly string[]
+): Artist[] {
+  const namedMains = mergeAliasValues(tagSet.values, namedKey)
+  const parsedCredits = parseArtistCreditValues(tagValues(tagSet, ...creditKeys))
+
+  if (namedMains.length === 0) return parsedCredits
+
+  return [
+    ...namedMains.map((name) => ({ name, role: 'main' })),
+    ...parsedCredits.filter((artist) => artist.role === 'guest')
+  ]
 }
 
 function parseRoleCreditValues(values: string[], role: string): Artist[] {

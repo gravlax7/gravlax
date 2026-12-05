@@ -171,6 +171,7 @@ describe('tag and filename writes', () => {
           discNumber: '1',
           artists: [
             { name: 'Adele', role: 'main' },
+            { name: 'Guest', role: 'guest' },
             { name: 'Adele', role: 'composer' },
             { name: 'Bach, Johann Sebastian', role: 'composer' },
             { name: 'Maestro', role: 'conductor' },
@@ -187,6 +188,7 @@ describe('tag and filename writes', () => {
         stripEmbeddedCoverArt: false
       })
 
+      expect(await tagLines(source, 'ARTIST')).toEqual(['ARTIST=Adele, Maestro (feat. Guest)'])
       expect(await tagLines(source, 'COMPOSER')).toEqual([
         'COMPOSER=Adele',
         'COMPOSER=Bach, Johann Sebastian'
@@ -218,6 +220,7 @@ describe('tag and filename writes', () => {
       const extracted = await extractAlbumReleaseWithEmbeddedCoverArt(source)
       expect(extracted.release.tracks?.[0]?.artists).toEqual([
         { name: 'Adele', role: 'main' },
+        { name: 'Guest', role: 'guest' },
         { name: 'Adele', role: 'composer' },
         { name: 'Bach, Johann Sebastian', role: 'composer' },
         { name: 'Maestro', role: 'conductor' },

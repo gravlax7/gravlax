@@ -563,7 +563,7 @@ describe('normalizeProviderRelease artists', () => {
     ])
     expect(release.tracks?.[0]?.artists).toEqual([
       { name: 'Sadek', role: 'main' },
-      { name: "Limsa d'Aulnay", role: 'main' }
+      { name: "Limsa d'Aulnay", role: 'guest' }
     ])
   })
 
@@ -590,7 +590,46 @@ describe('normalizeProviderRelease artists', () => {
     ])
     expect(release.tracks?.[0]?.artists).toEqual([
       { name: 'Sadek', role: 'main' },
-      { name: "Limsa d'Aulnay", role: 'main' }
+      { name: "Limsa d'Aulnay", role: 'guest' }
+    ])
+  })
+
+  it('keeps solo non-album track artists main and leaves Various Artists tracks main', () => {
+    const withSoloTrack = normalizeProviderRelease(
+      {
+        title: 'Album',
+        artist: { name: 'Main Artist' },
+        tracklist: [
+          { title: 'Interlude', artist: { name: 'Solo Guest' } }
+        ]
+      },
+      'Deezer',
+      ''
+    )
+    expect(withSoloTrack.tracks?.[0]?.artists).toEqual([
+      { name: 'Solo Guest', role: 'main' }
+    ])
+
+    const variousArtists = normalizeProviderRelease(
+      {
+        title: 'Compilation',
+        artists: [{ name: 'Various Artists', role: 'main' }],
+        tracklist: [
+          {
+            title: 'Song',
+            artists: [
+              { name: 'Various Artists', role: 'main' },
+              { name: 'Track Artist', role: 'main' }
+            ]
+          }
+        ]
+      },
+      'Deezer',
+      ''
+    )
+    expect(variousArtists.tracks?.[0]?.artists).toEqual([
+      { name: 'Various Artists', role: 'main' },
+      { name: 'Track Artist', role: 'main' }
     ])
   })
 
