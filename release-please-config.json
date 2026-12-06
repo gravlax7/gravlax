@@ -5,6 +5,7 @@
       "release-type": "node",
       "include-component-in-tag": false,
       "draft": true,
+      "force-tag-creation": true,
       "bump-minor-pre-major": true
     }
   }
