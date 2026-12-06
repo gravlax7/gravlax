@@ -37,7 +37,7 @@ export async function checkForUpdate(options: UpdateCheckOptions): Promise<Updat
     return {
       status: 'available',
       currentVersion,
-      latestVersion: release.tag_name.slice(1),
+      latestVersion: latest.join('.'),
       releaseUrl: releasePageUrl(release.tag_name)
     }
   } catch {
