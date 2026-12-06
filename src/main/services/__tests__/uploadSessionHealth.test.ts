@@ -98,7 +98,7 @@ describe('UploadSession tracker health gate', () => {
     runtime.apply(validState())
     vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
     const hostImages = vi.fn()
-    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+    ;(session as unknown as { submitService: { hostImagesForSubmit: typeof hostImages } }).submitService.hostImagesForSubmit = hostImages
 
     await expect(session.submitUpload()).resolves.toEqual({
       ok: false,
@@ -166,7 +166,7 @@ describe('UploadSession tracker health gate', () => {
     const hostImages = vi
       .fn()
       .mockResolvedValue('Failed to upload Redacted cover to imgbb.')
-    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+    ;(session as unknown as { submitService: { hostImagesForSubmit: typeof hostImages } }).submitService.hostImagesForSubmit = hostImages
 
     await expect(session.submitUpload()).resolves.toEqual({
       ok: false,
@@ -208,7 +208,7 @@ describe('UploadSession tracker health gate', () => {
     runtime.apply(validState())
     vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
     const hostImages = vi.fn().mockResolvedValue('Stopped after image host')
-    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+    ;(session as unknown as { submitService: { hostImagesForSubmit: typeof hostImages } }).submitService.hostImagesForSubmit = hostImages
 
     await vi.advanceTimersByTimeAsync(4 * 60 * 1000)
     await expect(session.submitUpload()).resolves.toEqual({
@@ -254,7 +254,7 @@ describe('UploadSession tracker health gate', () => {
     runtime.apply(validState())
     vi.spyOn(session, 'ensureUploadReport').mockResolvedValue()
     const hostImages = vi.fn().mockResolvedValue('Stopped after image host')
-    ;(session as unknown as { hostImagesForSubmit: typeof hostImages }).hostImagesForSubmit = hostImages
+    ;(session as unknown as { submitService: { hostImagesForSubmit: typeof hostImages } }).submitService.hostImagesForSubmit = hostImages
 
     await vi.advanceTimersByTimeAsync(5 * 60 * 1000 + 1)
     await session.submitUpload()

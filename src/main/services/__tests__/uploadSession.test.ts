@@ -347,8 +347,8 @@ describe('UploadSession', () => {
     })
 
     await (session as unknown as {
-      openGroupPages: (submissions: ReturnType<typeof submission>[]) => Promise<void>
-    }).openGroupPages([
+      submitService: { openGroupPages: (submissions: ReturnType<typeof submission>[]) => Promise<void> }
+    }).submitService.openGroupPages([
       submission('a', 'https://tracker.test/g?id=1'),
       submission('b', 'https://tracker.test/g?id=1'),
       submission('c', 'https://tracker.test/g?id=2'),
