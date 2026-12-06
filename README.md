@@ -142,7 +142,8 @@ contain errors. Please report any issues you find.
 ## Development
 
 This repo targets Node.js 24 for local tools and CI. Bun runs the project
-scripts, so install Bun as well.
+scripts, so install Bun as well. See [CONTRIBUTING.md](CONTRIBUTING.md) before
+opening a pull request.
 
 ```bash
 bun install
@@ -152,7 +153,7 @@ bun run dev
 ### Test
 
 ```bash
-bun test
+bun run test
 bun run typecheck
 ```
 
