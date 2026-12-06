@@ -34,6 +34,15 @@ describe('update checks', () => {
     )
   })
 
+  it('formats latestVersion when the release tag has no leading v', async () => {
+    await expect(checkForUpdate({ currentVersion, fetch: fetchResult(release('0.4.0')) })).resolves.toEqual({
+      status: 'available',
+      currentVersion,
+      latestVersion: '0.4.0',
+      releaseUrl: 'https://github.com/gravlax7/gravlax/releases/tag/0.4.0'
+    })
+  })
+
   it.each(['v0.3.0', 'v0.2.9'])('treats %s as up to date', async (tag_name) => {
     await expect(checkForUpdate({ currentVersion, fetch: fetchResult(release(tag_name)) })).resolves.toEqual({
       status: 'up-to-date',
