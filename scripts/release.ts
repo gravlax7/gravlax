@@ -41,5 +41,6 @@ async function run(command: string, args: string[]): Promise<void> {
   })
 }
 
+await run('bun', ['audit', '--audit-level=critical'])
 await run('npm', ['version', releaseType])
 await run('git', ['push', '--follow-tags'])

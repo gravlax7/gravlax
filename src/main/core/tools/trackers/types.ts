@@ -51,7 +51,7 @@ export type LogcheckerInput =
   | { pastelog: string; log?: undefined }
   | {
       pastelog?: string
-      log: { data: Uint8Array | ArrayBuffer | Blob; filename?: string }
+      log: { data: Uint8Array<ArrayBuffer> | ArrayBuffer | Blob; filename?: string }
     }
 
 export type TrackerUploadFieldValue = string | number | boolean | Array<string | number>
@@ -59,8 +59,8 @@ export type TrackerUploadFieldValue = string | number | boolean | Array<string |
 export type TrackerUploadData = Record<string, TrackerUploadFieldValue>
 
 export interface TrackerUploadFiles {
-  torrentData: Uint8Array | ArrayBuffer | Blob
-  logFiles?: Array<{ filename: string; data: Uint8Array | ArrayBuffer | Blob }>
+  torrentData: Uint8Array<ArrayBuffer> | ArrayBuffer | Blob
+  logFiles?: Array<{ filename: string; data: Uint8Array<ArrayBuffer> | ArrayBuffer | Blob }>
 }
 
 export interface TrackerUploadResult {

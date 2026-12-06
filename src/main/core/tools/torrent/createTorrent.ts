@@ -44,7 +44,7 @@ export interface CreateTorrentOptions {
 
 export interface CreatedTorrent {
   meta: TorrentMeta
-  data: Uint8Array
+  data: Uint8Array<ArrayBuffer>
   infoHash: string
   pieceLength: number
   totalBytes: number
@@ -93,7 +93,7 @@ export async function createTorrent(options: CreateTorrentOptions): Promise<Crea
 
   return {
     meta,
-    data: bencode.encode(meta) as unknown as Uint8Array,
+    data: bencode.encode(meta) as unknown as Uint8Array<ArrayBuffer>,
     infoHash: infoHash(meta),
     pieceLength,
     totalBytes,

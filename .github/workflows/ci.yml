@@ -23,6 +23,7 @@ jobs:
         with:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
+      - run: bun audit --audit-level=critical
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build

@@ -30,6 +30,7 @@ jobs:
         run: |
           package_version="$(bun -e 'console.log(require("./package.json").version)')"
           test "v${package_version}" = "${GITHUB_REF_NAME}"
+      - run: bun audit --audit-level=critical
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
