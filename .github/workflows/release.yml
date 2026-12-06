@@ -2,8 +2,8 @@ name: Publish release
 
 on:
   push:
-    tags:
-      - 'v*'
+    branches:
+      - main
 
 permissions:
   contents: read
@@ -13,8 +13,28 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  release-please:
+    name: Release Please
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pull-requests: write
+    outputs:
+      release_created: ${{ steps.release.outputs.release_created }}
+      tag_name: ${{ steps.release.outputs.tag_name }}
+      release_id: ${{ steps.release.outputs.id }}
+
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json
+
   verify:
     name: Verify release
+    needs: release-please
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
 
     steps:
@@ -27,29 +47,22 @@ jobs:
           bun-version: 1.4.4
       - run: bun install --frozen-lockfile
       - name: Check tag version
+        env:
+          TAG_NAME: ${{ needs.release-please.outputs.tag_name }}
         run: |
           package_version="$(bun -e 'console.log(require("./package.json").version)')"
-          test "v${package_version}" = "${GITHUB_REF_NAME}"
+          test "v${package_version}" = "${TAG_NAME}"
+      - run: bun audit --audit-level=critical
       - run: bun run typecheck
       - run: bun run test
       - run: bun run build
 
-  create-release:
-    name: Create draft release
-    needs: verify
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-
-    steps:
-      - name: Create draft with release notes
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft --generate-notes --title "Gravlax $GITHUB_REF_NAME"
-
   package:
     name: Package ${{ matrix.name }}
-    needs: create-release
+    needs:
+      - release-please
+      - verify
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ${{ matrix.os }}
     permissions:
       contents: write
@@ -59,13 +72,13 @@ jobs:
         include:
           - name: macOS
             os: macos-latest
-            command: bun run dist:mac --publish onTag
+            command: bun run dist:mac --publish always
           - name: Windows
             os: windows-latest
-            command: bun run dist:win --publish onTag
+            command: bun run dist:win --publish always
           - name: Linux
             os: ubuntu-latest
-            command: bun run dist:linux --publish onTag
+            command: bun run dist:linux --publish always
 
     steps:
       - uses: actions/checkout@v7
@@ -83,7 +96,10 @@ jobs:
 
   publish:
     name: Publish release
-    needs: package
+    needs:
+      - release-please
+      - package
+    if: ${{ needs.release-please.outputs.release_created == 'true' }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -92,4 +108,5 @@ jobs:
       - name: Publish draft release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release edit "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --draft=false
+          RELEASE_ID: ${{ needs.release-please.outputs.release_id }}
+        run: gh api --method PATCH "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" -F draft=false
