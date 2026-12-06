@@ -37,3 +37,5 @@ Don't write tracker URLs in the codebase
 Don't open tracker pages in your browser
 
 Whenever possible, remove unused code and simplify to what's absolutely necessary only.
+
+Write commit messages using Conventional Commits: `<type>[optional scope][!]: <description>` (allowed types: `feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`).
