@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@main/core/config/defaults'
 import { resetTrackerClients } from '../gazelle'
-import { healthcheckTrackers, trackerHealthRowsReady } from '../health'
+import { healthcheckTrackers, testTrackerConnection, trackerHealthRowsReady } from '../health'
 import { trackerHealthStore } from '@main/services/trackerHealthStore'
 
 afterEach(() => {
@@ -205,5 +205,27 @@ describe('healthcheckTrackers', () => {
         { id: 'trackers:redacted:session', name: 'Redacted Session', status: 'failing' }
       ])
     ).toBe(false)
+  })
+})
+
+describe('testTrackerConnection', () => {
+  it('validates host and credentials and checks configured auth modes', async () => {
+    const tracker = config().trackers.redacted
+    await expect(
+      testTrackerConnection('redacted', { ...tracker, siteUrl: '' })
+    ).resolves.toEqual({ ok: false, error: 'Site host is required' })
+
+    await expect(
+      testTrackerConnection('redacted', { ...tracker, apiKey: '', sessionCookie: '' })
+    ).resolves.toEqual({ ok: false, error: 'API key or session cookie is required' })
+
+    stubFetch(() => ({ status: 200, text: okIndex() }))
+    await expect(
+      testTrackerConnection('redacted', { ...tracker, enabled: false })
+    ).resolves.toEqual({ ok: true, detail: 'API & session verified' })
+
+    await expect(
+      testTrackerConnection('redacted', { ...tracker, sessionCookie: '' })
+    ).resolves.toEqual({ ok: true, detail: 'API verified (no session cookie)' })
   })
 })

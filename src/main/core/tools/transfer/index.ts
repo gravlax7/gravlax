@@ -1,5 +1,9 @@
-export { testSftpConnection, uploadFolderViaSftp } from './sftp'
-export type { SftpProgress, SftpProgressCallback, SftpUploadFolderOptions } from './sftp'
+export { testSeedboxConnection, testSftpConnection, uploadFolderViaSftp } from './sftp'
+export type {
+  SftpProgress,
+  SftpProgressCallback,
+  SftpUploadFolderOptions
+} from './sftp'
 export { copyFolderForSeeding } from './localCopy'
 export type { CopyFolderOptions, CopyFolderResult } from './localCopy'
 export { createRateMeter } from './rate'

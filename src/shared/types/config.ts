@@ -123,7 +123,7 @@ export interface TorrentClientConfig {
   apiKey: string
   username: string
   password: string
-  /** HTTP basic auth in front of the WebUI (some seedboxes). Empty username turns it off. */
+  /** HTTP basic auth in front of the WebUI (some seedboxes). Empty username turns it off; ignored when useApiKey is true. */
   basicAuthUsername: string
   basicAuthPassword: string
   category: string

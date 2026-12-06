@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { Client, type ConnectConfig, type SFTPWrapper } from 'ssh2'
+import type { ConnectionTestResult } from '@shared/ipc'
 import type { TransferConfig } from '@shared/types/config'
 import { enumerateReleaseFiles } from '@main/core/tools/releaseFiles'
 import type { TransferProgress, TransferProgressCallback } from './progress'
@@ -15,8 +16,8 @@ export interface SftpUploadFolderOptions {
   signal?: AbortSignal
 }
 
-export async function testSftpConnection(cfg: TransferConfig): Promise<void> {
-  const { client, sftp } = await connect(cfg)
+export async function testSftpConnection(cfg: TransferConfig, timeoutMs = 15_000): Promise<void> {
+  const { client, sftp } = await connect(cfg, timeoutMs)
   try {
     const remotePath = cfg.remotePath.trim()
     if (remotePath !== '') {
@@ -24,6 +25,36 @@ export async function testSftpConnection(cfg: TransferConfig): Promise<void> {
     }
   } finally {
     client.end()
+  }
+}
+
+export async function testSeedboxConnection(
+  cfg: TransferConfig,
+  timeoutMs = 5000
+): Promise<ConnectionTestResult> {
+  const host = cfg.host.trim()
+  if (host === '') return { ok: false, error: 'SFTP host is required' }
+  if (!Number.isFinite(cfg.port) || cfg.port <= 0 || cfg.port > 65535) {
+    return { ok: false, error: 'SFTP port must be between 1 and 65535' }
+  }
+  if (cfg.username.trim() === '') return { ok: false, error: 'Username is required' }
+  if (cfg.password === '' && cfg.privateKeyPath.trim() === '') {
+    return { ok: false, error: 'Password or private key is required' }
+  }
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  try {
+    await Promise.race([
+      testSftpConnection(cfg, timeoutMs),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => reject(new Error('Connection timed out')), timeoutMs)
+      })
+    ])
+    return { ok: true, detail: `SFTP ${host}:${cfg.port || 22}` }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : String(err) }
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
   }
 }
 
@@ -88,12 +119,15 @@ export async function uploadFolderViaSftp(
   }
 }
 
-async function connect(cfg: TransferConfig): Promise<{ client: Client; sftp: SFTPWrapper }> {
+async function connect(
+  cfg: TransferConfig,
+  readyTimeout = 15_000
+): Promise<{ client: Client; sftp: SFTPWrapper }> {
   const connectConfig: ConnectConfig = {
     host: cfg.host.trim(),
     port: cfg.port || 22,
     username: cfg.username.trim(),
-    readyTimeout: 15_000
+    readyTimeout
   }
   if (cfg.password) connectConfig.password = cfg.password
   if (cfg.privateKeyPath.trim() !== '') {

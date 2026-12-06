@@ -1,6 +1,5 @@
 import type { JSX } from '@solidjs/web'
 import type { CoverImageHostId } from '@shared/types/config'
-import { isCoverImageHostId } from '@shared/config/imageHosts'
 import ptscreensIcon from '../assets/imagehosts/ptscreens.png'
 import redactedIcon from '../assets/trackers/redacted.png'
 
@@ -27,11 +26,6 @@ const LABELS: Record<ImageHostIconId, string> = {
   catbox: 'Catbox',
   ptscreens: 'PTScreens',
   redacted: 'Redacted Image Host'
-}
-
-export function imageHostIdFromFieldName(fieldName: string): ImageHostIconId | null {
-  const prefix = fieldName.split('.')[0]
-  return prefix && isCoverImageHostId(prefix) ? prefix : null
 }
 
 export function ImageHostIcon(props: {

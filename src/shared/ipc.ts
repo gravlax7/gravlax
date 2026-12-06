@@ -2,8 +2,12 @@ import { z } from 'zod'
 import {
   CONFIG_SECTION_IDS,
   type Config,
+  type ImageHostsConfig,
   type NotifyPayload,
   type SectionID,
+  type TorrentClientConfig,
+  type TrackerConfig,
+  type TransferConfig,
   type ValidationIssue
 } from './types/config'
 import { THEME_PREFERENCES } from './theme'
@@ -55,11 +59,31 @@ export interface ConfigSaveOptions {
   confirmWorkspaceChange?: Pick<WorkspaceChange, 'from' | 'to'>
 }
 
+export type ConnectionTestResult =
+  | { ok: true; detail: string }
+  | { ok: false; error: string }
+
 export interface IpcInvokeMap {
   'config:load': { args: []; result: Config }
   'config:save': { args: [Config, ConfigSaveOptions?]; result: ConfigSaveResult }
   'config:resetSection': { args: [SectionID]; result: Config }
   'config:validate': { args: [Config]; result: ValidationIssue[] }
+  'config:testTorrentClient': {
+    args: [TorrentClientConfig]
+    result: { ok: true; version: string } | { ok: false; error: string }
+  }
+  'config:testSeedbox': {
+    args: [TransferConfig]
+    result: ConnectionTestResult
+  }
+  'config:testTracker': {
+    args: [UploadTrackerId, TrackerConfig]
+    result: ConnectionTestResult
+  }
+  'config:testImageHost': {
+    args: [keyof ImageHostsConfig, string]
+    result: ConnectionTestResult
+  }
   'config:readSalmonImportSources': {
     args: [{ tomlPath: string; rcloneConfPath?: string }]
     result: { ok: true; input: SalmonImportInput } | { ok: false; error: string }
@@ -152,13 +176,38 @@ const stepIndex = z.number().int().min(0).max(WORKFLOW_STEPS.length - 1)
 const optionalOneArgument = <T>(schema: z.ZodType<T>): z.ZodType<[T?]> =>
   z.union([z.tuple([]), z.tuple([schema.optional()])]) as unknown as z.ZodType<[T?]>
 const sectionID = z.enum(CONFIG_SECTION_IDS)
-const trackerConfig = z.object({
+const trackerConfig: z.ZodType<TrackerConfig> = z.object({
   enabled: z.boolean(),
   siteUrl: z.string(),
   announceUrl: z.string(),
   apiKey: z.string(),
   sessionCookie: z.string(),
   coverImageHost: z.string()
+})
+const imageHostID = z.enum(['thesungod', 'imgbb', 'catbox', 'ptscreens'])
+const transferConfig: z.ZodType<TransferConfig> = z.object({
+  enabled: z.boolean(),
+  host: z.string(),
+  port: z.number(),
+  username: z.string(),
+  password: z.string(),
+  privateKeyPath: z.string(),
+  remotePath: z.string()
+})
+const torrentClientConfig: z.ZodType<TorrentClientConfig> = z.object({
+  enabled: z.boolean(),
+  url: z.string(),
+  allowInsecureHTTP: z.boolean(),
+  useApiKey: z.boolean(),
+  apiKey: z.string(),
+  username: z.string(),
+  password: z.string(),
+  basicAuthUsername: z.string(),
+  basicAuthPassword: z.string(),
+  category: z.string(),
+  useAutoTMM: z.boolean(),
+  savePath: z.string(),
+  startPaused: z.boolean()
 })
 const configInput: z.ZodType<Config> = z.object({
   appearance: z.object({
@@ -190,30 +239,8 @@ const configInput: z.ZodType<Config> = z.object({
     catbox: z.object({ enabled: z.boolean() }),
     ptscreens: z.object({ enabled: z.boolean(), apiKey: z.string() })
   }),
-  torrentClient: z.object({
-    enabled: z.boolean(),
-    url: z.string(),
-    allowInsecureHTTP: z.boolean(),
-    useApiKey: z.boolean(),
-    apiKey: z.string(),
-    username: z.string(),
-    password: z.string(),
-    basicAuthUsername: z.string(),
-    basicAuthPassword: z.string(),
-    category: z.string(),
-    useAutoTMM: z.boolean(),
-    savePath: z.string(),
-    startPaused: z.boolean()
-  }),
-  transfer: z.object({
-    enabled: z.boolean(),
-    host: z.string(),
-    port: z.number(),
-    username: z.string(),
-    password: z.string(),
-    privateKeyPath: z.string(),
-    remotePath: z.string()
-  }),
+  torrentClient: torrentClientConfig,
+  transfer: transferConfig,
   naming: z.object({
     albumDescriptionTemplateId: z.string(),
     releaseFolderTemplate: z.string(),
@@ -262,6 +289,10 @@ export const IPC_ARGUMENT_SCHEMAS: {
   ]) as z.ZodType<IpcInvokeArgs<'config:save'>>,
   'config:resetSection': z.tuple([sectionID]),
   'config:validate': z.tuple([configInput]),
+  'config:testTorrentClient': z.tuple([torrentClientConfig]),
+  'config:testSeedbox': z.tuple([transferConfig]),
+  'config:testTracker': z.tuple([trackerID, trackerConfig]),
+  'config:testImageHost': z.tuple([imageHostID, z.string()]),
   'config:readSalmonImportSources': z.tuple([
     z.object({ tomlPath: z.string().min(1), rcloneConfPath: z.string().optional() })
   ]),

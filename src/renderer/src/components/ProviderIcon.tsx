@@ -20,12 +20,6 @@ export function hasProviderIcon(name: string): boolean {
   return key(name) in ICONS
 }
 
-/** `musicBrainz.enabled` -> `musicBrainz`, for settings fields. */
-export function providerFromFieldName(fieldName: string): string | null {
-  const prefix = fieldName.split('.')[0] ?? ''
-  return hasProviderIcon(prefix) ? prefix : null
-}
-
 export function ProviderIcon(props: {
   provider: string
   size?: number

@@ -40,15 +40,12 @@ describe('settings sections', () => {
       'enabled',
       'url',
       'allowInsecureHTTP',
-      'separator',
       'username',
       'password',
       'useApiKey',
       'apiKey',
-      'separator',
       'basicAuthUsername',
       'basicAuthPassword',
-      'separator',
       'category',
       'useAutoTMM',
       'savePath',
@@ -56,6 +53,9 @@ describe('settings sections', () => {
     ])
     expect(fields.find((field) => field.name === 'useApiKey')?.description).toBe(
       'Generate one in qBittorrent Settings → Web UI → API Key; API key authentication is recommended for qBittorrent 5.2 and newer.'
+    )
+    expect(fields.find((field) => field.name === 'basicAuthUsername')?.description).toBe(
+      'For seedboxes that put HTTP basic auth in front of the WebUI. Ignored when using an API key.'
     )
     expect(fields.find((field) => field.name === 'apiKey')).toMatchObject({
       label: 'API key',

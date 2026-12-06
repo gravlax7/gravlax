@@ -159,7 +159,6 @@ export function sections(): SectionMetadata[] {
           description:
             'Allow plain HTTP to a private LAN IP address. Your qBittorrent password and session will not be encrypted.'
         },
-        { name: 'separator', label: '', type: 'separator' },
         { name: 'username', label: 'Username', type: 'string' },
         { name: 'password', label: 'Password', type: 'string', sensitive: true },
         {
@@ -170,16 +169,14 @@ export function sections(): SectionMetadata[] {
             'Generate one in qBittorrent Settings → Web UI → API Key; API key authentication is recommended for qBittorrent 5.2 and newer.'
         },
         { name: 'apiKey', label: 'API key', type: 'string', sensitive: true },
-        { name: 'separator', label: '', type: 'separator' },
         {
           name: 'basicAuthUsername',
           label: 'Basic auth username',
           type: 'string',
           description:
-            'For seedboxes that put HTTP basic auth in front of the WebUI. Leave empty if yours does not. Cannot combine with an API key.'
+            'For seedboxes that put HTTP basic auth in front of the WebUI. Ignored when using an API key.'
         },
         { name: 'basicAuthPassword', label: 'Basic auth password', type: 'string', sensitive: true },
-        { name: 'separator', label: '', type: 'separator' },
         {
           name: 'category',
           label: 'Category',
@@ -263,6 +260,7 @@ export function sections(): SectionMetadata[] {
           placeholder: 'Not set — keep music in the workspace',
           type: 'path'
         },
+        { name: 'separator', label: '', type: 'separator' },
         {
           name: 'deleteOriginalFolder',
           label: 'Delete original folder',
@@ -320,6 +318,7 @@ export function sections(): SectionMetadata[] {
           description: 'Go from Tags & Filenames straight to Upload and upload only the source.',
           type: 'bool'
         },
+        { name: 'separator', label: '', type: 'separator' },
         {
           name: 'torrentPieceSize',
           label: 'Torrent piece size',

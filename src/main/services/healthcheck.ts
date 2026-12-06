@@ -11,8 +11,8 @@ import { compareToolVersions, probeToolVersion } from '@main/core/tools/versions
 import { providerDefinitions, createProviders } from '@main/core/tools/metadata/providers'
 import { healthcheckImageHosts } from '@main/core/tools/imagehosts/health'
 import { healthcheckTrackers, trackerHealthRowsReady } from '@main/core/tools/trackers/health'
-import { createQBittorrentClient } from '@main/core/tools/torrentClient'
-import { testSftpConnection } from '@main/core/tools/transfer'
+import { testQBittorrentConnection } from '@main/core/tools/torrentClient'
+import { testSeedboxConnection } from '@main/core/tools/transfer'
 import { canEnableRedactedImageHost } from '@shared/config/trackers'
 import { trackerHealthStore } from './trackerHealthStore'
 
@@ -69,10 +69,20 @@ function rowSettings(cfg: Config, rowId: string): string | undefined {
   if (kind === 'seedbox') return JSON.stringify(cfg.transfer)
   if (kind === 'torrentClient') {
     const t = cfg.torrentClient
-    return JSON.stringify([
-      t.enabled, t.url, t.allowInsecureHTTP, t.useApiKey, t.apiKey,
-      t.username, t.password, t.basicAuthUsername, t.basicAuthPassword
-    ])
+    return JSON.stringify(
+      t.useApiKey
+        ? [t.enabled, t.url, t.allowInsecureHTTP, true, t.apiKey]
+        : [
+            t.enabled,
+            t.url,
+            t.allowInsecureHTTP,
+            false,
+            t.username,
+            t.password,
+            t.basicAuthUsername,
+            t.basicAuthPassword
+          ]
+    )
   }
   if (kind === 'img') return JSON.stringify(cfg.imageHosts[name as keyof Config['imageHosts']])
   if (kind === 'bin') return JSON.stringify(cfg.tools[name as ToolId])
@@ -345,13 +355,13 @@ async function healthcheckSeedbox(cfg: Config, onRow?: HealthRowReporter): Promi
   }
   onRow?.({ ...seedbox })
   if (cfg.transfer.enabled) {
-    try {
-      await withTimeout(testSftpConnection(cfg.transfer), 5000)
+    const res = await testSeedboxConnection(cfg.transfer)
+    if (res.ok) {
       seedbox.status = 'available'
-      seedbox.detail = `SFTP ${cfg.transfer.host}:${cfg.transfer.port || 22}`
-    } catch (err) {
+      seedbox.detail = res.detail
+    } else {
       seedbox.status = 'failing'
-      seedbox.detail = err instanceof Error ? err.message : String(err)
+      seedbox.detail = res.error
     }
   }
   onRow?.(seedbox)
@@ -368,14 +378,13 @@ async function healthcheckTorrentClient(cfg: Config, onRow?: HealthRowReporter):
   }
   onRow?.({ ...torrentClient })
   if (cfg.torrentClient.enabled) {
-    try {
-      const client = createQBittorrentClient(cfg.torrentClient)
-      const version = await withTimeout(client.version(), 5000)
+    const res = await testQBittorrentConnection(cfg.torrentClient)
+    if (res.ok) {
       torrentClient.status = 'available'
-      torrentClient.detail = version ? `qBittorrent ${version}` : 'Available'
-    } catch (err) {
+      torrentClient.detail = res.version ? `qBittorrent ${res.version}` : 'Available'
+    } else {
       torrentClient.status = 'failing'
-      torrentClient.detail = err instanceof Error ? err.message : String(err)
+      torrentClient.detail = res.error
     }
   }
   onRow?.(torrentClient)
