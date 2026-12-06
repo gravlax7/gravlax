@@ -293,8 +293,9 @@ describe('config', () => {
     expect(validate(cfg).some((i) => i.field === 'category')).toBe(true)
 
     cfg.torrentClient.category = 'music'
+    cfg.torrentClient.savePath = 'dirty/../unused'
     expect(validate(cfg).some((i) => i.field === 'category')).toBe(false)
-    // savePath is unused under ATM, so it is never required there.
+    // savePath is unused under ATM, so it is neither required nor validated there.
     expect(validate(cfg).some((i) => i.field === 'savePath')).toBe(false)
   })
 
@@ -376,10 +377,10 @@ describe('config', () => {
     cfg.transfer.enabled = true
     expect(validate(cfg).some((issue) => issue.field === 'useApiKey')).toBe(false)
 
-    // Both use the Authorization header, so they cannot share a request.
+    // Stored basic auth is ignored when API key authentication is enabled.
     cfg.torrentClient.useApiKey = true
     cfg.torrentClient.apiKey = 'qbt_key'
-    expect(validate(cfg).some((issue) => issue.field === 'useApiKey')).toBe(true)
+    expect(validate(cfg).some((issue) => issue.section === 'torrentClient')).toBe(false)
   })
 
   it('validate requires a save path only when there is no seedbox to fall back to', () => {

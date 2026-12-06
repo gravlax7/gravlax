@@ -49,19 +49,25 @@ export class QBittorrentClient {
     this.apiKey = cfg.apiKey.trim()
     this.username = cfg.username
     this.password = cfg.password
-    this.basicAuth = cfg.basicAuthUsername
-      ? `Basic ${Buffer.from(`${cfg.basicAuthUsername}:${cfg.basicAuthPassword}`).toString('base64')}`
-      : ''
+    this.basicAuth =
+      !cfg.useApiKey && cfg.basicAuthUsername
+        ? `Basic ${Buffer.from(`${cfg.basicAuthUsername}:${cfg.basicAuthPassword}`).toString('base64')}`
+        : ''
   }
 
-  async login(): Promise<void> {
+  async login(signal?: AbortSignal): Promise<void> {
+    if (this.useApiKey) {
+      if (!this.apiKey) throw new Error('qBittorrent API key is missing')
+      return
+    }
     const body = new URLSearchParams()
     body.set('username', this.username)
     body.set('password', this.password)
     const res = await fetch(`${this.baseUrl}/api/v2/auth/login`, {
       method: 'POST',
       headers: this.withBasicAuth({ 'Content-Type': 'application/x-www-form-urlencoded' }),
-      body
+      body,
+      signal
     })
     const text = await res.text()
     if (!res.ok) {
@@ -77,8 +83,8 @@ export class QBittorrentClient {
     this.cookie = cookie
   }
 
-  async version(): Promise<string> {
-    const res = await this.request('/api/v2/app/version')
+  async version(signal?: AbortSignal): Promise<string> {
+    const res = await this.request('/api/v2/app/version', signal ? { signal } : undefined)
     if (!res.ok) {
       throw new Error(`qBittorrent version check failed (${res.status})`)
     }
@@ -177,18 +183,55 @@ export class QBittorrentClient {
       return res
     }
 
-    if (!this.cookie) await this.login()
+    if (!this.cookie) await this.login(init?.signal ?? undefined)
     const res = await send()
     if (res.status !== 401 && res.status !== 403) return res
 
     this.cookie = ''
-    await this.login()
+    await this.login(init?.signal ?? undefined)
     return send()
   }
 }
 
 export function createQBittorrentClient(cfg: TorrentClientConfig): QBittorrentClient {
   return new QBittorrentClient(cfg)
+}
+
+export async function testQBittorrentConnection(
+  cfg: TorrentClientConfig,
+  timeoutMs = 5000
+): Promise<{ ok: true; version: string } | { ok: false; error: string }> {
+  if (cfg.url.trim() === '') {
+    return { ok: false, error: 'WebUI URL is required' }
+  }
+  if (cfg.useApiKey && cfg.apiKey.trim() === '') {
+    return { ok: false, error: 'API key is required' }
+  }
+  const controller = new AbortController()
+  const timer = setTimeout(() => controller.abort(new Error('Connection timed out')), timeoutMs)
+  try {
+    const client = createQBittorrentClient(cfg)
+    const version = await client.version(controller.signal)
+    return { ok: true, version }
+  } catch (err) {
+    if (controller.signal.aborted) {
+      return { ok: false, error: 'Connection timed out' }
+    }
+    return { ok: false, error: describeConnectionError(err) }
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+function describeConnectionError(err: unknown): string {
+  if (err instanceof Error) {
+    if (err.message === 'fetch failed') {
+      const cause = (err as { cause?: unknown }).cause
+      if (cause instanceof Error && cause.message) return cause.message
+    }
+    return err.message
+  }
+  return String(err)
 }
 
 function normalizeBaseUrl(url: string, allowInsecureHTTP: boolean): string {

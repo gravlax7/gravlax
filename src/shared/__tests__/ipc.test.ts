@@ -127,9 +127,22 @@ describe('IPC argument contract', () => {
     cfg.torrentClient.useApiKey = true
     cfg.torrentClient.apiKey = 'qbt_api_key'
     expect(parseIpcArguments('config:save', [cfg])).toEqual([cfg])
+    expect(parseIpcArguments('config:testTorrentClient', [cfg.torrentClient])).toEqual([
+      cfg.torrentClient
+    ])
+    expect(parseIpcArguments('config:testSeedbox', [cfg.transfer])).toEqual([cfg.transfer])
+    expect(
+      parseIpcArguments('config:testTracker', ['redacted', cfg.trackers.redacted])
+    ).toEqual(['redacted', cfg.trackers.redacted])
+    expect(parseIpcArguments('config:testImageHost', ['ptscreens', 'secret'])).toEqual([
+      'ptscreens',
+      'secret'
+    ])
+    expect(() => parseIpcArguments('config:testImageHost', ['redacted', 'secret'])).toThrow()
 
     ;(cfg.torrentClient as { useApiKey: unknown }).useApiKey = 'yes'
     expect(() => parseIpcArguments('config:save', [cfg])).toThrow()
+    expect(() => parseIpcArguments('config:testTorrentClient', [cfg.torrentClient])).toThrow()
   })
 
   it('accepts upload:removeResume with a workspace path and rejects an empty string', () => {

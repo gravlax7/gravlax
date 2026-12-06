@@ -1,5 +1,7 @@
-import type { Config } from '@shared/types/config'
+import type { ConnectionTestResult } from '@shared/ipc'
+import type { Config, TrackerConfig } from '@shared/types/config'
 import type { HealthRow, UploadTrackerId } from '@shared/types'
+import { isTrackerHost, normalizeTrackerHost } from '@shared/config/network'
 import { TRACKER_AUTH_MODES } from '@shared/trackers'
 import {
   trackerHealthRowId,
@@ -11,6 +13,8 @@ import {
   type Tracker,
   type TrackerDefinition
 } from './index'
+import { createOrpheusTracker } from './orpheus'
+import { createRedactedTracker } from './redacted'
 import { diagnosticError, logDiagnostic } from '@main/core/diagnosticLog'
 import { trackerHealthStore } from '@main/services/trackerHealthStore'
 
@@ -140,4 +144,56 @@ async function checkTrackerAuthentication(options: {
 export function trackerHealthRowsReady(rows: readonly HealthRow[]): boolean {
   const enabledRows = rows.filter((row) => row.status !== 'disabled')
   return enabledRows.length > 0 && enabledRows.every((row) => row.status === 'available')
+}
+
+export async function testTrackerConnection(
+  trackerId: UploadTrackerId,
+  rawConfig: TrackerConfig,
+  timeoutMs = 15_000
+): Promise<ConnectionTestResult> {
+  const siteUrl = normalizeTrackerHost(rawConfig.siteUrl)
+  if (siteUrl === '') return { ok: false, error: 'Site host is required' }
+  if (!isTrackerHost(siteUrl)) return { ok: false, error: 'Site host is invalid' }
+
+  const hasApi = rawConfig.apiKey.trim() !== ''
+  const hasSession = rawConfig.sessionCookie.trim() !== ''
+  if (!hasApi && !hasSession) {
+    return { ok: false, error: 'API key or session cookie is required' }
+  }
+
+  const normalized: TrackerConfig = {
+    ...rawConfig,
+    enabled: true,
+    siteUrl,
+    announceUrl: normalizeTrackerHost(rawConfig.announceUrl)
+  }
+  const tracker =
+    trackerId === 'redacted'
+      ? createRedactedTracker(normalized, timeoutMs)
+      : createOrpheusTracker(normalized, timeoutMs)
+
+  const modes: TrackerAuthMode[] = [
+    ...(hasApi ? (['api'] as const) : []),
+    ...(hasSession ? (['session'] as const) : [])
+  ]
+  const failures: string[] = []
+  for (const mode of modes) {
+    try {
+      await tracker.healthcheck(mode, AbortSignal.timeout(timeoutMs))
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err)
+      failures.push(modes.length > 1 ? `${mode === 'api' ? 'API' : 'Session'}: ${msg}` : msg)
+    }
+  }
+
+  if (failures.length > 0) {
+    return { ok: false, error: failures.join(' · ') }
+  }
+  if (hasApi && hasSession) {
+    return { ok: true, detail: 'API & session verified' }
+  }
+  return {
+    ok: true,
+    detail: hasApi ? 'API verified (no session cookie)' : 'Session verified (no API key)'
+  }
 }

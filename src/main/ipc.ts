@@ -8,6 +8,10 @@ import { runHealthcheck } from './services/healthcheck'
 import { readSalmonImportSources } from './services/salmonImportService'
 import type { ToolResolver } from './core/tools/binaries'
 import { previewBbcode } from './core/tools/trackers/preview'
+import { testTrackerConnection } from './core/tools/trackers/health'
+import { testImageHostConnection } from './core/tools/imagehosts/health'
+import { testQBittorrentConnection } from './core/tools/torrentClient'
+import { testSeedboxConnection } from './core/tools/transfer'
 import { saveConfigWithWorkspaceChange } from './services/workspaceConfigService'
 
 export interface IpcDeps {
@@ -58,6 +62,12 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handle('config:resetSection', (section) => config.reset(section))
   handle('config:validate', (cfg) => config.validate(cfg))
+  handle('config:testTorrentClient', (torrentClient) => testQBittorrentConnection(torrentClient))
+  handle('config:testSeedbox', (transfer) => testSeedboxConnection(transfer))
+  handle('config:testTracker', (trackerId, trackerCfg) =>
+    testTrackerConnection(trackerId, trackerCfg)
+  )
+  handle('config:testImageHost', (hostId, apiKey) => testImageHostConnection(hostId, apiKey))
   handle('config:readSalmonImportSources', (options) => readSalmonImportSources(options))
   handle('stats:load', () => stats.get())
 

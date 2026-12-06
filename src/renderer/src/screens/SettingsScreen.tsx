@@ -1,31 +1,27 @@
-import { For, Show, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js'
+import { For, Match, Show, Switch, createEffect, createMemo, createSignal, onSettled, untrack } from 'solid-js'
 import type { Config, FieldMetadata, NotifyPayload, SectionID, ValidationIssue } from '@shared/types/config'
 import type { WorkspaceChange, WorkspaceInfo } from '@shared/ipc'
 import { totalUploads, type UpdateCheckResult, type UploadStats } from '@shared/types'
 import { UPLOAD_TRACKER_IDS, trackerName, type UploadTrackerId } from '@shared/trackers'
 import { isThemePreference } from '@shared/theme'
-import {
-  enabledImageHostOptions,
-  enabledSpectralImageHostOptions,
-  sanitizeCoverImageHosts
-} from '@shared/config/imageHosts'
 import { sections } from '@shared/config/sections'
 import { normalizeTrackerHosts } from '@shared/config/trackers'
-import { normalizeTrackerHost } from '@shared/config/network'
-import {
-  descriptionTemplateName,
-  listDescriptionTemplateIds
-} from '@shared/upload/templates'
 import { formatByteSize } from '@shared/format'
 import { Modal } from '../components/Modal'
-import { SalmonImportPanel } from './SalmonImportPanel'
 import { Select } from '../components/Select'
-import { Toggle } from '../components/Toggle'
-import { ProviderIcon, providerFromFieldName } from '../components/ProviderIcon'
-import { TrackerIcon, trackerIdFromFieldName } from '../components/TrackerIcon'
-import { ImageHostIcon, imageHostIdFromFieldName } from '../components/ImageHostIcon'
 import { blurOnEnter, hasPrimaryModifier } from '../keybinds'
-import { Badge, Button, Callout, Divider, HelpTip, Icon, IconButton, Kbd, type IconName } from '../ui'
+import { Badge, Button, Callout, Divider, Icon, Kbd, type IconName } from '../ui'
+import { SalmonImportPanel } from './SalmonImportPanel'
+import {
+  ImageHostsPanel,
+  MetadataProvidersPanel,
+  SeedboxPanel,
+  SpectralsPanel,
+  TemplatesPanel,
+  TrackersPanel
+} from './SettingsPanels'
+import { Field, FieldError, ToggleField } from './SettingsPrimitives'
+import { TorrentClientPanel } from './TorrentClientPanel'
 
 /** Not a config section — a pane in the same sidebar. Kept out of SectionID so
  *  Config indexing, resetSection and the IPC enum stay exhaustive. */
@@ -368,7 +364,7 @@ export function SettingsScreen(props: {
           </div>
         </div>
         <div style={{ flex: 1, overflow: 'auto', padding: 'var(--space-4)' }}>
-          <div class="content-frame">
+          <div class="content-frame settings-pane-content">
             <Show
               when={section()}
               fallback={
@@ -407,6 +403,11 @@ export function SettingsScreen(props: {
                       (issue) => issue.section === 'directories' && issue.field === 'workspace'
                     )}
                     onChange={(workspace) => {
+                      setIssues((prev) =>
+                        prev.filter(
+                          (i) => !(i.section === 'directories' && i.field === 'workspace')
+                        )
+                      )
                       const next = structuredClone(draft())
                       next.directories.workspace = workspace
                       markDirty(next)
@@ -417,91 +418,25 @@ export function SettingsScreen(props: {
               }
             >
               {(current) => (
-                <For each={current().fields}>
-                  {(field) => (
-                    <Show
-                      when={field.type === 'separator'}
-                      fallback={
-                        <FieldRow
-                          section={current().id}
-                          field={field}
-                          value={fieldValue(draft(), current().id, field)}
-                          options={enumOptions(draft(), current().id, field)}
-                          issue={issues().find((i) => i.section === current().id && i.field === field.name)}
-                          revealed={Boolean(revealed()[`${current().id}.${field.name}`])}
-                          disabled={
-                            // qBittorrent derives the location from the category
-                            // under ATM. The stored value is left untouched so
-                            // turning ATM back off restores what was typed.
-                            (current().id === 'torrentClient' &&
-                              field.name === 'savePath' &&
-                              draft().torrentClient.useAutoTMM) ||
-                            (current().id === 'torrentClient' &&
-                              field.name === 'apiKey' &&
-                              !draft().torrentClient.useApiKey) ||
-                            (current().id === 'torrentClient' &&
-                              (field.name === 'username' ||
-                                field.name === 'password' ||
-                                field.name === 'basicAuthUsername' ||
-                                field.name === 'basicAuthPassword') &&
-                              draft().torrentClient.useApiKey) ||
-                            (current().id === 'naming' &&
-                              field.name === 'variousArtistsTrackFileTemplate' &&
-                              !draft().naming.useVariousArtistsTrackFileTemplate)
-                          }
-                          onReveal={() =>
-                            setRevealed((r) => ({
-                              ...r,
-                              [`${current().id}.${field.name}`]: !r[`${current().id}.${field.name}`]
-                            }))
-                          }
-                          onChange={async (value) => {
-                            const next = await applyField(draft(), current().id, field, value)
-                            markDirty(next)
-                          }}
-                          onBlur={async () => {
-                            if (field.type !== 'host') return
-                            const value = fieldValue(draft(), current().id, field)
-                            const normalized = normalizeTrackerHost(value)
-                            if (normalized === value) return
-                            const next = await applyField(
-                              draft(),
-                              current().id,
-                              field,
-                              normalized
-                            )
-                            markDirty(next)
-                          }}
-                          onPickPath={async () => {
-                            const path =
-                              field.type === 'file'
-                                ? await window.gravlax.dialog.pickFile({
-                                    filters:
-                                      current().id === 'tools'
-                                        ? window.gravlax.platform === 'win32'
-                                          ? [
-                                              { name: 'Executables', extensions: ['exe', 'com'] },
-                                              { name: 'All files', extensions: ['*'] }
-                                            ]
-                                          : [{ name: 'All files', extensions: ['*'] }]
-                                        : [
-                                            { name: 'Private keys', extensions: ['pem', 'key', 'ppk', ''] },
-                                            { name: 'All files', extensions: ['*'] }
-                                          ]
-                                  })
-                                : await window.gravlax.dialog.pickDirectory()
-                            if (path) {
-                              const next = await applyField(draft(), current().id, field, path)
-                              markDirty(next)
-                            }
-                          }}
-                        />
-                      }
-                    >
-                      <Divider class="settings-sep" />
-                    </Show>
-                  )}
-                </For>
+                <SectionContent
+                  section={current()}
+                  draft={draft()}
+                  issues={sectionIssues()}
+                  revealed={revealed()}
+                  onReveal={(key) => setRevealed((r) => ({ ...r, [key]: !r[key] }))}
+                  onUpdate={(next) => {
+                    const id = current().id
+                    markDirty(next)
+                    if (!issues().some((issue) => issue.section === id)) return
+                    void window.gravlax.config.validate(next).then((fresh) => {
+                      if (draft() !== next) return
+                      setIssues((prev) => [
+                        ...prev.filter((issue) => issue.section !== id),
+                        ...fresh.filter((issue) => issue.section === id)
+                      ])
+                    })
+                  }}
+                />
               )}
             </Show>
           </div>
@@ -695,16 +630,14 @@ function WorkspacePanel(props: {
 
   return (
     <>
-      <div style={{ 'padding-bottom': 'var(--space-5)' }}>
-        <div class="settings-field-label" style={{ 'margin-bottom': '6px' }}>
+      <div class="tc-field" style={{ 'padding-bottom': 'var(--space-5)' }}>
+        <label class="settings-field-label" for="workspace-folder-input">
           Workspace folder
-        </div>
-        <div style={{ color: 'var(--fg-muted)', 'font-size': 'var(--text-sm)', 'margin-bottom': '8px' }}>
-          Choose a new or empty folder used only by Gravlax. Leave this empty to use the default folder.
-        </div>
+        </label>
         <div style={{ display: 'flex', gap: '8px' }}>
           <input
-            class="mono"
+            id="workspace-folder-input"
+            class={['mono', { 'tc-input-invalid': Boolean(props.issue) }]}
             style={{ flex: 1 }}
             value={props.workspace}
             placeholder={info() ? `Default: ${info()!.defaultPath}` : 'Default app data folder'}
@@ -726,14 +659,13 @@ function WorkspacePanel(props: {
             </Button>
           </Show>
         </div>
-        <Show when={props.issue}>
-          <div style={{ color: 'var(--error)', 'font-size': 'var(--text-sm)', 'margin-top': '6px' }}>
-            {props.issue!.message}
-          </div>
-        </Show>
+        <FieldError issue={props.issue} />
+        <div class="tc-field-hint">
+          Choose a new or empty folder used only by Gravlax. Leave empty to use the default folder.
+        </div>
         <Show when={info()}>
           {(current) => (
-            <div class="mono" style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)', 'margin-top': '8px' }}>
+            <div class="mono" style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)', 'margin-top': '2px' }}>
               Current: {current().effectivePath}
             </div>
           )}
@@ -910,253 +842,211 @@ function StatusWarn() {
   return <span style={{ color: 'var(--error)', display: 'flex' }}><Icon name="alert-triangle" size={12} /></span>
 }
 
+function SectionContent(props: {
+  section: ReturnType<typeof sections>[number]
+  draft: Config
+  issues: ValidationIssue[]
+  revealed: Record<string, boolean>
+  onReveal: (key: string) => void
+  onUpdate: (next: Config) => void
+}) {
+  return (
+    <Switch
+      fallback={
+        <div class="tc-settings">
+          <For each={props.section.fields}>
+            {(field) => (
+              <Show
+                when={field.type === 'separator'}
+                fallback={
+                  <FieldRow
+                    field={field}
+                    value={fieldValue(props.draft, props.section.id, field)}
+                    options={field.options ?? []}
+                    issue={props.issues.find((i) => i.field === field.name)}
+                    onChange={(value) =>
+                      props.onUpdate(applyField(props.draft, props.section.id, field, value))
+                    }
+                    onPickPath={async () => {
+                      const picked =
+                        field.type === 'file'
+                          ? await window.gravlax.dialog.pickFile({
+                              filters:
+                                window.gravlax.platform === 'win32'
+                                  ? [
+                                      { name: 'Executables', extensions: ['exe', 'com'] },
+                                      { name: 'All files', extensions: ['*'] }
+                                    ]
+                                  : [{ name: 'All files', extensions: ['*'] }]
+                            })
+                          : await window.gravlax.dialog.pickDirectory()
+                      if (picked) {
+                        props.onUpdate(applyField(props.draft, props.section.id, field, picked))
+                      }
+                    }}
+                  />
+                }
+              >
+                <Divider />
+              </Show>
+            )}
+          </For>
+        </div>
+      }
+    >
+      <Match when={props.section.id === 'torrentClient'}>
+        <TorrentClientPanel
+          config={props.draft.torrentClient}
+          seedboxEnabled={props.draft.transfer.enabled}
+          seedboxRemotePath={props.draft.transfer.remotePath}
+          issues={props.issues}
+          revealed={props.revealed}
+          onReveal={(field) => props.onReveal(`torrentClient.${field}`)}
+          onChange={(torrentClient) => props.onUpdate({ ...props.draft, torrentClient })}
+        />
+      </Match>
+      <Match when={props.section.id === 'transfer'}>
+        <SeedboxPanel
+          config={props.draft.transfer}
+          issues={props.issues}
+          revealed={props.revealed}
+          onReveal={(field) => props.onReveal(`transfer.${field}`)}
+          onPickPrivateKey={() =>
+            window.gravlax.dialog.pickFile({
+              filters: [
+                { name: 'Private keys', extensions: ['pem', 'key', 'ppk', ''] },
+                { name: 'All files', extensions: ['*'] }
+              ]
+            })
+          }
+          onChange={(transfer) => props.onUpdate({ ...props.draft, transfer })}
+        />
+      </Match>
+      <Match when={props.section.id === 'trackers'}>
+        <TrackersPanel
+          config={props.draft}
+          issues={props.issues}
+          revealed={props.revealed}
+          onReveal={(field) => props.onReveal(`trackers.${field}`)}
+          onChange={props.onUpdate}
+        />
+      </Match>
+      <Match when={props.section.id === 'imageHosts'}>
+        <ImageHostsPanel
+          config={props.draft}
+          issues={props.issues}
+          revealed={props.revealed}
+          onReveal={(field) => props.onReveal(`imageHosts.${field}`)}
+          onChange={props.onUpdate}
+        />
+      </Match>
+      <Match when={props.section.id === 'metadataProviders'}>
+        <MetadataProvidersPanel
+          config={props.draft.metadataProviders}
+          issues={props.issues}
+          revealed={props.revealed}
+          onReveal={(field) => props.onReveal(`metadataProviders.${field}`)}
+          onChange={(metadataProviders) => props.onUpdate({ ...props.draft, metadataProviders })}
+        />
+      </Match>
+      <Match when={props.section.id === 'spectral'}>
+        <SpectralsPanel
+          config={props.draft}
+          issues={props.issues}
+          onChange={(spectral) => props.onUpdate({ ...props.draft, spectral })}
+        />
+      </Match>
+      <Match when={props.section.id === 'naming'}>
+        <TemplatesPanel
+          config={props.draft.naming}
+          issues={props.issues}
+          onChange={(naming) => props.onUpdate({ ...props.draft, naming })}
+        />
+      </Match>
+    </Switch>
+  )
+}
+
 function FieldRow(props: {
-  section: SectionID
   field: FieldMetadata
   value: string
   options: string[]
   issue?: ValidationIssue
-  revealed: boolean
-  disabled?: boolean
-  onReveal: () => void
-  onChange: (value: string | boolean | number) => void
-  onBlur: () => void
+  onChange: (value: string | boolean) => void
   onPickPath: () => void
 }) {
-  const label = (): string => {
-    if (props.field.name.startsWith('thesungod.')) {
-      return props.field.label.replace('thesungod', 'Ra (thesungod)')
-    }
-    return props.field.label
-  }
-
-  const enumLabel = (value: string): string => {
-    if (props.field.name === 'theme') {
-      if (isThemePreference(value)) return `${value.charAt(0).toUpperCase()}${value.slice(1)}`
-    }
-    if (props.field.name === 'albumDescriptionTemplateId') {
-      return descriptionTemplateName(value)
-    }
-    return value
-  }
-
-  const trackerId = (): ReturnType<typeof trackerIdFromFieldName> => {
-    if (props.section !== 'trackers' || !props.field.name.endsWith('.enabled')) return null
-    return trackerIdFromFieldName(props.field.name)
-  }
-
-  const providerName = (): string | null => {
-    if (props.section !== 'metadataProviders') return null
-    const name = props.field.name
-    if (!name.endsWith('.enabled')) return null
-    return providerFromFieldName(name)
-  }
-
-  const imageHostId = (): ReturnType<typeof imageHostIdFromFieldName> => {
-    if (props.section !== 'imageHosts' || !props.field.name.endsWith('.enabled')) return null
-    return imageHostIdFromFieldName(props.field.name)
-  }
-
-  const inlineIconToggle = (): boolean =>
-    props.field.type === 'bool' &&
-    (trackerId() != null || providerName() != null || imageHostId() != null)
+  const enumLabel = (value: string): string =>
+    props.field.name === 'theme' && isThemePreference(value)
+      ? `${value.charAt(0).toUpperCase()}${value.slice(1)}`
+      : value
 
   return (
-    <div
-      id={props.section === 'trackers' && props.field.name.endsWith('.enabled')
-        ? `settings-tracker-${props.field.name.split('.')[0]}`
-        : undefined}
-      style={{ 'margin-bottom': '18px' }}
-    >
-      <div
-        style={{
-          display: 'flex',
-          'align-items': 'center',
-          gap: '8px',
-          'margin-bottom': inlineIconToggle() ? '0' : '6px'
-        }}
-      >
-        <Show when={props.issue}>
-          <span style={{ color: 'var(--error)', display: 'flex' }}>
-            <Icon name="alert-triangle" size={13} />
-          </span>
-        </Show>
-        <label class="settings-field-label">
-          <Show when={trackerId()}>
-            {(id) => <TrackerIcon trackerId={id()} size={16} />}
-          </Show>
-          <Show when={providerName()}>
-            {(name) => <ProviderIcon provider={name()} size={16} />}
-          </Show>
-          <Show when={imageHostId()}>
-            {(id) => <ImageHostIcon imageHostId={id()} size={16} />}
-          </Show>
-          <span>{label()}</span>
-        </label>
-        <Show when={props.field.help}>
-          {(help) => <HelpTip text={help()} />}
-        </Show>
-        <Show when={inlineIconToggle()}>
-          <Toggle
+    <Show
+      when={props.field.type !== 'bool'}
+      fallback={
+        <div>
+          <ToggleField
             on={props.value === 'true'}
-            label={label()}
-            disabled={props.disabled}
+            label={props.field.label}
+            description={props.field.description}
             onChange={(on) => props.onChange(on)}
           />
-        </Show>
-      </div>
-      <Show when={props.field.description}>
-        <div style={{ color: 'var(--fg-muted)', 'font-size': 'var(--text-sm)', 'margin-bottom': '8px' }}>
-          {props.field.description}
+          <FieldError issue={props.issue} />
         </div>
-      </Show>
-      <Show when={props.field.type === 'bool' && !inlineIconToggle()}>
-        <Toggle
-          on={props.value === 'true'}
-          label={label()}
-          disabled={props.disabled}
-          onChange={(on) => props.onChange(on)}
-        />
-      </Show>
-      <Show when={props.field.type === 'enum'}>
-        <Select
-          value={props.value}
-          options={props.options}
-          labelFor={enumLabel}
-          onChange={(value) => props.onChange(value)}
-        />
-      </Show>
-      <Show when={props.field.type === 'path' || props.field.type === 'file'}>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <input
-            class="mono"
-            style={{ flex: 1 }}
-            value={props.value}
-            placeholder={props.field.placeholder}
-            disabled={props.disabled}
-            onInput={(e) => props.onChange(e.currentTarget.value)}
-            onKeyDown={blurOnEnter}
-          />
-          <Button variant="secondary" disabled={props.disabled} onClick={props.onPickPath}>
-            Browse
-          </Button>
-        </div>
-      </Show>
-      <Show
-        when={
-          props.field.type === 'string' ||
-          props.field.type === 'url' ||
-          props.field.type === 'number'
-        }
+      }
+    >
+      <Field
+        label={props.field.label}
+        compact={props.field.type === 'enum'}
+        issue={props.issue}
+        hint={props.field.description}
       >
-        <div style={{ display: 'flex', gap: '8px', 'align-items': 'center' }}>
-          <input
-            class="mono"
-            style={{ flex: 1 }}
-            type={
-              props.field.sensitive && !props.revealed
-                ? 'password'
-                : props.field.type === 'number'
-                  ? 'number'
-                  : 'text'
-            }
+        <Show
+          when={props.field.type === 'enum'}
+          fallback={
+            <div style={{ display: 'flex', gap: '8px' }}>
+              <input
+                class={['mono', { 'tc-input-invalid': Boolean(props.issue) }]}
+                style={{ flex: 1 }}
+                value={props.value}
+                placeholder={props.field.placeholder}
+                onInput={(e) => props.onChange(e.currentTarget.value)}
+                onKeyDown={blurOnEnter}
+              />
+              <Button variant="secondary" onClick={props.onPickPath}>
+                Browse
+              </Button>
+            </div>
+          }
+        >
+          <Select
             value={props.value}
-            disabled={props.disabled}
-            onInput={(e) =>
-              props.onChange(
-                props.field.type === 'number' ? Number(e.currentTarget.value) : e.currentTarget.value
-              )
-            }
-            onKeyDown={blurOnEnter}
+            options={props.options}
+            labelFor={enumLabel}
+            style={{ width: '100%' }}
+            onChange={(value) => props.onChange(value)}
           />
-          <Show when={props.field.sensitive}>
-            <IconButton
-              icon={props.revealed ? 'eye-off' : 'eye'}
-              label={props.revealed ? 'Hide' : 'Reveal'}
-              disabled={props.disabled}
-              onClick={props.onReveal}
-            />
-          </Show>
-        </div>
-      </Show>
-      <Show when={props.field.type === 'host'}>
-        <div class="settings-host-field">
-          <span class="mono">https://</span>
-          <input
-            class="mono"
-            value={props.value}
-            placeholder={props.field.placeholder}
-            disabled={props.disabled}
-            onInput={(e) => props.onChange(e.currentTarget.value)}
-            onKeyDown={blurOnEnter}
-            onBlur={props.onBlur}
-          />
-        </div>
-      </Show>
-      <Show when={props.issue}>
-        <div style={{ color: 'var(--error)', 'font-size': 'var(--text-sm)', 'margin-top': '6px' }}>
-          {props.issue!.message}
-        </div>
-      </Show>
-    </div>
+        </Show>
+      </Field>
+    </Show>
   )
-}
-
-function enumOptions(cfg: Config, section: SectionID, field: FieldMetadata): string[] {
-  if (section === 'spectral' && field.name === 'imageHost') {
-    return enabledSpectralImageHostOptions(cfg)
-  }
-  if (section === 'trackers' && field.name.endsWith('.coverImageHost')) {
-    return enabledImageHostOptions(cfg)
-  }
-  if (section === 'naming' && field.name === 'albumDescriptionTemplateId') {
-    return listDescriptionTemplateIds()
-  }
-  return field.options ?? []
 }
 
 function fieldValue(cfg: Config, section: SectionID, field: FieldMetadata): string {
   const sectionValue = cfg[section] as unknown as Record<string, unknown>
-  if (field.name.includes('.')) {
-    const [group, key] = field.name.split('.')
-    const nested = sectionValue[group!] as Record<string, unknown> | undefined
-    const value = nested?.[key!]
-    return value == null ? '' : String(value)
-  }
-  if (section === 'spectral' && field.name === 'defaultSpectralIdsForLossy') {
-    return String(
-      (cfg.spectral as { defaultSpectralIdsForLossyMasters: string }).defaultSpectralIdsForLossyMasters ??
-        ''
-    )
-  }
   const value = sectionValue[field.name]
   return value == null ? '' : String(value)
 }
 
-async function applyField(
+function applyField(
   cfg: Config,
   section: SectionID,
   field: FieldMetadata,
-  value: string | boolean | number
-): Promise<Config> {
+  value: string | boolean
+): Config {
   const next = structuredClone(cfg)
   if (section === 'tools' && typeof value === 'string') value = value.trim()
   const target = next[section] as unknown as Record<string, unknown>
-  if (field.name.includes('.')) {
-    const [group, key] = field.name.split('.')
-    const nested = { ...(target[group!] as Record<string, unknown>) }
-    nested[key!] = value
-    target[group!] = nested
-    if (section === 'trackers' || section === 'imageHosts') {
-      sanitizeCoverImageHosts(next)
-    }
-    return next
-  }
-  if (section === 'spectral' && field.name === 'defaultSpectralIdsForLossy') {
-    ;(next.spectral as { defaultSpectralIdsForLossyMasters: string }).defaultSpectralIdsForLossyMasters =
-      String(value)
-    return next
-  }
   target[field.name] = value
   return next
 }

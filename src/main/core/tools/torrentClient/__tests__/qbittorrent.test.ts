@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { QBittorrentClient } from '../qbittorrent'
+import { QBittorrentClient, testQBittorrentConnection } from '../qbittorrent'
 import { resolveTorrentSavePath } from '../savePath'
 import { defaultConfig } from '@main/core/config/defaults'
 import type { TorrentClientConfig } from '@shared/types/config'
@@ -138,6 +138,30 @@ describe('QBittorrentClient', () => {
     const client = new QBittorrentClient(
       clientConfig({ useApiKey: true, apiKey: '  qbt_api_key  ' })
     )
+    await expect(client.version()).resolves.toBe('v5.2.0')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('ignores basic auth and skips cookie login when API key mode is enabled', async () => {
+    const fetchMock = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      expect(String(input)).toBe('http://127.0.0.1:8080/api/v2/app/version')
+      const headers = init?.headers as Headers
+      expect(headers.get('Authorization')).toBe('Bearer qbt_api_key')
+      expect(headers.get('Cookie')).toBeNull()
+      return new Response('v5.2.0', { status: 200 })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+
+    const client = new QBittorrentClient(
+      clientConfig({
+        useApiKey: true,
+        apiKey: 'qbt_api_key',
+        password: '',
+        basicAuthUsername: 'box',
+        basicAuthPassword: 'pw'
+      })
+    )
+    await expect(client.login()).resolves.toBeUndefined()
     await expect(client.version()).resolves.toBe('v5.2.0')
     expect(fetchMock).toHaveBeenCalledTimes(1)
   })
@@ -384,5 +408,77 @@ describe('resolveTorrentSavePath', () => {
     cfg.transfer.enabled = true
     cfg.transfer.remotePath = '/sftp/path'
     expect(resolveTorrentSavePath(cfg)).toBeNull()
+  })
+})
+
+describe('testQBittorrentConnection', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
+  })
+
+  it('rejects missing URL or missing API key before making a request', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+
+    await expect(testQBittorrentConnection(clientConfig({ url: '  ' }))).resolves.toEqual({
+      ok: false,
+      error: 'WebUI URL is required'
+    })
+    await expect(
+      testQBittorrentConnection(clientConfig({ useApiKey: true, apiKey: '  ' }))
+    ).resolves.toEqual({
+      ok: false,
+      error: 'API key is required'
+    })
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('returns the server version when authentication succeeds', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('v5.2.0\n', { status: 200 }))
+    )
+
+    await expect(
+      testQBittorrentConnection(clientConfig({ useApiKey: true, apiKey: 'qbt_key' }))
+    ).resolves.toEqual({
+      ok: true,
+      version: 'v5.2.0'
+    })
+  })
+
+  it('unwraps fetch cause errors and aborts on timeout', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('fetch failed', {
+          cause: new Error('connect ECONNREFUSED 127.0.0.1:8080')
+        })
+      })
+    )
+    await expect(testQBittorrentConnection(clientConfig())).resolves.toEqual({
+      ok: false,
+      error: 'connect ECONNREFUSED 127.0.0.1:8080'
+    })
+
+    vi.useFakeTimers()
+    let aborted = false
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(
+        (_input: string | URL | Request, init?: RequestInit) =>
+          new Promise<Response>((_resolve, reject) => {
+            init?.signal?.addEventListener('abort', () => {
+              aborted = true
+              reject(new DOMException('The operation was aborted', 'AbortError'))
+            })
+          })
+      )
+    )
+    const pending = testQBittorrentConnection(clientConfig(), 100)
+    await vi.advanceTimersByTimeAsync(100)
+    await expect(pending).resolves.toEqual({ ok: false, error: 'Connection timed out' })
+    expect(aborted).toBe(true)
   })
 })

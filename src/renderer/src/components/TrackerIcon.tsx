@@ -1,6 +1,6 @@
 import type { JSX } from '@solidjs/web'
 import type { UploadTrackerId } from '@shared/types'
-import { UPLOAD_TRACKER_IDS, trackerName } from '@shared/trackers'
+import { trackerName } from '@shared/trackers'
 import redactedIcon from '../assets/trackers/redacted.png'
 import orpheusIcon from '../assets/trackers/orpheus.png'
 
@@ -11,10 +11,6 @@ const ICONS: Record<UploadTrackerId, string> = {
 
 export function trackerLabel(id: UploadTrackerId): string {
   return trackerName(id)
-}
-
-export function trackerIdFromFieldName(fieldName: string): UploadTrackerId | null {
-  return UPLOAD_TRACKER_IDS.find((id) => fieldName.startsWith(`${id}.`)) ?? null
 }
 
 export function TrackerIcon(props: {

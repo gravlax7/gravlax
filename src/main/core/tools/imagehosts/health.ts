@@ -1,7 +1,9 @@
-import type { Config } from '@shared/types/config'
+import type { ConnectionTestResult } from '@shared/ipc'
+import type { Config, ImageHostsConfig } from '@shared/types/config'
 import type { HealthRow } from '@shared/types'
+import { defaultConfig } from '@main/core/config/defaults'
 import type { ImageHostProvider } from './provider'
-import { imageHostProviders } from './providers'
+import { imageHostProviderById, imageHostProviders } from './providers'
 
 const PROBE_TIMEOUT_MS = 3000
 
@@ -91,4 +93,30 @@ async function isReachable(url: string, headers?: Record<string, string>): Promi
   } catch {
     return false
   }
+}
+
+export async function testImageHostConnection(
+  hostId: keyof ImageHostsConfig,
+  apiKey: string
+): Promise<ConnectionTestResult> {
+  const cfg = defaultConfig()
+  if (hostId === 'catbox') {
+    cfg.imageHosts.catbox = { enabled: true }
+  } else {
+    cfg.imageHosts[hostId] = { enabled: true, apiKey }
+  }
+  const provider = imageHostProviderById[hostId]
+  const target = provider.healthTarget?.(cfg)
+  if (!target) return { ok: false, error: 'Host cannot be checked' }
+  if (target.requiresApiKey && !target.apiKey?.trim()) {
+    return { ok: false, error: 'API key is required' }
+  }
+  if (!(await isReachable(target.url, target.headers))) {
+    return { ok: false, error: 'Unreachable' }
+  }
+  if (provider.validateApiKey) {
+    const error = await provider.validateApiKey(cfg)
+    if (error) return { ok: false, error }
+  }
+  return { ok: true, detail: provider.validateApiKey ? 'API key verified' : 'Reachable' }
 }

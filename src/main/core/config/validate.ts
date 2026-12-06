@@ -126,14 +126,6 @@ export function validate(cfg: Config): ValidationIssue[] {
         'API key is required when qBittorrent API key authentication is on'
       )
     }
-    if (cfg.torrentClient.useApiKey && cfg.torrentClient.basicAuthUsername !== '') {
-      // Both send an Authorization header, and a request carries only one.
-      add(
-        'torrentClient',
-        'useApiKey',
-        'API key cannot be combined with basic auth, since both use the Authorization header. Clear the basic auth username first'
-      )
-    }
     if (cfg.torrentClient.useAutoTMM) {
       // Without a category ATM falls back to qBittorrent's global default save
       // path, which silently puts the torrent somewhere the release is not.
@@ -153,7 +145,11 @@ export function validate(cfg: Config): ValidationIssue[] {
       )
     }
   }
-  if (cfg.torrentClient.savePath !== '' && !validCleanPath(cfg.torrentClient.savePath)) {
+  if (
+    !cfg.torrentClient.useAutoTMM &&
+    cfg.torrentClient.savePath !== '' &&
+    !validCleanPath(cfg.torrentClient.savePath)
+  ) {
     add('torrentClient', 'savePath', 'save path must be a clean path')
   }
 

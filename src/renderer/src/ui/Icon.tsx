@@ -29,6 +29,7 @@ export type IconName =
   | 'users'
   | 'arrow-left-right'
   | 'clock'
+  | 'plug'
 
 const paths: Record<IconName, () => JSX.Element> = {
   folder: () => (
@@ -191,6 +192,14 @@ const paths: Record<IconName, () => JSX.Element> = {
     <>
       <circle cx="12" cy="12" r="9" />
       <path d="M12 7v5l3 2" />
+    </>
+  ),
+  plug: () => (
+    <>
+      <path d="M12 22v-5" />
+      <path d="M9 8V3" />
+      <path d="M15 8V3" />
+      <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
     </>
   )
 }

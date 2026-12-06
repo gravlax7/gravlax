@@ -18,6 +18,7 @@
   --bg-base: #0d0d0f;
   --bg-surface: #141416;
   --bg-raised: #1b1b1e;
+  --bg-elevated: var(--bg-raised);
   --bg-hover: #232326;
   --bg-overlay: rgba(0, 0, 0, 0.55);
 
@@ -202,8 +203,6 @@
   --toggle-track: #425057;
   --toggle-track-hover: #51636c;
   --toggle-thumb: #e3ebed;
-
-  --bg-elevated: var(--bg-surface);
 }
 
 [data-theme='ember'] {

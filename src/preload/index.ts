@@ -33,6 +33,17 @@ const api = {
     resetSection: (section: IpcInvokeArgs<'config:resetSection'>[0]) =>
       invoke('config:resetSection', section),
     validate: (cfg: IpcInvokeArgs<'config:validate'>[0]) => invoke('config:validate', cfg),
+    testTorrentClient: (cfg: IpcInvokeArgs<'config:testTorrentClient'>[0]) =>
+      invoke('config:testTorrentClient', cfg),
+    testSeedbox: (cfg: IpcInvokeArgs<'config:testSeedbox'>[0]) => invoke('config:testSeedbox', cfg),
+    testTracker: (
+      trackerId: IpcInvokeArgs<'config:testTracker'>[0],
+      cfg: IpcInvokeArgs<'config:testTracker'>[1]
+    ) => invoke('config:testTracker', trackerId, cfg),
+    testImageHost: (
+      hostId: IpcInvokeArgs<'config:testImageHost'>[0],
+      apiKey: IpcInvokeArgs<'config:testImageHost'>[1]
+    ) => invoke('config:testImageHost', hostId, apiKey),
     readSalmonImportSources: (options: IpcInvokeArgs<'config:readSalmonImportSources'>[0]) =>
       invoke('config:readSalmonImportSources', options)
   },
