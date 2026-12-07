@@ -226,12 +226,15 @@ export function normalizeDescriptions(
   base: Config['descriptions']
 ): Config['descriptions'] {
   const obj = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
-  if (typeof obj.albumTemplate === 'string') return { albumTemplate: obj.albumTemplate }
   const legacyId = rawNaming && typeof rawNaming === 'object'
     ? (rawNaming as Record<string, unknown>).albumDescriptionTemplateId
     : undefined
   const legacy = typeof legacyId === 'string' ? LEGACY_ALBUM_TEMPLATES[legacyId] : undefined
-  return legacy ? { albumTemplate: legacy } : base
+  return {
+    albumTemplate: typeof obj.albumTemplate === 'string' ? obj.albumTemplate : (legacy ?? base.albumTemplate),
+    releaseTemplate: typeof obj.releaseTemplate === 'string' ? obj.releaseTemplate : base.releaseTemplate,
+    transcodeTemplate: typeof obj.transcodeTemplate === 'string' ? obj.transcodeTemplate : base.transcodeTemplate
+  }
 }
 
 export function normalizeNaming(raw: unknown, base: Config['naming']): Config['naming'] {

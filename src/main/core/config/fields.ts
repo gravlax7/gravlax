@@ -189,6 +189,8 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
     }
     case 'descriptions':
       if (field === 'albumTemplate') return cfg.descriptions.albumTemplate
+      if (field === 'releaseTemplate') return cfg.descriptions.releaseTemplate
+      if (field === 'transcodeTemplate') return cfg.descriptions.transcodeTemplate
       break
     case 'spectral': {
       const c = cfg.spectral
@@ -310,6 +312,8 @@ export function setFieldString(cfg: Config, section: SectionID, field: string, v
       break
     case 'descriptions':
       if (field === 'albumTemplate') next.descriptions.albumTemplate = value
+      if (field === 'releaseTemplate') next.descriptions.releaseTemplate = value
+      if (field === 'transcodeTemplate') next.descriptions.transcodeTemplate = value
       break
     case 'spectral':
       if (field === 'imageHost') next.spectral.imageHost = value

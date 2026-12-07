@@ -71,7 +71,9 @@ function defaultConfig(): Config {
       multiDiscFolderTemplate: 'Disc {discNumber}'
     },
     descriptions: {
-      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}'
+      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}',
+      releaseTemplate: '{{ spectrals }}',
+      transcodeTemplate: '{{ transcode_process }}'
     },
     spectral: {
       imageHost: '',

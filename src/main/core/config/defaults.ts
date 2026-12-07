@@ -1,6 +1,7 @@
 import type { Config, SectionID } from '@shared/types/config'
 import { UPLOAD_TRACKER_IDS } from '@shared/trackers'
 import { DEFAULT_ALBUM_TEMPLATE } from '@shared/upload/albumDescription'
+import { DEFAULT_RELEASE_TEMPLATE, DEFAULT_TRANSCODE_TEMPLATE } from '@shared/upload/releaseDescription'
 
 function defaultTrackers(): Config['trackers'] {
   return Object.fromEntries(
@@ -69,7 +70,9 @@ export function defaultConfig(): Config {
       multiDiscFolderTemplate: 'CD {discNumber}'
     },
     descriptions: {
-      albumTemplate: DEFAULT_ALBUM_TEMPLATE
+      albumTemplate: DEFAULT_ALBUM_TEMPLATE,
+      releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
     },
     spectral: {
       imageHost: '',

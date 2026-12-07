@@ -24,6 +24,7 @@ import {
   type AlbumDescMetadata,
   type TrackDescInput
 } from '@shared/upload/albumDescription'
+import type { ReleaseTemplateInput } from '@shared/upload/releaseDescription'
 import { generateReleaseDescription } from '@main/core/tools/upload/descriptions'
 import {
   generateConversionDescription,
@@ -64,9 +65,12 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
     media: s.draft.sourceMedia,
     lossy: s.draft.lossyMaster,
     albumTemplate: cfg.descriptions.albumTemplate,
+    releaseTemplate: cfg.descriptions.releaseTemplate,
+    transcodeTemplate: cfg.descriptions.transcodeTemplate,
     useUpcAsCatNo: cfg.workflow.useUpcAsCatNo,
     proposed: {
       artists: proposed.artists,
+      albumArtist: proposed.albumArtist,
       title: proposed.title,
       groupYear: proposed.groupYear,
       year: proposed.year,
@@ -107,6 +111,39 @@ export async function albumDescriptionInput(
   return { tracks, metadata }
 }
 
+/** The open upload as source release description input. Settings also previews it as a sample. */
+export function releaseDescriptionInput(
+  s: State,
+  release: Release = s.tags.proposed ?? {},
+  tracks: TrackDescInput[] = [],
+  version = ''
+): ReleaseTemplateInput {
+  const inspection = s.transcode.inspection
+  const depths = tracks.map((track) => track.bitDepth ?? 0).filter((depth) => depth > 0)
+  const rates = tracks.map((track) => track.sampleRate ?? 0).filter((rate) => rate > 0)
+  const hybrid = inspection?.hybrid ?? (new Set(depths).size > 1 || new Set(rates).size > 1)
+  const bitDepth = inspection
+    ? (inspection.encoding === '24bit Lossless' ? 24 : 16)
+    : (depths[0] ?? 16)
+  const sampleRate = inspection?.sampleRate ?? (rates[0] ?? 0)
+  return {
+    bitDepth,
+    sampleRate,
+    hybrid,
+    lossyMaster: s.draft.lossyMaster,
+    sourceMedia: s.draft.sourceMedia,
+    sourceUrl: s.metadata.selected?.url?.trim() || undefined,
+    metadataUrls: release.urls,
+    year: release.year || release.groupYear,
+    editionTitle: release.editionTitle,
+    label: release.label,
+    catNo: release.catNo,
+    comment: release.comment,
+    tracks,
+    version
+  }
+}
+
 export async function buildUploadSnapshot(
   s: State,
   cfg: Config,
@@ -115,24 +152,14 @@ export async function buildUploadSnapshot(
   const proposed = s.tags.proposed ?? {}
   const inspection = s.transcode.inspection
   const trackerIds = enabledTrackerOptions(cfg)
-  const sourceUrl = s.metadata.selected?.url?.trim() || undefined
   const orderedTrackPaths = s.files.apply.files.map((file) => file.currentPath)
   const { tracks: trackInputs, metadata } = await albumDescriptionInput(s)
   const albumDesc = generateAlbumDescription(cfg.descriptions.albumTemplate, trackInputs, metadata)
-  const bitDepth = inspection?.encoding === '24bit Lossless' ? 24 : 16
-  const sampleRate = inspection?.sampleRate ?? 0
   const hybrid = inspection?.hybrid ?? false
-  const sourceReleaseDesc = generateReleaseDescription({
-    bitDepth,
-    sampleRate,
-    hybrid,
-    lossyMaster: s.draft.lossyMaster,
-    sourceMedia: s.draft.sourceMedia,
-    sourceUrl,
-    metadataUrls: proposed.urls,
-    tracks: hybrid ? trackInputs : undefined,
-    version: options.version
-  })
+  const sourceReleaseDesc = generateReleaseDescription(
+    releaseDescriptionInput(s, proposed, trackInputs, options.version),
+    cfg.descriptions.releaseTemplate
+  )
 
   const logfileNames =
     s.draft.sourceMedia === 'CD'
@@ -173,7 +200,11 @@ export async function buildUploadSnapshot(
         bitrate: trackerEncoding(option.bitrate),
         otherBitrate: '',
         vbr: option.bitrate === 'V0',
-        releaseDesc: generateTranscodeDescription(option.bitrate as Bitrate, options.version),
+        releaseDesc: generateTranscodeDescription(
+          option.bitrate as Bitrate,
+          options.version,
+          cfg.descriptions.transcodeTemplate
+        ),
         logfileNames: []
       })
       continue
@@ -199,7 +230,8 @@ export async function buildUploadSnapshot(
           targetRate,
           targetDepth,
           options.version,
-          convertedTracks
+          convertedTracks,
+          cfg.descriptions.transcodeTemplate
         ),
         logfileNames: []
       })

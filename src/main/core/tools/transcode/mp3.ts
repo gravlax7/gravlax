@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto'
 import { mkdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Bitrate } from '@shared/types'
+import { trackerEncoding } from '@shared/upload/encodings'
+import { DEFAULT_TRANSCODE_TEMPLATE, renderTranscodeDescription } from '@shared/upload/releaseDescription'
 import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binaries'
 import { discoverFLACFiles } from '@main/core/tools/flacFiles'
 import { readFLACStreamInfo } from '@main/core/tools/flacLayout'
-import { SOURCE_TORRENT_PLACEHOLDER } from '@main/core/tools/upload/descriptions'
 import { SKIP_EXTENSIONS } from './audioInfo'
 import { copyExtraFiles } from './extras'
 import { buildMp3OutputPath } from './naming'
@@ -98,14 +99,19 @@ export async function transcodeFolder(
   return { outputPath: newPath }
 }
 
-export function generateTranscodeDescription(bitrate: Bitrate, version: string): string {
+export function generateTranscodeDescription(
+  bitrate: Bitrate,
+  version: string,
+  template: string = DEFAULT_TRANSCODE_TEMPLATE
+): string {
   const lameCommand = LAME_COMMAND_MAP[bitrate].join(' ')
-  return (
-    `[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}\n` +
-    `[b]Transcode process:[/b] ` +
-    `[code]flac -Vdsc -- input.flac | lame -S ${lameCommand} --ignore-tag-errors - output.mp3[/code]\n` +
-    `[hr]Uploaded with [b]gravlax[/b] v${version}`
-  )
+  return renderTranscodeDescription(template, {
+    format: 'MP3',
+    encoding: trackerEncoding(bitrate),
+    bitrate,
+    transcodeProcess: `[code]flac -Vdsc -- input.flac | lame -S ${lameCommand} --ignore-tag-errors - output.mp3[/code]`,
+    version
+  })
 }
 
 async function collectTranscodeItems(path: string, newPath: string): Promise<TranscodeItem[]> {

@@ -244,9 +244,13 @@ export function sections(): SectionMetadata[] {
     },
     {
       id: 'descriptions',
-      title: 'Description template',
-      description: 'The album description Gravlax writes for each upload. You can still edit it on the upload step.',
-      fields: [{ name: 'albumTemplate', label: 'Album description template', type: 'string' }]
+      title: 'Description templates',
+      description: 'Templates Gravlax writes for each upload. You can still edit them on the upload step.',
+      fields: [
+        { name: 'albumTemplate', label: 'Album description template', type: 'string' },
+        { name: 'releaseTemplate', label: 'Source release description template', type: 'string' },
+        { name: 'transcodeTemplate', label: 'Transcode description template', type: 'string' }
+      ]
     },
     {
       id: 'cleanup',

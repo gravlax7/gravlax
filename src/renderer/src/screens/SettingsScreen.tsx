@@ -103,11 +103,20 @@ export function SettingsScreen(props: {
   const [draft, setDraft] = createSignal(untrack(() => structuredClone(props.config)))
   const [dirty, setDirty] = createSignal(false)
   const [issues, setIssues] = createSignal<ValidationIssue[]>([])
+  const [saveAttempt, setSaveAttempt] = createSignal(0)
   const [leavePrompt, setLeavePrompt] = createSignal(false)
   const [resetPrompt, setResetPrompt] = createSignal(false)
   const [workspaceChangePrompt, setWorkspaceChangePrompt] = createSignal<WorkspaceChange>()
   const [revealed, setRevealed] = createSignal<Record<string, boolean>>({})
   const [query, setQuery] = createSignal('')
+  let validateTimer: number | undefined
+
+  const clearValidateTimer = (): void => {
+    if (validateTimer !== undefined) {
+      window.clearTimeout(validateTimer)
+      validateTimer = undefined
+    }
+  }
 
   onSettled(() => {
     if (!props.initialTrackerId) return
@@ -206,6 +215,7 @@ export function SettingsScreen(props: {
   }
 
   const save = async (confirmedChange?: WorkspaceChange): Promise<boolean> => {
+    clearValidateTimer()
     const normalized = normalizeTrackerHosts(draft())
     setDraft(normalized)
     const result = await window.gravlax.config.save(
@@ -221,6 +231,7 @@ export function SettingsScreen(props: {
         return false
       }
       setIssues(result.issues)
+      setSaveAttempt((n) => n + 1)
       const first = result.issues[0]
       if (first) {
         setPaneId(
@@ -267,7 +278,10 @@ export function SettingsScreen(props: {
       }
     }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      clearValidateTimer()
+    }
   })
 
   return (
@@ -328,7 +342,7 @@ export function SettingsScreen(props: {
       </aside>
       <section class="flex-1 flex flex-col min-w-0 min-h-0">
         <div class="pt-4 px-4">
-          <ContentFrame style={rail() ? { '--content-max': '1400px' } : undefined}>
+          <ContentFrame wide={rail()}>
             <div class="font-bold text-xl">
               {paneTitle()}
             </div>
@@ -358,8 +372,11 @@ export function SettingsScreen(props: {
             </Show>
           </ContentFrame>
         </div>
-        <div class="flex-1 overflow-auto p-4">
-          <ContentFrame style={rail() ? { '--content-max': '1400px' } : undefined}>
+        <div class={['flex-1 overflow-auto p-4', rail() && 'flex flex-col']}>
+          <ContentFrame
+            wide={rail()}
+            class={rail() ? 'flex-1 flex flex-col min-h-0' : undefined}
+          >
             <Show
               when={section()}
               fallback={
@@ -417,19 +434,24 @@ export function SettingsScreen(props: {
                   section={current()}
                   draft={draft()}
                   issues={sectionIssues()}
+                  saveAttempt={saveAttempt()}
                   revealed={revealed()}
                   onReveal={(key) => setRevealed((r) => ({ ...r, [key]: !r[key] }))}
                   onUpdate={(next) => {
                     const id = current().id
                     markDirty(next)
+                    clearValidateTimer()
                     if (!issues().some((issue) => issue.section === id)) return
-                    void window.gravlax.config.validate(next).then((fresh) => {
-                      if (draft() !== next) return
-                      setIssues((prev) => [
-                        ...prev.filter((issue) => issue.section !== id),
-                        ...fresh.filter((issue) => issue.section === id)
-                      ])
-                    })
+                    validateTimer = window.setTimeout(() => {
+                      validateTimer = undefined
+                      void window.gravlax.config.validate(next).then((fresh) => {
+                        if (draft() !== next) return
+                        setIssues((prev) => [
+                          ...prev.filter((issue) => issue.section !== id),
+                          ...fresh.filter((issue) => issue.section === id)
+                        ])
+                      })
+                    }, 120)
                   }}
                 />
               )}
@@ -484,6 +506,7 @@ export function SettingsScreen(props: {
           onChoose={async (index) => {
             setResetPrompt(false)
             if (index !== 0) return
+            clearValidateTimer()
             const current = section()
             if (!current) return
             const next = await window.gravlax.config.resetSection(current.id)
@@ -798,6 +821,7 @@ function SectionContent(props: {
   section: ReturnType<typeof sections>[number]
   draft: Config
   issues: ValidationIssue[]
+  saveAttempt: number
   revealed: Record<string, boolean>
   onReveal: (key: string) => void
   onUpdate: (next: Config) => void
@@ -917,10 +941,10 @@ function SectionContent(props: {
       </Match>
       <Match when={props.section.id === 'descriptions'}>
         <DescriptionTemplatePanel
-          value={props.draft.descriptions.albumTemplate}
-          onChange={(albumTemplate) =>
-            props.onUpdate({ ...props.draft, descriptions: { albumTemplate } })
-          }
+          value={props.draft.descriptions}
+          issues={props.issues}
+          saveAttempt={props.saveAttempt}
+          onChange={(descriptions) => props.onUpdate({ ...props.draft, descriptions })}
         />
       </Match>
     </Switch>

@@ -10,6 +10,7 @@ import {
 } from '@main/core/config'
 import { mergeLoadedConfig } from '@main/core/config/store'
 import { DEFAULT_ALBUM_TEMPLATE } from '@shared/upload/albumDescription'
+import { DEFAULT_RELEASE_TEMPLATE, DEFAULT_TRANSCODE_TEMPLATE } from '@shared/upload/releaseDescription'
 
 describe('config', () => {
   it('default includes every section with expected values', () => {
@@ -19,6 +20,8 @@ describe('config', () => {
     expect(cfg.naming.useVariousArtistsTrackFileTemplate).toBe(true)
     expect(cfg.naming.variousArtistsTrackFileTemplate).toBe('{trackNumber}. {artist} - {title}')
     expect(cfg.descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
+    expect(cfg.descriptions.releaseTemplate).toBe(DEFAULT_RELEASE_TEMPLATE)
+    expect(cfg.descriptions.transcodeTemplate).toBe(DEFAULT_TRANSCODE_TEMPLATE)
     expect(cfg.tools).toEqual({
       sox: '',
       flac: '',
@@ -193,7 +196,18 @@ describe('config', () => {
       naming: { albumDescriptionTemplateId: 'ops' },
       descriptions: { albumTemplate: 'mine' }
     })
-    expect(custom.descriptions.albumTemplate).toBe('mine')
+    expect(custom.descriptions).toEqual({
+      albumTemplate: 'mine',
+      releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+    })
+
+    const partial = mergeLoadedConfig({ descriptions: { releaseTemplate: 'rel' } })
+    expect(partial.descriptions).toEqual({
+      albumTemplate: DEFAULT_ALBUM_TEMPLATE,
+      releaseTemplate: 'rel',
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+    })
   })
 
   it('keeps every former built-in description template valid', () => {
@@ -203,15 +217,30 @@ describe('config', () => {
     }
   })
 
-  it('blocks saving a description template that is broken or leaves out the tracks', () => {
+  it('blocks saving broken album, release, or transcode templates', () => {
     const cfg = defaultConfig()
     cfg.descriptions.albumTemplate = '{{ artist }} - {{ album }}{% if year %}'
-    const messages = validate(cfg)
-      .filter((issue) => issue.section === 'descriptions')
-      .map((issue) => issue.message)
+    cfg.descriptions.releaseTemplate = '[b]{{ spectrals }}'
+    cfg.descriptions.transcodeTemplate = '{{ source_torrent }}{% if format %}'
+    const issues = validate(cfg).filter((issue) => issue.section === 'descriptions')
+    const messages = issues.map((issue) => issue.message)
     expect(messages).toContain('{% if %} is never closed with {% endif %}.')
     expect(messages.some((m) => m.startsWith('The tracklist is missing'))).toBe(true)
-    expect(resetSection(cfg, 'descriptions').descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
+    expect(issues).toContainEqual({
+      section: 'descriptions',
+      field: 'releaseTemplate',
+      message: '[b] is never closed with [/b].'
+    })
+    expect(issues).toContainEqual({
+      section: 'descriptions',
+      field: 'transcodeTemplate',
+      message: '{% if %} is never closed with {% endif %}.'
+    })
+    expect(resetSection(cfg, 'descriptions').descriptions).toEqual({
+      albumTemplate: DEFAULT_ALBUM_TEMPLATE,
+      releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+    })
   })
 
   it('does not require the various-artists template when the toggle is off', () => {

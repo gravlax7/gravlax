@@ -64,6 +64,23 @@ describe('generateReleaseDescription', () => {
     expect(desc).toContain('First [i](1:00)[/i] [16 bit / 96.0 kHz]')
     expect(desc).toContain('Second [i](1:30)[/i] [24 bit / 44.1 kHz]')
   })
+
+  it('renders custom release templates with edition tags', () => {
+    const desc = generateReleaseDescription(
+      {
+        bitDepth: 24,
+        sampleRate: 48000,
+        year: '2022-04-01',
+        editionTitle: 'Deluxe',
+        label: 'Northlight',
+        catNo: 'NL-1',
+        comment: '24-bit WEB',
+        version: '0.7.3'
+      },
+      '{{ spectrals }}\n{{ year }} | {{ edition_title }} | {{ label }} | {{ catalog }} | {{ comment }}'
+    )
+    expect(desc).toBe(`${SPECTRAL_PLACEHOLDER}2022 | Deluxe | Northlight | NL-1 | 24-bit WEB`)
+  })
 })
 
 describe('generateSourceLinks', () => {
@@ -132,6 +149,12 @@ describe('substituteSpectralBbcode', () => {
     })
     expect(substituteSpectralBbcode(desc, bbcode).startsWith(bbcode)).toBe(true)
   })
+
+  it('keeps literal $ sequences in track filenames and replaces repeated placeholders', () => {
+    const tricky = "[hide=Spectrals][b]01 $$ & $& $'.flac Full[/b][/hide]\n"
+    const twice = `${SPECTRAL_PLACEHOLDER}Body\n${SPECTRAL_PLACEHOLDER}End`
+    expect(substituteSpectralBbcode(twice, tricky)).toBe(`${tricky}Body\n${tricky}End`)
+  })
 })
 
 describe('substituteSourceTorrentUrl', () => {
@@ -152,6 +175,12 @@ describe('substituteSourceTorrentUrl', () => {
   it('leaves a description the user stripped the placeholder from alone', () => {
     const edited = '[b]Source:[/b] https://example/manual\n'
     expect(substituteSourceTorrentUrl(edited, 'https://red/torrents.php?torrentid=7')).toBe(edited)
+  })
+
+  it('keeps literal $ sequences and replaces repeated placeholders', () => {
+    const url = "https://red/torrents.php?torrentid=7&q=$$$&'"
+    const twice = `First: ${SOURCE_TORRENT_PLACEHOLDER}\nSecond: ${SOURCE_TORRENT_PLACEHOLDER}`
+    expect(substituteSourceTorrentUrl(twice, url)).toBe(`First: ${url}\nSecond: ${url}`)
   })
 })
 

@@ -46,11 +46,18 @@ export function Section(props: {
 }
 
 export function ContentFrame(
-  props: { children?: JSX.Element } & JSX.HTMLAttributes<HTMLDivElement>
+  props: { wide?: boolean; children?: JSX.Element } & JSX.HTMLAttributes<HTMLDivElement>
 ) {
-  const rest = omit(props, 'children', 'class')
+  const rest = omit(props, 'wide', 'children', 'class')
   return (
-    <div {...rest} class={['@container w-full max-w-(--content-max) mx-auto', props.class]}>
+    <div
+      {...rest}
+      class={[
+        '@container w-full mx-auto',
+        props.wide ? 'max-w-none' : 'max-w-(--content-max)',
+        props.class
+      ]}
+    >
       {props.children}
     </div>
   )

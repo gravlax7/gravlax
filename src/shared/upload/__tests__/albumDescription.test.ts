@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import {
+  ALBUM_TEMPLATE_FIELDS,
   DEFAULT_ALBUM_TEMPLATE,
   DESCRIPTION_SAMPLES,
   albumDescMetadataFromRelease,
   albumTemplateErrors,
   buildAlbumDescriptionContext,
+  buildAlbumTemplateAiPrompt,
   checkAlbumTemplate,
   formatDuration,
   generateAlbumDescription,
@@ -142,9 +144,147 @@ describe('generateAlbumDescription', () => {
     expect(buildAlbumDescriptionContext([{ title: 'X', durationSeconds: 0 }], metadata).total_duration).toBe('')
   })
 
-  it('prefers the original year over the edition year', () => {
+  it('prefers the original year over the edition year and carries albumArtist', () => {
     expect(albumDescMetadataFromRelease({ year: '2015', groupYear: '1971' }).year).toBe('1971')
     expect(albumDescMetadataFromRelease({ year: '2015' }).year).toBe('2015')
+    expect(albumDescMetadataFromRelease({ albumArtist: 'Various Artists' }).albumArtist).toBe('Various Artists')
+  })
+
+  it('exposes track_artist and track_artist_bbcode per track without collapsing four artists', () => {
+    const ctx = buildAlbumDescriptionContext(
+      [
+        { title: 'One', artists: [{ name: 'Alpha', role: 'main' }], durationSeconds: 60 },
+        {
+          title: 'Two',
+          artists: [
+            { name: 'Café', role: 'main' },
+            { name: ' CAFÉ ', role: 'MAIN' },
+            { name: 'Beta', role: 'main' },
+            { name: 'Guest', role: 'guest' },
+            { name: 'Producer', role: 'producer' },
+            { name: 'Composer', role: 'composer' }
+          ],
+          durationSeconds: 60
+        },
+        {
+          title: 'Four',
+          artists: ['A', 'B', 'C', 'D'].map((name) => ({ name, role: 'main' })),
+          durationSeconds: 60
+        },
+        {
+          title: 'Literal VA',
+          artists: [{ name: 'Various Artists', role: 'main' }],
+          durationSeconds: 60
+        },
+        {
+          title: 'Guest Only',
+          artists: [{ name: 'Guest', role: 'guest' }],
+          durationSeconds: 60
+        }
+      ],
+      { artists: [{ name: 'Various Artists', role: 'main' }], title: 'Comp' }
+    )
+    const tracks = ctx.tracks as Array<Record<string, string>>
+    expect(tracks[0]).toMatchObject({ track_artist: 'Alpha', track_artist_bbcode: '[artist]Alpha[/artist]' })
+    expect(tracks[1]).toMatchObject({
+      track_artist: 'Café, Beta',
+      track_artist_bbcode: '[artist]Café[/artist] & [artist]Beta[/artist]'
+    })
+    expect(tracks[2]).toMatchObject({
+      track_artist: 'A, B, C, D',
+      track_artist_bbcode: '[artist]A[/artist] & [artist]B[/artist] & [artist]C[/artist] & [artist]D[/artist]'
+    })
+    expect(tracks[3]).toMatchObject({
+      track_artist: 'Various Artists',
+      track_artist_bbcode: 'Various Artists'
+    })
+    expect(tracks[4]).toMatchObject({ track_artist: '', track_artist_bbcode: '' })
+  })
+
+  it('sets various_artists when the release is Various Artists', () => {
+    const artist = (name: string) => ({ name, role: 'main' })
+    const singleTrack = [{ title: 'T1', artists: [artist('A')], durationSeconds: 60 }]
+
+    expect(
+      buildAlbumDescriptionContext(singleTrack, {
+        artists: [artist('A'), artist('B'), artist('C'), artist('D')]
+      }).various_artists
+    ).toBe('yes')
+    expect(
+      buildAlbumDescriptionContext(singleTrack, {
+        artists: [artist('A')],
+        albumArtist: 'Various Artists'
+      }).various_artists
+    ).toBe('yes')
+    expect(
+      buildAlbumDescriptionContext(singleTrack, {
+        artists: [artist('Various Artists')]
+      }).various_artists
+    ).toBe('yes')
+    expect(
+      buildAlbumDescriptionContext(
+        [
+          { title: 'T1', artists: [artist('A')], durationSeconds: 60 },
+          { title: 'T2', artists: [artist('B')], durationSeconds: 60 }
+        ],
+        { artists: [] }
+      ).various_artists
+    ).toBe('yes')
+
+    expect(buildAlbumDescriptionContext(singleTrack, { artists: [artist('A')] }).various_artists).toBe('')
+    expect(
+      buildAlbumDescriptionContext(
+        [
+          { title: 'T1', artists: [artist('A')], durationSeconds: 60 },
+          { title: 'T2', artists: [artist('B')], durationSeconds: 60 }
+        ],
+        { artists: [artist('A'), artist('B')] }
+      ).various_artists
+    ).toBe('')
+    expect(
+      buildAlbumDescriptionContext(
+        [
+          { title: 'T1', artists: [artist('A')], durationSeconds: 60 },
+          { title: 'T2', artists: [artist('A')], durationSeconds: 60 }
+        ],
+        { artists: [] }
+      ).various_artists
+    ).toBe('')
+  })
+
+  it('shows track artists on Various Artists releases in the default template and tracklist', () => {
+    const va = DESCRIPTION_SAMPLES.find((s) => s.id === 'va')!
+    const lp = DESCRIPTION_SAMPLES.find((s) => s.id === 'lp')!
+    const discs = DESCRIPTION_SAMPLES.find((s) => s.id === 'discs')!
+
+    const vaDesc = generateAlbumDescription(DEFAULT_ALBUM_TEMPLATE, va.tracks, va.metadata)
+    const vaTracklist = String(buildAlbumDescriptionContext(va.tracks, va.metadata).tracklist)
+    for (const rendered of [vaDesc, vaTracklist]) {
+      expect(rendered).toContain('[b]01.[/b] [artist]Kiko Arden[/artist] – Afterhours [i](5:12)[/i]')
+      expect(rendered).toContain('[b]02.[/b] [artist]Delphine Sato[/artist] – Neon Rain [Dub] [i](6:41)[/i]')
+    }
+
+    const lpDesc = generateAlbumDescription(DEFAULT_ALBUM_TEMPLATE, lp.tracks, lp.metadata)
+    expect(lpDesc).toContain('[b]01.[/b] First Light [i](3:34)[/i]')
+    expect(lpDesc).not.toContain('[b]01.[/b] [artist]Marlo Venn[/artist]')
+
+    const discsDesc = generateAlbumDescription(DEFAULT_ALBUM_TEMPLATE, discs.tracks, discs.metadata)
+    expect(discsDesc).toContain('[b]01.[/b] Opening [i](4:05)[/i]')
+    expect(discsDesc).not.toContain('[b]01.[/b] [artist]Halden Quartet[/artist]')
+
+    const split = generateAlbumDescription(
+      DEFAULT_ALBUM_TEMPLATE,
+      [
+        { trackNumber: '1', title: 'A', artists: [{ name: 'Alpha', role: 'main' }], durationSeconds: 60 },
+        { trackNumber: '2', title: 'B', artists: [{ name: 'Beta', role: 'main' }], durationSeconds: 60 }
+      ],
+      {
+        artists: [{ name: 'Alpha', role: 'main' }, { name: 'Beta', role: 'main' }],
+        title: 'Split'
+      }
+    )
+    expect(split).toContain('[b]01.[/b] A [i](1:00)[/i]')
+    expect(split).not.toContain('[artist]Alpha[/artist] – A')
   })
 
   it('appends guest artists as feat. bbcode on track titles', () => {
@@ -237,5 +377,46 @@ describe('checkAlbumTemplate', () => {
     const va = checkAlbumTemplate(DEFAULT_ALBUM_TEMPLATE, DESCRIPTION_SAMPLES).samples.find((s) => s.id === 'va')!
     expect(va.text).toContain('Neon Rain [Dub]')
     expect(va.problems).toEqual([])
+  })
+
+  it('validates custom templates using track_artist and various_artists', () => {
+    const conditional =
+      '{{ artist }} - {{ album }}\n{% for track in tracks %}{{ number }}. {% if various_artists %}{{ track_artist }} – {% endif %}{{ title }}\n{% endfor %}'
+    const ok = checkAlbumTemplate(conditional, DESCRIPTION_SAMPLES)
+    expect(ok.problems).toEqual([])
+    for (const sample of ok.samples) expect(sample.problems).toEqual([])
+
+    const unguarded =
+      '{{ artist }} - {{ album }}\n{% for track in tracks %}{{ number }}. {{ track_artist }} – {{ title }}\n{% endfor %}'
+    const res = checkAlbumTemplate(unguarded, DESCRIPTION_SAMPLES)
+    expect(res.samples.find((s) => s.id === 'bare')!.problems.map((p) => p.message)).toContain(
+      '{{ track_artist }} is empty here. Wrap it in {% if track_artist %} … {% endif %}.'
+    )
+    expect(res.samples.find((s) => s.id === 'guests')!.problems.map((p) => p.message)).toContain(
+      '{{ track_artist }} is empty here. Wrap it in {% if track_artist %} … {% endif %}.'
+    )
+
+    const outsideLoop = checkAlbumTemplate('{{ track_artist }}\n{{ artist }} - {{ album }}\n{{ tracklist }}', DESCRIPTION_SAMPLES)
+    expect(outsideLoop.problems.map((p) => p.message)).toEqual([
+      '"track_artist" only exists inside a {% for %} loop.'
+    ])
+  })
+})
+
+describe('buildAlbumTemplateAiPrompt', () => {
+  it('lists every template field, documents syntax rules, and embeds the current template', () => {
+    const prompt = buildAlbumTemplateAiPrompt('{{ artist }} - {{ album }}\n{{ tracklist }}\n')
+    for (const field of ALBUM_TEMPLATE_FIELDS) {
+      expect(prompt).toContain(`- ${field.name}: `)
+    }
+    expect(prompt).toContain('{{ artist }} - {{ album }}\n{{ tracklist }}')
+    expect(prompt).toContain('{% if a and b %}')
+    expect(prompt).toContain('filters (|)')
+    expect(prompt).toContain('at least 10 characters')
+    expect(prompt).toMatch(/What I want to change:\s*$/)
+  })
+
+  it('falls back to (empty) when the template is blank', () => {
+    expect(buildAlbumTemplateAiPrompt('   \n  ')).toContain('```\n(empty)\n```')
   })
 })

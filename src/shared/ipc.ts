@@ -16,7 +16,7 @@ import { UPLOAD_TRACKER_IDS } from './trackers'
 import { SOURCE_MEDIA_OPTIONS } from './upload/sourceMedia'
 import type { UploadStats } from './types/stats'
 import type { SalmonImportInput } from './config/salmonImport'
-import type { DescriptionSample } from './upload/albumDescription'
+import type { CurrentDescriptionSamples } from './upload/releaseDescription'
 import type { UpdateCheckResult } from './types/update'
 import type {
   HealthResult,
@@ -89,7 +89,7 @@ export interface IpcInvokeMap {
     args: [{ tomlPath: string; rcloneConfPath?: string }]
     result: { ok: true; input: SalmonImportInput } | { ok: false; error: string }
   }
-  'config:currentDescriptionSample': { args: []; result: DescriptionSample | null }
+  'config:currentDescriptionSample': { args: []; result: CurrentDescriptionSamples | null }
   'stats:load': { args: []; result: UploadStats }
   'upload:getState': { args: []; result: UploadFlowStateJSON }
   'upload:setCurrentStep': { args: [number]; result: StepChangeResult }
@@ -251,7 +251,9 @@ const configInput: z.ZodType<Config> = z.object({
     multiDiscFolderTemplate: z.string()
   }),
   descriptions: z.object({
-    albumTemplate: z.string()
+    albumTemplate: z.string(),
+    releaseTemplate: z.string(),
+    transcodeTemplate: z.string()
   }),
   spectral: z.object({
     imageHost: z.string(),

@@ -8,8 +8,11 @@ interface Span {
 export type TemplateNode =
   | (Span & { type: 'text'; value: string })
   | (Span & { type: 'var'; path: string })
-  | (Span & { type: 'if'; cond: string; then: TemplateNode[]; else: TemplateNode[] })
+  | (Span & { type: 'if'; conds: string[]; then: TemplateNode[]; else: TemplateNode[] })
   | (Span & { type: 'for'; item: string; list: string; body: TemplateNode[] })
+
+const IF_TERM = '(?!and\\b)\\w+(?:\\.\\w+)*'
+const IF_TAG = new RegExp(`^if\\s+(${IF_TERM}(?:\\s+and\\s+${IF_TERM})*)$`)
 
 export interface TemplateError extends Span {
   message: string
@@ -48,19 +51,51 @@ export function parseTemplate(src: string, fields?: TemplateFields): { nodes: Te
   const top = (): Frame => stack[stack.length - 1]!
   const loopItems = (): Map<string, string> =>
     new Map(stack.flatMap((f) => (f.kind === 'for' ? [[f.node.item, f.node.list] as const] : [])))
-  const checkPath = (path: string, start: number, end: number): void => {
+  const checkPath = (path: string, start: number, end: number, isPrint: boolean): void => {
     if (!fields) return
-    const [head = '', field] = path.split('.')
+    const parts = path.split('.')
     const items = loopItems()
+    const itemFields = [...items.values()].flatMap((l) => fields.lists[l] ?? [])
+    if (parts.length > 2) {
+      errors.push({ start, end, message: unknownMessage(path, [...fields.names, ...itemFields]) })
+      return
+    }
+    if (parts.length === 2) {
+      const [head = '', field = ''] = parts
+      const list = items.get(head)
+      if (list !== undefined) {
+        const allowed = fields.lists[list] ?? []
+        if (!allowed.includes(field)) {
+          errors.push({ start, end, message: unknownMessage(path, allowed.map((f) => `${head}.${f}`)) })
+        }
+        return
+      }
+      const loopDotted = [...items.entries()].flatMap(([k, l]) => (fields.lists[l] ?? []).map((f) => `${k}.${f}`))
+      errors.push({ start, end, message: unknownMessage(path, [...fields.names, ...itemFields, ...loopDotted]) })
+      return
+    }
+
+    const head = parts[0]!
     const list = items.get(head)
     if (list !== undefined) {
-      const allowed = fields.lists[list] ?? []
-      if (field !== undefined && !allowed.includes(field)) {
-        errors.push({ start, end, message: unknownMessage(`${head}.${field}`, allowed.map((f) => `${head}.${f}`)) })
+      if (isPrint) {
+        const sample = (fields.lists[list] ?? [])[0] ?? 'title'
+        errors.push({
+          start,
+          end,
+          message: `"${head}" is a loop item. Print one of its fields, like {{ ${head}.${sample} }}.`
+        })
       }
       return
     }
-    const itemFields = [...items.values()].flatMap((l) => fields.lists[l] ?? [])
+    if (isPrint && Object.hasOwn(fields.lists, head)) {
+      errors.push({
+        start,
+        end,
+        message: `"${head}" is a list. Loop over it with {% for item in ${head} %} … {% endfor %}.`
+      })
+      return
+    }
     if (fields.names.includes(head) || itemFields.includes(head)) return
     const loopOnly = Object.values(fields.lists).some((l) => l.includes(head))
     errors.push({
@@ -99,17 +134,18 @@ export function parseTemplate(src: string, fields?: TemplateFields): { nodes: Te
         errors.push({ start: open, end, message: body ? `"${body}" is not a field name.` : 'Empty {{ }}.' })
         continue
       }
-      checkPath(body, open, end)
+      checkPath(body, open, end, true)
       top().nodes.push({ type: 'var', path: body, start: open, end })
       continue
     }
 
     const frame = top()
-    const ifMatch = /^if\s+(\w+(?:\.\w+)*)$/.exec(body)
+    const ifMatch = IF_TAG.exec(body)
     const forMatch = /^for\s+(\w+)\s+in\s+(\w+)$/.exec(body)
     if (ifMatch) {
-      checkPath(ifMatch[1]!, open, end)
-      const node = { type: 'if' as const, cond: ifMatch[1]!, then: [], else: [], start: open, end }
+      const conds = ifMatch[1]!.split(/\s+and\s+/)
+      for (const cond of conds) checkPath(cond, open, end, false)
+      const node = { type: 'if' as const, conds, then: [], else: [], start: open, end }
       frame.nodes.push(node)
       stack.push({ kind: 'if', node, nodes: node.then, elseSeen: false })
     } else if (forMatch) {
@@ -185,8 +221,8 @@ export function renderTemplate(nodes: TemplateNode[], ctx: TemplateContext): Ren
           break
         }
         case 'if': {
-          const pass = isTruthy(resolve(node.cond, scope))
-          walk(pass ? node.then : node.else, scope, pass ? new Set([...guards, node.cond]) : guards)
+          const pass = node.conds.every((cond) => isTruthy(resolve(cond, scope)))
+          walk(pass ? node.then : node.else, scope, pass ? new Set([...guards, ...node.conds]) : guards)
           break
         }
         case 'for': {
@@ -226,7 +262,7 @@ function standaloneLine(src: string, from: number, open: number, end: number): S
   if (lineStart < from || !/^[ \t]*$/.test(src.slice(lineStart, open))) return null
   const newline = src.indexOf('\n', end)
   const lineEnd = newline < 0 ? src.length : newline
-  if (!/^[ \t]*$/.test(src.slice(end, lineEnd))) return null
+  if (!/^[ \t]*\r?$/.test(src.slice(end, lineEnd))) return null
   return { start: lineStart, end: newline < 0 ? src.length : newline + 1 }
 }
 
@@ -241,7 +277,9 @@ function nextOpen(src: string, from: number): number {
 function resolve(path: string, ctx: TemplateContext): unknown {
   let cur: unknown = ctx
   for (const part of path.split('.')) {
-    if (cur == null || typeof cur !== 'object') return undefined
+    if (cur == null || typeof cur !== 'object' || Array.isArray(cur) || !Object.hasOwn(cur, part)) {
+      return undefined
+    }
     cur = (cur as Record<string, unknown>)[part]
   }
   return cur

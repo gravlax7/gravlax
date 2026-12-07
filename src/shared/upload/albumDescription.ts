@@ -1,15 +1,22 @@
 import type { Artist, Release } from '@shared/types/upload'
-import { albumArtistDisplayNames, normalizeArtistRole } from '@shared/tags/editor'
+import { albumArtistDisplayNames, artistNameKey, normalizeArtistRole } from '@shared/tags/editor'
 import { dateYear } from '@shared/tags/dates'
 import { isMultiDisc as discNumbersAreMultiDisc } from './naming'
 import {
   parseTemplate,
   renderTemplate,
-  sourceRange,
   type TemplateContext,
   type TemplateFields
 } from './templateRender'
-import { lintBbcode } from '../bbcode/lint'
+import {
+  blockingTemplateErrors,
+  buildTemplateAiPrompt,
+  checkTemplateSamples,
+  type SampleCheck,
+  type TemplateCheck,
+  type TemplateField,
+  type TemplateProblem
+} from './templateCheck'
 
 export interface TrackDescInput {
   discNumber?: string
@@ -23,6 +30,7 @@ export interface TrackDescInput {
 
 export interface AlbumDescMetadata {
   artists?: Artist[]
+  albumArtist?: string
   title?: string
   year?: string
   label?: string
@@ -49,7 +57,7 @@ export const DEFAULT_ALBUM_TEMPLATE = `[size=3][b]{{ artist_bbcode }} – {{ alb
 
 [b]Disc {{ disc }}[/b]
 {% endif %}
-[b]{{ number }}.[/b] {{ title }}{% if duration %} [i]({{ duration }})[/i]{% endif %}
+[b]{{ number }}.[/b] {% if various_artists and track_artist_bbcode %}{{ track_artist_bbcode }} – {% endif %}{{ title }}{% if duration %} [i]({{ duration }})[/i]{% endif %}
 {% endfor %}
 {% if total_duration %}
 
@@ -61,33 +69,31 @@ More info: [url={{ source_url }}]{{ source }}[/url]
 {% endif %}
 `
 
-export interface AlbumTemplateField {
-  name: string
-  description: string
-  /** Only available inside `{% for track in tracks %}`. */
-  track?: boolean
-}
+export type AlbumTemplateField = TemplateField
 
 export const ALBUM_TEMPLATE_FIELDS: AlbumTemplateField[] = [
-  { name: 'artist', description: 'Main artists, comma separated. "Various Artists" from four up.' },
+  { name: 'artist', description: 'Main artists, comma separated ("Various Artists" at 4+).' },
   { name: 'artist_bbcode', description: 'Main artists as [artist] links joined by "&".' },
+  { name: 'various_artists', description: 'Set on Various Artists releases.' },
   { name: 'album', description: 'Album title.' },
-  { name: 'year', description: 'Year the album first came out.' },
+  { name: 'year', description: 'Original release year.' },
   { name: 'label', description: 'Record label.' },
   { name: 'catalog', description: 'Catalog number.' },
   { name: 'genres', description: 'Genres, comma separated.' },
   { name: 'formats', description: 'Source media, such as WEB or CD.' },
-  { name: 'comment', description: 'Comment tag of the release.' },
-  { name: 'source_url', description: 'Address of the chosen metadata source.' },
-  { name: 'source', description: 'Name of that source, such as Bandcamp.' },
-  { name: 'tracklist', description: 'Ready-made tracklist with numbers, durations and disc headings.' },
-  { name: 'total_duration', description: 'Length of the whole album, when every track has one.' },
-  { name: 'tracks', description: 'List to loop over with {% for track in tracks %}.' },
-  { name: 'number', description: 'Track number. Only inside the track loop.', track: true },
-  { name: 'title', description: 'Track title, with guest artists as feat. Only inside the track loop.', track: true },
-  { name: 'duration', description: 'Track length, such as 3:45. Only inside the track loop.', track: true },
-  { name: 'disc', description: 'Disc number. Only inside the track loop.', track: true },
-  { name: 'disc_start', description: 'Set on the first track of each disc of a multi-disc album. Only inside the track loop.', track: true }
+  { name: 'comment', description: 'Release comment tag.' },
+  { name: 'source_url', description: 'Chosen metadata source URL.' },
+  { name: 'source', description: 'Metadata source name, such as Bandcamp.' },
+  { name: 'tracklist', description: 'Ready-made tracklist with numbers, durations and discs.' },
+  { name: 'total_duration', description: 'Total album length, when every track has one.' },
+  { name: 'tracks', description: 'Track list for {% for track in tracks %}.' },
+  { name: 'number', description: 'Zero-padded track number (01, 02…).', track: true },
+  { name: 'track_artist', description: 'Main track artists, comma separated.', track: true },
+  { name: 'track_artist_bbcode', description: 'Main track artists as [artist] links joined by "&".', track: true },
+  { name: 'title', description: 'Track title, with guests as feat.', track: true },
+  { name: 'duration', description: 'Track length, such as 3:45.', track: true },
+  { name: 'disc', description: 'Disc number.', track: true },
+  { name: 'disc_start', description: 'Set on the first track of each disc on multi-disc albums.', track: true }
 ]
 
 export const ALBUM_TEMPLATE_SCHEMA: TemplateFields = {
@@ -113,7 +119,7 @@ export function formatDuration(totalSeconds: number): string {
   return `${mins}:${secs.toString().padStart(2, '0')}`
 }
 
-function padTrackNumber(value: string | undefined): string {
+export function padTrackNumber(value: string | undefined): string {
   const trimmed = (value ?? '').trim()
   if (!trimmed) return '00'
   const asInt = Number.parseInt(trimmed, 10)
@@ -164,6 +170,46 @@ function formatLength(totalSeconds: number): string {
   return `${Math.floor(seconds / 3600)}:${String(mins).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
 }
 
+function trackMainArtistNames(artists: Artist[] | undefined): string[] {
+  const names: string[] = []
+  const seen = new Set<string>()
+  for (const artist of artists ?? []) {
+    if (normalizeArtistRole(artist.role ?? '') !== 'main') continue
+    const name = (artist.name ?? '').trim()
+    const key = artistNameKey(name)
+    if (!key || seen.has(key)) continue
+    seen.add(key)
+    names.push(name)
+  }
+  return names
+}
+
+function formatArtistsBbcode(names: string[]): string {
+  return names
+    .map((name) => (name.toLowerCase() === 'various artists' ? name : `[artist]${name}[/artist]`))
+    .join(' & ')
+}
+
+function isVariousArtistsName(name: string): boolean {
+  const key = name.trim().replace(/\s+/g, ' ').toLowerCase()
+  return key === 'various artists' || key === 'various'
+}
+
+function isVariousArtists(
+  tracks: TrackDescInput[],
+  metadata: AlbumDescMetadata,
+  mainArtists: string[]
+): boolean {
+  if (isVariousArtistsName(metadata.albumArtist ?? '')) return true
+  if (mainArtists.some(isVariousArtistsName)) return true
+  if (mainArtists.length > 0) return false
+  if (tracks.length < 2) return false
+  const key = (t: TrackDescInput): string =>
+    trackMainArtistNames(t.artists).map(artistNameKey).sort().join('\0')
+  const first = key(tracks[0]!)
+  return tracks.slice(1).some((t) => key(t) !== first)
+}
+
 function buildTrackRows(tracks: TrackDescInput[]): Array<Record<string, string>> {
   const multiDisc = isMultiDisc(tracks)
   let lastDisc = ''
@@ -171,8 +217,11 @@ function buildTrackRows(tracks: TrackDescInput[]): Array<Record<string, string>>
     const disc = String(Number.parseInt(track.discNumber ?? '', 10) || 1)
     const discStart = multiDisc && disc !== lastDisc ? 'yes' : ''
     lastDisc = disc
+    const trackArtists = trackMainArtistNames(track.artists)
     return {
       number: padTrackNumber(track.trackNumber),
+      track_artist: trackArtists.join(', '),
+      track_artist_bbcode: formatArtistsBbcode(trackArtists),
       title: formatTrackTitle(track),
       duration: track.durationSeconds > 0 ? formatDuration(track.durationSeconds) : '',
       disc,
@@ -181,12 +230,13 @@ function buildTrackRows(tracks: TrackDescInput[]): Array<Record<string, string>>
   })
 }
 
-function buildTracklist(rows: Array<Record<string, string>>): string {
+function buildTracklist(rows: Array<Record<string, string>>, variousArtists: boolean): string {
   return rows
     .map((row, index) => {
       const heading = row.disc_start ? `${index > 0 ? '\n' : ''}[b]Disc ${row.disc}[/b]\n` : ''
+      const artistPart = variousArtists && row.track_artist_bbcode ? `${row.track_artist_bbcode} – ` : ''
       const durationPart = row.duration ? ` [i](${row.duration})[/i]` : ''
-      return `${heading}[b]${row.number}.[/b] ${row.title}${durationPart}`
+      return `${heading}[b]${row.number}.[/b] ${artistPart}${row.title}${durationPart}`
     })
     .join('\n')
 }
@@ -197,6 +247,7 @@ export function buildAlbumDescriptionContext(
 ): TemplateContext {
   const rows = buildTrackRows(tracks)
   const mainArtists = albumArtistDisplayNames(metadata.artists ?? []).map((name) => name.trim())
+  const variousArtists = isVariousArtists(tracks, metadata, mainArtists)
   const sourceUrl =
     (metadata.sourceUrl ?? '').trim() ||
     (metadata.urls ?? []).map((u) => u.trim()).find(Boolean) ||
@@ -205,9 +256,8 @@ export function buildAlbumDescriptionContext(
   const genres = (metadata.genres ?? []).map((g) => g.trim()).filter(Boolean).join(', ')
   return {
     artist: mainArtists.join(', '),
-    artist_bbcode: mainArtists
-      .map((name) => name.toLowerCase() === 'various artists' ? name : `[artist]${name}[/artist]`)
-      .join(' & '),
+    artist_bbcode: formatArtistsBbcode(mainArtists),
+    various_artists: variousArtists ? 'yes' : '',
     album: (metadata.title ?? '').trim(),
     year,
     label: (metadata.label ?? '').trim(),
@@ -215,7 +265,7 @@ export function buildAlbumDescriptionContext(
     genres,
     formats: (metadata.formats ?? '').trim(),
     tracks: rows,
-    tracklist: buildTracklist(rows),
+    tracklist: buildTracklist(rows, variousArtists),
     total_duration: tracks.length > 0 && tracks.every((t) => t.durationSeconds > 0)
       ? formatLength(tracks.reduce((sum, t) => sum + t.durationSeconds, 0))
       : '',
@@ -231,6 +281,7 @@ export function albumDescMetadataFromRelease(
 ): AlbumDescMetadata {
   return {
     artists: release?.artists,
+    albumArtist: release?.albumArtist,
     title: release?.title,
     // The album description belongs to the group, so the original year fits best.
     year: release?.groupYear || release?.year,
@@ -253,79 +304,36 @@ export function generateAlbumDescription(
   return renderTemplate(nodes, buildAlbumDescriptionContext(tracks, metadata)).text.trimEnd()
 }
 
-export interface TemplateProblem {
-  severity: 'error' | 'warning'
-  message: string
-  /** Template range to point at; missing when the problem has no single place. */
-  start?: number
-  end?: number
-}
-
-export interface SampleCheck {
-  id: string
-  name: string
-  text: string
-  problems: TemplateProblem[]
-}
-
-export interface TemplateCheck {
-  /** Template syntax problems, the same for every sample. */
-  problems: TemplateProblem[]
-  samples: SampleCheck[]
-}
+export type { SampleCheck, TemplateCheck, TemplateProblem }
 
 /** Trackers reject shorter album descriptions. */
 const MIN_LENGTH = 10
 
 export function checkAlbumTemplate(template: string, samples: DescriptionSample[]): TemplateCheck {
-  const { nodes, errors } = parseTemplate(template, ALBUM_TEMPLATE_SCHEMA)
-  return {
-    problems: errors.map((e) => ({ severity: 'error', ...e })),
-    samples: samples.map((sample) => {
-      const rendered = renderTemplate(nodes, buildAlbumDescriptionContext(sample.tracks, sample.metadata))
-      const problems: TemplateProblem[] = []
-      const text = rendered.text.trimEnd()
-
-      for (const message of missingInfo(text, sample)) problems.push({ severity: 'error', message })
+  return checkTemplateSamples({
+    template,
+    schema: ALBUM_TEMPLATE_SCHEMA,
+    samples,
+    buildContext: (sample) => buildAlbumDescriptionContext(sample.tracks, sample.metadata),
+    extraProblems: (text, sample) => {
+      const problems: TemplateProblem[] = missingInfo(text, sample).map((message) => ({
+        severity: 'error',
+        message
+      }))
       if (text.trim().length < MIN_LENGTH) {
-        problems.push({ severity: 'error', message: `The description must be at least ${MIN_LENGTH} characters.` })
-      }
-
-      for (const issue of lintBbcode(text)) {
-        const segment = rendered.map.find((s) => s.end > issue.start)
-        // Brackets inside titles and other data are the data's business.
-        if ((issue.code === 'unknown-tag' || issue.code === 'stray-close') && segment && !segment.literal) continue
-        const range = sourceRange(rendered.map, issue.start, issue.end)
-        problems.push({ severity: issue.severity, message: issue.message, ...range })
-      }
-
-      for (const empty of rendered.emptyFields) {
-        // An unknown field is always empty; its own error says enough.
-        if (errors.some((e) => e.start === empty.start)) continue
-        const field = empty.path.split('.').pop()!
         problems.push({
-          severity: 'warning',
-          message: `{{ ${empty.path} }} is empty here. Wrap it in {% if ${field} %} … {% endif %}.`,
-          start: empty.start,
-          end: empty.end
+          severity: 'error',
+          message: `The description must be at least ${MIN_LENGTH} characters.`
         })
       }
-
-      return { id: sample.id, name: sample.name, text, problems: dedupe(problems) }
-    })
-  }
+      return problems
+    }
+  })
 }
 
 /** Blocking problems across the built-in samples, for config validation. */
 export function albumTemplateErrors(template: string): string[] {
-  const check = checkAlbumTemplate(template, DESCRIPTION_SAMPLES)
-  const messages = [
-    ...check.problems.map((p) => p.message),
-    ...check.samples.flatMap((s) =>
-      s.problems.filter((p) => p.severity === 'error').map((p) => p.message)
-    )
-  ]
-  return [...new Set(messages)]
+  return blockingTemplateErrors(checkAlbumTemplate(template, DESCRIPTION_SAMPLES))
 }
 
 function missingInfo(text: string, sample: DescriptionSample): string[] {
@@ -346,16 +354,6 @@ function missingInfo(text: string, sample: DescriptionSample): string[] {
     )
   }
   return missing
-}
-
-function dedupe(problems: TemplateProblem[]): TemplateProblem[] {
-  const seen = new Set<string>()
-  return problems.filter((p) => {
-    const key = `${p.message}@${p.start ?? ''}`
-    if (seen.has(key)) return false
-    seen.add(key)
-    return true
-  })
 }
 
 const main = (name: string): Artist => ({ name, role: 'main' })
@@ -383,12 +381,12 @@ export const DESCRIPTION_SAMPLES: DescriptionSample[] = [
       sourceUrl: 'https://marlovenn.bandcamp.com/album/quiet-harbour'
     },
     tracks: [
-      track(1, 'First Light', 214),
-      track(2, 'Low Tide', 287),
-      track(3, 'Salt & Glass', 341),
-      track(4, 'Breakwater', 198),
-      track(5, 'Harbour Lights', 402),
-      track(6, 'Lantern', 265)
+      track(1, 'First Light', 214, { artists: [main('Marlo Venn')] }),
+      track(2, 'Low Tide', 287, { artists: [main('Marlo Venn')] }),
+      track(3, 'Salt & Glass', 341, { artists: [main('Marlo Venn')] }),
+      track(4, 'Breakwater', 198, { artists: [main('Marlo Venn')] }),
+      track(5, 'Harbour Lights', 402, { artists: [main('Marlo Venn')] }),
+      track(6, 'Lantern', 265, { artists: [main('Marlo Venn')] })
     ]
   },
   {
@@ -423,10 +421,10 @@ export const DESCRIPTION_SAMPLES: DescriptionSample[] = [
       urls: ['https://musicbrainz.org/release/00000000-0000-0000-0000-000000000000']
     },
     tracks: [
-      track(1, 'Opening', 245, { discNumber: '1' }),
-      track(2, 'Variation I', 312, { discNumber: '1' }),
-      track(1, 'Variation II', 298, { discNumber: '2' }),
-      track(2, 'Closing', 401, { discNumber: '2' })
+      track(1, 'Opening', 245, { discNumber: '1', artists: [main('Halden Quartet')] }),
+      track(2, 'Variation I', 312, { discNumber: '1', artists: [main('Halden Quartet')] }),
+      track(1, 'Variation II', 298, { discNumber: '2', artists: [main('Halden Quartet')] }),
+      track(2, 'Closing', 401, { discNumber: '2', artists: [main('Halden Quartet')] })
     ]
   },
   {
@@ -457,3 +455,21 @@ export const DESCRIPTION_SAMPLES: DescriptionSample[] = [
     tracks: [track(1, 'Side A', 0), track(2, 'Side B', 0)]
   }
 ]
+
+/** Self-contained prompt so another AI can edit a template with Gravlax's exact rules. */
+export function buildAlbumTemplateAiPrompt(currentTemplate: string): string {
+  return buildTemplateAiPrompt({
+    intro: 'Help me edit my Gravlax album description template.',
+    fieldsHeading: 'Release fields',
+    trackHeading: 'Track fields (inside {% for track in tracks %})',
+    fields: ALBUM_TEMPLATE_FIELDS,
+    bbcodeNotes: [
+      '- Never wrap "Various Artists" in [artist]…[/artist]; {{ artist_bbcode }} handles that for you.'
+    ],
+    validationRules: [
+      '- Output must be at least 10 characters and always include the album title, album artist, and tracks/tracklist.',
+      '- Wrap optional fields (such as year, label, catalog, genres, formats, comment, source_url, total_duration, track_artist, track_artist_bbcode, duration, disc_start) in {% if … %}.'
+    ],
+    currentTemplate
+  })
+}

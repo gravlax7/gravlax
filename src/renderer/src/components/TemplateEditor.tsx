@@ -1,4 +1,4 @@
-import { createMemo } from 'solid-js'
+import { createEffect, createMemo } from 'solid-js'
 
 export interface EditorMark {
   start: number
@@ -8,6 +8,11 @@ export interface EditorMark {
 
 export interface TemplateEditorApi {
   insert: (text: string) => void
+  wrap: (
+    before: string,
+    after: string,
+    options?: { placeholder?: string; selectInBefore?: string }
+  ) => void
   select: (start: number, end: number) => void
 }
 
@@ -34,15 +39,56 @@ export function TemplateEditor(props: {
     layer.scrollLeft = input.scrollLeft
   }
 
-  const replace = (text: string, start: number, end: number): void => {
+  // Keep the DOM value in sync only on external changes so insert/wrap keeps the caret/selection.
+  createEffect(
+    () => props.value,
+    (value) => {
+      if (!input || input.value === value) return
+      input.value = value
+      input.scrollTop = 0
+      input.scrollLeft = 0
+      sync()
+    }
+  )
+
+  const replace = (
+    text: string,
+    start: number,
+    end: number,
+    selStart = start + text.length,
+    selEnd = selStart
+  ): void => {
     input.focus()
     input.setRangeText(text, start, end, 'end')
+    input.setSelectionRange(selStart, selEnd)
     props.onInput(input.value)
     sync()
   }
 
   props.ref?.({
     insert: (text) => replace(text, input.selectionStart, input.selectionEnd),
+    wrap: (before, after, options) => {
+      const start = input.selectionStart
+      const end = input.selectionEnd
+      const selected = input.value.slice(start, end)
+      const middle = selected || options?.placeholder || ''
+      const text = `${before}${middle}${after}`
+      const target = options?.selectInBefore
+      const targetAt = target ? before.indexOf(target) : -1
+      let selStart: number
+      let selEnd: number
+      if (target && targetAt >= 0) {
+        selStart = start + targetAt
+        selEnd = selStart + target.length
+      } else if (selected) {
+        selStart = start + text.length
+        selEnd = selStart
+      } else {
+        selStart = start + before.length
+        selEnd = selStart + middle.length
+      }
+      replace(text, start, end, selStart, selEnd)
+    },
     select: (start, end) => {
       input.focus()
       input.setSelectionRange(start, end)
@@ -54,16 +100,20 @@ export function TemplateEditor(props: {
   })
 
   return (
-    <div class="tpl-editor">
-      <div class="tpl-code">
-        <pre class="tpl-layer mono" ref={layer} aria-hidden="true" innerHTML={html()} />
+    <div class="flex flex-1 min-h-[360px] bg-surface">
+      <div class="relative flex-1 min-w-0">
+        <pre
+          class="font-mono text-sm leading-[1.7] absolute inset-0 m-0 py-3 px-4 border-0 rounded-none whitespace-pre [tab-size:2] overflow-hidden text-fg pointer-events-none"
+          ref={layer}
+          aria-hidden="true"
+          innerHTML={html()}
+        />
         <textarea
           ref={input}
-          class="tpl-input mono"
+          class="font-mono text-sm leading-[1.7] absolute inset-0 m-0 py-3 px-4 border-0 rounded-none whitespace-pre [tab-size:2] overflow-auto resize-none bg-transparent text-transparent caret-fg outline-none shadow-none focus:outline-none focus:shadow-none selection:bg-accent-dim selection:text-transparent"
           aria-label={props.label}
           spellcheck="false"
           wrap="off"
-          value={props.value}
           onInput={(e) => {
             props.onInput(e.currentTarget.value)
             sync()
@@ -85,7 +135,11 @@ function highlight(src: string, marks: EditorMark[]): string {
   let last = 0
   for (const match of src.matchAll(TEMPLATE_TAG)) {
     bbTokens(src, last, match.index, tokens)
-    tokens.push({ start: match.index, end: match.index + match[0].length, cls: match[0].startsWith('{{') ? 'tpl-tok-var' : 'tpl-tok-tag' })
+    tokens.push({
+      start: match.index,
+      end: match.index + match[0].length,
+      cls: match[0].startsWith('{{') ? 'text-accent' : 'text-info'
+    })
     last = match.index + match[0].length
   }
   bbTokens(src, last, src.length, tokens)
@@ -103,8 +157,11 @@ function highlight(src: string, marks: EditorMark[]): string {
     const to = points[i + 1]!
     const classes = [
       tokens.find((t) => t.start <= from && t.end >= to)?.cls,
-      marks.some((m) => m.severity === 'error' && m.start <= from && m.end >= to) ? 'tpl-mark-error'
-        : marks.some((m) => m.start <= from && m.end >= to) ? 'tpl-mark-warning' : undefined
+      marks.some((m) => m.severity === 'error' && m.start <= from && m.end >= to)
+        ? 'underline decoration-wavy decoration-error [text-decoration-skip-ink:none] underline-offset-[3px]'
+        : marks.some((m) => m.start <= from && m.end >= to)
+          ? 'underline decoration-wavy decoration-warning [text-decoration-skip-ink:none] underline-offset-[3px]'
+          : undefined
     ].filter(Boolean)
     const text = escapeHtml(src.slice(from, to))
     out += classes.length ? `<span class="${classes.join(' ')}">${text}</span>` : text
@@ -115,7 +172,7 @@ function highlight(src: string, marks: EditorMark[]): string {
 
 function bbTokens(src: string, from: number, to: number, tokens: Array<{ start: number; end: number; cls: string }>): void {
   for (const match of src.slice(from, to).matchAll(BB_TAG)) {
-    tokens.push({ start: from + match.index, end: from + match.index + match[0].length, cls: 'tpl-tok-bb' })
+    tokens.push({ start: from + match.index, end: from + match.index + match[0].length, cls: 'text-fg-muted' })
   }
 }
 

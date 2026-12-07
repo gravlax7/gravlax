@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { access, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Config } from '@shared/types/config'
-import type { DescriptionSample } from '@shared/upload/albumDescription'
+import type { CurrentDescriptionSamples } from '@shared/upload/releaseDescription'
 import type { WorkspaceInfo } from '@shared/ipc'
 import type {
   MetadataSelection,
@@ -20,6 +20,7 @@ import type {
 } from '@shared/types'
 import {
   albumDescriptionInput,
+  releaseDescriptionInput,
   clearMetadataSelection,
   clearFileChecks,
   clearTagsRelease,
@@ -292,11 +293,19 @@ export class UploadSession {
     }
   }
 
-  /** The open upload as a description template sample, once it has tags. */
-  async descriptionSample(): Promise<DescriptionSample | null> {
+  /** The open upload as description template samples, once it has tags. */
+  async descriptionSample(): Promise<CurrentDescriptionSamples | null> {
     const release = this.state.tags.proposed ?? this.state.tags.current
     if (!this.state.draft.workspacePath || !release?.tracks?.length) return null
-    return { id: 'current', name: 'Current upload', ...(await albumDescriptionInput(this.state, release)) }
+    const { tracks, metadata } = await albumDescriptionInput(this.state, release)
+    return {
+      album: { id: 'current', name: 'Current upload', tracks, metadata },
+      release: {
+        id: 'current',
+        name: 'Current upload',
+        input: releaseDescriptionInput(this.state, release, tracks, this.deps.appVersion)
+      }
+    }
   }
 
   cancelAll(): void {

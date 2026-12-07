@@ -163,6 +163,8 @@ export interface NamingConfig {
 
 export interface DescriptionsConfig {
   albumTemplate: string
+  releaseTemplate: string
+  transcodeTemplate: string
 }
 
 export interface SpectralConfig {

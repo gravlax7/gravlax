@@ -36,8 +36,10 @@ function extractThemeBlocks(css: string): Map<ResolvedTheme, string> {
   return blocks
 }
 
-function stripDataUris(text: string): string {
-  return text.replace(/data:image\/[^'"`\s)]+/g, '')
+function stripAllowedLiterals(text: string): string {
+  return text
+    .replace(/data:image\/[^'"`\s)]+/g, '')
+    .replace(/\[color=#[0-9a-fA-F]{3,8}\]/g, '[color=...]')
 }
 
 function stripReducedMotionBlocks(css: string): string {
@@ -133,7 +135,7 @@ describe('renderer styling architecture', () => {
       /#[0-9a-fA-F]{3,8}\b/,
       /\brgba?\(/,
       /\bhsla?\(/,
-      /\[#/,
+      /\[#[0-9a-fA-F]/,
       /\[rgba?\(/,
       /\[hsla?\(/
     ]
@@ -141,7 +143,7 @@ describe('renderer styling architecture', () => {
     const checkedFiles = sourceCodeFiles.filter((f) => rel(f) !== 'theme/tokens.css')
 
     for (const file of checkedFiles) {
-      const content = stripDataUris(readFileSync(file, 'utf8'))
+      const content = stripAllowedLiterals(readFileSync(file, 'utf8'))
       const lines = content.split('\n')
       lines.forEach((line, idx) => {
         for (const rx of colorPatterns) {

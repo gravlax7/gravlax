@@ -63,12 +63,20 @@ describe('renderTemplate', () => {
     expect(render(tpl, { year: '2024' })).toBe('A\n  2024\nB x\nC')
     expect(render(tpl, {})).toBe('A\nB \nC')
     expect(render('{% endfor %}{% if a %}\nx{% endif %}', { a: true })).toBe('\nx')
+    expect(render('A\r\n{% if x %}\r\nB\r\n{% endif %}\r\nC', { x: '1' })).toBe('A\r\nB\r\nC')
   })
 
   it('renders the else branch', () => {
     const tpl = '{% if label %}{{ label }}{% else %}Self-released{% endif %}'
     expect(render(tpl, { label: 'Warp' })).toBe('Warp')
     expect(render(tpl, {})).toBe('Self-released')
+  })
+
+  it('supports "and" in if conditions', () => {
+    const tpl = '{% if a and b %}both{% else %}missing{% endif %}'
+    expect(render(tpl, { a: '1', b: '2' })).toBe('both')
+    expect(render(tpl, { a: '1', b: '' })).toBe('missing')
+    expect(render(tpl, { a: '', b: '2' })).toBe('missing')
   })
 })
 
@@ -103,6 +111,37 @@ describe('parseTemplate', () => {
     ])
     expect(errors('{% for t in songs %}{% endfor %}', FIELDS)).toEqual(['Unknown field "songs".'])
   })
+
+  it('rejects dotted scalar paths, deep paths, and printing bare loop items or lists', () => {
+    const schema: TemplateFields = { names: ['album', 'tracks'], lists: { tracks: ['title', 'duration'] } }
+    expect(errors('{{ album.foo }}', schema)).toEqual(['Unknown field "album.foo".'])
+    expect(errors('{% for t in tracks %}{{ t.title.bar }}{% endfor %}', schema)).toEqual([
+      'Unknown field "t.title.bar".'
+    ])
+    expect(errors('{% for t in tracks %}{{ t }}{% endfor %}', schema)).toEqual([
+      '"t" is a loop item. Print one of its fields, like {{ t.title }}.'
+    ])
+    expect(errors('{{ tracks }}', schema)).toEqual([
+      '"tracks" is a list. Loop over it with {% for item in tracks %} … {% endfor %}.'
+    ])
+    expect(errors('{% if tracks %}{% for t in tracks %}{{ t.title }}{% endfor %}{% endif %}', schema)).toEqual([])
+  })
+
+  it('validates every operand in an "and" condition', () => {
+    expect(errors('{% if year and lable %}{% endif %}', FIELDS)).toEqual([
+      'Unknown field "lable". Did you mean "label"?'
+    ])
+    expect(errors('{% if year and title %}{% endif %}', FIELDS)).toEqual([
+      '"title" only exists inside a {% for %} loop.'
+    ])
+    expect(errors('{% for t in tracks %}{% if year and t.duration %}{% endif %}{% endfor %}', FIELDS)).toEqual([])
+    expect(errors('{% if and %}', FIELDS)).toEqual([
+      '"{% if and %}" is malformed. Use {% if field %} or {% for item in list %}.'
+    ])
+    expect(errors('{% if year and %}', FIELDS)).toEqual([
+      '"{% if year and %}" is malformed. Use {% if field %} or {% for item in list %}.'
+    ])
+  })
 })
 
 describe('renderTemplate', () => {
@@ -121,5 +160,18 @@ describe('renderTemplate', () => {
       tracks: [{ duration: '' }, { duration: '' }]
     })
     expect(emptyFields.map((f) => f.path)).toEqual(['label', 'duration'])
+  })
+
+  it('guards every condition operand in the then branch, not else', () => {
+    const src = '{% if label and year %}{{ label }}{{ year }}{% else %}{{ year }}{% endif %}'
+    expect(renderTemplate(parseTemplate(src).nodes, { label: 'Warp', year: '2024' }).emptyFields).toEqual([])
+    expect(
+      renderTemplate(parseTemplate(src).nodes, { label: 'Warp', year: '' }).emptyFields.map((f) => f.path)
+    ).toEqual(['year'])
+  })
+
+  it('ignores prototype properties when resolving fields', () => {
+    expect(render('{{ constructor }}|{{ toString }}', { album: 'Demo' })).toBe('|')
+    expect(render('{% for t in tracks %}{{ t.constructor }}{% endfor %}', { tracks: [{ title: 'A' }] })).toBe('')
   })
 })
