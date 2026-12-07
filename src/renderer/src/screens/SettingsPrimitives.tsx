@@ -2,9 +2,17 @@ import { Show, createEffect, createSignal } from 'solid-js'
 import type { JSX } from '@solidjs/web'
 import type { ConnectionTestResult } from '@shared/ipc'
 import type { ValidationIssue } from '@shared/types/config'
-import { Toggle } from '../components/Toggle'
 import { blurOnEnter } from '../keybinds'
-import { Button, Icon, IconButton } from '../ui'
+import {
+  Button,
+  Field as UiField,
+  FieldError as UiFieldError,
+  FieldLabel,
+  Icon,
+  IconButton,
+  Input,
+  Toggle
+} from '../ui'
 
 export function Field(props: {
   label: string
@@ -17,35 +25,18 @@ export function Field(props: {
   children: JSX.Element
 }) {
   return (
-    <div class={['tc-field', { 'tc-field-compact': props.compact, 'tc-indent': props.indent }]}>
-      <Show
-        when={props.labelExtra}
-        fallback={
-          <Show
-            when={props.for}
-            fallback={<span class="settings-field-label">{props.label}</span>}
-          >
-            {(id) => (
-              <label class="settings-field-label" for={id()}>
-                {props.label}
-              </label>
-            )}
-          </Show>
-        }
-      >
-        {(extra) => (
-          <div style={{ display: 'flex', 'align-items': 'center', gap: '6px' }}>
-            <label class="settings-field-label" for={props.for}>
-              {props.label}
-            </label>
-            {extra()}
-          </div>
-        )}
-      </Show>
+    <UiField
+      label={props.label}
+      for={props.for}
+      labelExtra={props.labelExtra}
+      error={props.issue?.message}
+      hint={props.hint}
+      emphasis="strong"
+      compact={props.compact}
+      indent={props.indent}
+    >
       {props.children}
-      <FieldError issue={props.issue} />
-      <Show when={props.hint}>{(hint) => <div class="tc-field-hint">{hint()}</div>}</Show>
-    </div>
+    </UiField>
   )
 }
 
@@ -58,17 +49,27 @@ export function ToggleField(props: {
   onChange: (on: boolean) => void
 }) {
   return (
-    <div class="tc-toggle-field">
-      <div class="tc-toggle-control" data-heading={props.heading ? 'true' : undefined}>
+    <div class="inline-flex items-start gap-2.5 self-start">
+      <div class={['flex items-center shrink-0', props.heading ? 'h-5' : 'h-[19px]']}>
         <Toggle on={props.on} label={props.label} onChange={props.onChange} />
       </div>
-      <div class="tc-toggle-copy" onClick={() => props.onChange(!props.on)}>
-        <span class={props.heading ? 'tc-section-title tc-title-inline' : 'settings-field-label'}>
-          {props.icon}
-          <span>{props.label}</span>
-        </span>
+      <div class="flex flex-col gap-[3px] cursor-pointer" onClick={() => props.onChange(!props.on)}>
+        <Show
+          when={props.heading}
+          fallback={
+            <FieldLabel emphasis="strong" class="inline-flex items-center gap-2">
+              {props.icon}
+              <span>{props.label}</span>
+            </FieldLabel>
+          }
+        >
+          <span class="text-lg font-bold text-fg leading-[1.25] inline-flex items-center gap-2">
+            {props.icon}
+            <span>{props.label}</span>
+          </span>
+        </Show>
         <Show when={props.description}>
-          {(desc) => <div class="tc-field-hint">{desc()}</div>}
+          {(desc) => <div class="text-sm leading-[1.4] text-fg-muted">{desc()}</div>}
         </Show>
       </div>
     </div>
@@ -76,11 +77,7 @@ export function ToggleField(props: {
 }
 
 export function FieldError(props: { issue?: ValidationIssue }) {
-  return (
-    <Show when={props.issue}>
-      {(issue) => <div class="tc-field-error">{issue().message}</div>}
-    </Show>
-  )
+  return <UiFieldError message={props.issue?.message} />
 }
 
 export function SensitiveInput(props: {
@@ -93,10 +90,13 @@ export function SensitiveInput(props: {
   onInput: (value: string) => void
 }) {
   return (
-    <div class="tc-password-box">
-      <input
+    <div class="relative flex items-center min-w-0">
+      <Input
         id={props.id}
-        class={['mono', { 'tc-input-invalid': props.invalid }]}
+        surface="surface"
+        mono
+        invalid={props.invalid}
+        class="pr-9"
         type={props.revealed ? 'text' : 'password'}
         aria-label={props.label}
         value={props.value}
@@ -105,7 +105,7 @@ export function SensitiveInput(props: {
       />
       <IconButton
         size="sm"
-        class="tc-password-toggle"
+        class="absolute right-[3px] top-1/2 -translate-y-1/2"
         icon={props.revealed ? 'eye-off' : 'eye'}
         label={props.revealed ? `Hide ${props.label}` : `Reveal ${props.label}`}
         onClick={props.onReveal}
@@ -155,11 +155,14 @@ export function ConnectionTestAction(props: {
   }
 
   return (
-    <div class="tc-test-group">
+    <div class="flex items-center justify-end gap-3 min-w-0 flex-1">
       <Show when={result()}>
         {(res) => (
           <span
-            class={res().ok ? 'tc-test-status tc-test-ok' : 'tc-test-status tc-test-err'}
+            class={[
+              'inline-flex items-center gap-[5px] text-sm leading-[1.35] min-w-0 text-right',
+              res().ok ? 'text-success' : 'text-error'
+            ]}
             role="status"
           >
             <Icon name={res().ok ? 'check' : 'x'} size={14} />
@@ -170,6 +173,7 @@ export function ConnectionTestAction(props: {
       <Button
         variant="secondary"
         size="sm"
+        class="shrink-0"
         loading={testing()}
         disabled={props.disabled}
         onClick={() => void run()}

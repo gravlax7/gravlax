@@ -13,14 +13,14 @@ export function MqaResult(props: { fileChecks: FileChecksSnapshot }) {
           tone={tone()}
           icon={tone() === 'success' ? 'check' : tone() === 'warning' ? 'alert-triangle' : 'info'}
         >
-          <div class="file-checks-headline">{title()}</div>
+          <div class="font-semibold">{title()}</div>
           <Show when={tone() === 'warning'}>
-            <div class="file-checks-sub">
+            <div class="text-sm text-fg-secondary">
               MQA files cannot be transcoded, and the edition title must include “MQA”. {MQA_NOTE}
             </div>
-            <div class="file-checks-integrity-list">
+            <div class="grid gap-2 my-2.5">
               <For each={props.fileChecks.mqa.mqaPaths}>
-                {(path) => <span class="file-checks-score-file">{path}</span>}
+                {(path) => <span class="text-sm text-fg-secondary truncate">{path}</span>}
               </For>
             </div>
           </Show>

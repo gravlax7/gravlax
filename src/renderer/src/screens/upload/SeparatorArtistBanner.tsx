@@ -20,26 +20,29 @@ export function SeparatorArtistBanner(props: {
 
   return (
     <Show when={pending().length > 0}>
-      <Card class="tags-separator-banner">
-        <div class="tags-separator-header">
-          <Icon name="info" class="tags-separator-icon" />
+      <Card class="flex flex-col gap-4">
+        <div class="flex items-start gap-3">
+          <Icon name="info" class="mt-px text-info" />
           <div>
-            <div class="tags-separator-headline">Ambiguous artist names</div>
-            <div class="tags-separator-hint">
+            <div class="font-semibold">Ambiguous artist names</div>
+            <div class="mt-0.5 text-fg-secondary text-sm">
               We don't know what's in these names. Pick how to read each one.
             </div>
           </div>
         </div>
-        <div class="tags-separator-list">
+        <div class="grid grid-cols-[fit-content(45%)_1fr] items-center gap-y-2 gap-x-4">
           <For each={pending()}>
             {(name) => (
-              <div class="tags-separator-row">
-                <span class="mono tags-separator-name">{name}</span>
-                <div class="tags-separator-actions">
+              <div class="contents">
+                <span class="font-mono justify-self-start min-w-0 text-fg text-sm font-medium wrap-anywhere">
+                  {name}
+                </span>
+                <div class="flex flex-wrap gap-2">
                   <For each={separatorArtistOptions(name)}>
                     {(option) => (
                       <Button
                         size="sm"
+                        wrap
                         variant={option.action === 'keep' ? 'ghost' : 'secondary'}
                         onClick={() => resolve(name, option.action)}
                       >

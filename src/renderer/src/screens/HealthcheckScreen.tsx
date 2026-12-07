@@ -1,7 +1,18 @@
 import { For, Show, createMemo, createSignal, onSettled } from 'solid-js'
 import type { HealthResult, HealthRow, HealthStatus } from '@shared/types'
 import { isEditableTarget } from '../keybinds'
-import { Badge, Button, Callout, Card, EmptyState, Icon, Spinner, type BadgeTone, type IconName } from '../ui'
+import {
+  Badge,
+  Button,
+  Callout,
+  Card,
+  ContentFrame,
+  EmptyState,
+  Icon,
+  Spinner,
+  type BadgeTone,
+  type IconName
+} from '../ui'
 
 export function HealthcheckScreen(props: {
   result: HealthResult | null
@@ -73,39 +84,23 @@ export function HealthcheckScreen(props: {
   })
 
   return (
-    <div style={{ flex: 1, overflow: 'auto', padding: 'var(--space-4)' }}>
-      <div class="content-frame">
-        <div
-          style={{
-            display: 'flex',
-            'justify-content': 'space-between',
-            'align-items': 'flex-start',
-            'margin-bottom': 'var(--space-5)',
-            gap: '12px'
-          }}
-        >
+    <div class="flex-1 overflow-auto p-4">
+      <ContentFrame>
+        <div class="flex justify-between items-start mb-5 gap-3">
           <div>
-            <div style={{ 'font-weight': 700, 'font-size': 'var(--text-xl)' }}>Healthchecks</div>
-            <div style={{ color: 'var(--fg-secondary)', 'margin-top': '4px' }}>
+            <div class="font-bold text-xl">Healthchecks</div>
+            <div class="text-fg-secondary mt-1">
               {props.result?.overview ?? 'Checking dependencies…'}
             </div>
             <Show when={checkedAt()}>
               {(at) => (
-                <div style={{ color: 'var(--fg-muted)', 'font-size': 'var(--text-sm)', 'margin-top': '6px' }}>
+                <div class="text-fg-muted text-sm mt-1.5">
                   Last checked {at().toLocaleTimeString()}
                 </div>
               )}
             </Show>
           </div>
-          <div
-            style={{
-              display: 'flex',
-              gap: '8px',
-              'align-items': 'center',
-              'flex-wrap': 'wrap',
-              'justify-content': 'flex-end'
-            }}
-          >
+          <div class="flex gap-2 items-center flex-wrap justify-end">
             <Button variant="ghost" onClick={() => void copyReport()}>
               {reportCopied() ? 'Copied report' : 'Copy tracker report'}
             </Button>
@@ -123,7 +118,7 @@ export function HealthcheckScreen(props: {
         </div>
 
         <Show when={diagnosticError()}>
-          <Callout tone="error">
+          <Callout tone="error" class="mb-4">
             <Icon name="alert-triangle" size={16} />
             <div>{diagnosticError()}</div>
           </Callout>
@@ -132,31 +127,24 @@ export function HealthcheckScreen(props: {
         <Show
           when={props.result}
           fallback={
-            <div style={{ display: 'flex', 'justify-content': 'center', padding: 'var(--space-8)' }}>
+            <div class="flex justify-center p-12">
               <Spinner size="lg" />
             </div>
           }
         >
           <Show
             when={(props.result?.rows.length ?? 0) > 0}
-            fallback={<EmptyState icon="activity" title="No health checks" description="Nothing to report." />}
+            fallback={
+              <EmptyState icon="activity" title="No health checks" description="Nothing to report." />
+            }
           >
             <For each={groups()} keyed={([group]) => group}>
               {(entry) => (
-                <div style={{ 'margin-bottom': 'var(--space-5)' }}>
-                  <div
-                    style={{
-                      'font-weight': 600,
-                      'font-size': 'var(--text-sm)',
-                      color: 'var(--accent)',
-                      'margin-bottom': 'var(--space-2)',
-                      'text-transform': 'uppercase',
-                      'letter-spacing': '0.04em'
-                    }}
-                  >
+                <div class="mb-5">
+                  <div class="font-semibold text-sm text-accent mb-2 uppercase tracking-[0.04em]">
                     {entry()[0]}
                   </div>
-                  <div style={{ display: 'flex', 'flex-direction': 'column', gap: '8px' }}>
+                  <div class="flex flex-col gap-2">
                     <For each={entry()[1]} keyed={(row) => row.id}>
                       {(row) => (
                         <Card>
@@ -172,58 +160,42 @@ export function HealthcheckScreen(props: {
                                 })
                               }
                             }}
-                            style={{
-                              width: '100%',
-                              display: 'flex',
-                              'align-items': 'center',
-                              gap: '12px',
-                              background: 'transparent',
-                              border: 'none',
-                              padding: 0,
-                              'text-align': 'left',
-                              cursor: isFailedCheck(row()) ? 'pointer' : 'default'
-                            }}
+                            class={[
+                              'w-full flex items-center gap-3 bg-transparent border-0 p-0 text-left',
+                              isFailedCheck(row()) ? 'cursor-pointer' : 'cursor-default'
+                            ]}
                           >
-                            <span
-                              style={{
-                                display: 'flex',
-                                color: statusColor(row()),
-                                'flex-shrink': 0
-                              }}
-                            >
-                              <Show when={row().status === 'checking'} fallback={<Icon name={statusIcon(row().status)} size={16} />}>
+                            <span class={['flex shrink-0', statusColorClass(row())]}>
+                              <Show
+                                when={row().status === 'checking'}
+                                fallback={<Icon name={statusIcon(row().status)} size={16} />}
+                              >
                                 <Spinner size="sm" />
                               </Show>
                             </span>
-                            <div style={{ flex: 1, 'min-width': 0 }}>
-                              <div style={{ 'font-weight': 600 }}>{row().name}</div>
-                              <div
-                                style={{
-                                  color: 'var(--fg-secondary)',
-                                  'font-size': 'var(--text-sm)',
-                                  'margin-top': '2px'
-                                }}
-                              >
+                            <div class="flex-1 min-w-0">
+                              <div class="font-semibold">{row().name}</div>
+                              <div class="text-fg-secondary text-sm mt-0.5">
                                 {row().detail ?? row().status}
                               </div>
                             </div>
                             <Badge tone={statusTone(row())}>{row().status}</Badge>
                           </button>
                           <Show when={expanded().has(row().id)}>
-                            <Callout tone="info" class="health-install">
+                            <Callout tone="info" class="mt-3">
                               <Icon name="info" size={16} />
                               <div>
                                 <div>{row().installInstructions ?? row().detail ?? row().status}</div>
                                 <Show when={row().installURL}>
                                   {(url) => (
-                                    <button
-                                      type="button"
-                                      class="mono health-install-link"
+                                    <Button
+                                      variant="link"
+                                      class="font-mono mt-1.5"
                                       onClick={() => void window.gravlax.shell.openExternal(url())}
                                     >
                                       {url()}
                                       <Icon name="external-link" size={14} />
-                                    </button>
+                                    </Button>
                                   )}
                                 </Show>
                               </div>
@@ -238,7 +210,7 @@ export function HealthcheckScreen(props: {
             </For>
           </Show>
         </Show>
-      </div>
+      </ContentFrame>
     </div>
   )
 }
@@ -247,18 +219,18 @@ function isFailedCheck(row: HealthRow): boolean {
   return row.status === 'failing' || row.status === 'missing'
 }
 
-function statusColor(row: HealthRow): string {
+function statusColorClass(row: HealthRow): string {
   switch (row.status) {
     case 'available':
-      return 'var(--success)'
+      return 'text-success'
     case 'failing':
-      return 'var(--error)'
+      return 'text-error'
     case 'missing':
-      return row.detail?.includes('(optional)') ? 'var(--warning)' : 'var(--error)'
+      return row.detail?.includes('(optional)') ? 'text-warning' : 'text-error'
     case 'disabled':
-      return 'var(--fg-muted)'
+      return 'text-fg-muted'
     default:
-      return 'var(--fg-secondary)'
+      return 'text-fg-secondary'
   }
 }
 

@@ -8,11 +8,11 @@ export function AudioLimitsResult(props: { fileChecks: FileChecksSnapshot }) {
     <For each={audioLimitFindings(props.fileChecks)}>
       {(finding) => (
         <FileChecksResult tone="error" icon="alert-triangle">
-          <div class="file-checks-headline">{finding.headline}</div>
-          <div class="file-checks-sub">{finding.detail}</div>
-          <div class="file-checks-integrity-list">
+          <div class="font-semibold">{finding.headline}</div>
+          <div class="text-sm text-fg-secondary">{finding.detail}</div>
+          <div class="grid gap-2 my-2.5">
             <For each={finding.tracks}>
-              {(track) => <span class="file-checks-score-file">{track}</span>}
+              {(track) => <span class="text-sm text-fg-secondary truncate">{track}</span>}
             </For>
           </div>
         </FileChecksResult>

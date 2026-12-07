@@ -17,14 +17,14 @@ export function IntegrityResult(props: { state: UploadFlowStateJSON }) {
   return (
     <Show when={integrity().status !== 'idle'}>
       <FileChecksResult tone={tone()} icon={tone() === 'success' ? 'check' : 'alert-triangle'}>
-        <div class="file-checks-headline">{integrityHeadline(fileChecks())}</div>
+        <div class="font-semibold">{integrityHeadline(fileChecks())}</div>
         <Show when={integrity().failures.length > 0}>
-          <div class="file-checks-integrity-list">
+          <div class="grid gap-2 my-2.5">
             <For each={integrity().failures}>
               {(failure) => (
-                <div class="file-checks-integrity-item">
-                  <span class="file-checks-score-file">{failure.relativePath}</span>
-                  <span class="file-checks-sub">{failure.message}</span>
+                <div class="grid gap-0.5">
+                  <span class="text-sm text-fg-secondary truncate">{failure.relativePath}</span>
+                  <span class="text-sm text-fg-secondary">{failure.message}</span>
                 </div>
               )}
             </For>
@@ -37,13 +37,13 @@ export function IntegrityResult(props: { state: UploadFlowStateJSON }) {
             Repair failed FLACs
           </Button>
           <Show when={!repairAllowed()}>
-            <div class="file-checks-sub">
+            <div class="text-sm text-fg-secondary">
               Repair is unavailable after upload or seeding has started.
             </div>
           </Show>
         </Show>
         <Show when={integrity().repairErrors.length > 0}>
-          <div class="file-checks-sub">
+          <div class="text-sm text-fg-secondary">
             {integrity().repairErrors.length} repair attempt{integrity().repairErrors.length === 1 ? '' : 's'} failed. See the log for details.
           </div>
         </Show>

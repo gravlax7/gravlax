@@ -1,0 +1,190 @@
+@import 'tailwindcss';
+
+@theme {
+  --text-*: initial;
+  --text-xs: 11px;
+  --text-xs--line-height: 1.35;
+  --text-sm: 12px;
+  --text-sm--line-height: 1.4;
+  --text-md: 13px;
+  --text-md--line-height: 1.45;
+  --text-lg: 15px;
+  --text-lg--line-height: 1.35;
+  --text-xl: 18px;
+  --text-xl--line-height: 1.25;
+  --text-2xl: 22px;
+  --text-2xl--line-height: 1.2;
+
+  --radius-*: initial;
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-full: 9999px;
+
+  --font-sans: 'Inter Variable', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', monospace;
+
+  --ease-snappy: cubic-bezier(0.2, 0.9, 0.3, 1);
+
+  --animate-spin: spin 0.7s linear infinite;
+  --animate-shimmer: shimmer 1.2s ease-in-out infinite;
+}
+
+@theme inline {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-dim: var(--accent-dim);
+  --color-accent-border: var(--accent-border);
+  --color-accent-fg: var(--accent-fg);
+
+  --color-info: var(--info);
+  --color-progress: var(--progress);
+  --color-warning: var(--warning);
+  --color-error: var(--error);
+  --color-error-fg: var(--error-fg);
+  --color-success: var(--success);
+
+  --color-diff-removed: var(--diff-removed);
+  --color-diff-added: var(--diff-added);
+  --color-meta-label: var(--meta-label);
+
+  --color-base: var(--bg-base);
+  --color-surface: var(--bg-surface);
+  --color-raised: var(--bg-raised);
+  --color-hover: var(--bg-hover);
+  --color-overlay: var(--bg-overlay);
+
+  --color-fg: var(--fg-primary);
+  --color-fg-secondary: var(--fg-secondary);
+  --color-fg-muted: var(--fg-muted);
+
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-border-focus: var(--border-focus);
+
+  --color-toggle-track: var(--toggle-track);
+  --color-toggle-track-hover: var(--toggle-track-hover);
+  --color-toggle-thumb: var(--toggle-thumb);
+  --color-icon-plate: var(--icon-plate);
+
+  --shadow-*: initial;
+  --shadow-sm: var(--elevation-sm);
+  --shadow-md: var(--elevation-md);
+  --shadow-lg: var(--elevation-lg);
+}
+
+:root {
+  --titlebar-height: 38px;
+  --content-max: 960px;
+  --sidebar-width: 200px;
+
+  --z-dropdown: 20;
+  --z-tooltip: 25;
+  --z-lightbox: 30;
+  --z-modal: 40;
+  --z-toast: 50;
+}
+
+@keyframes shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+@utility app-drag {
+  -webkit-app-region: drag;
+}
+
+@utility app-no-drag {
+  -webkit-app-region: no-drag;
+}
+
+@utility app-shell-native-titlebar {
+  --titlebar-height: 0px;
+}
+
+@utility z-dropdown {
+  z-index: var(--z-dropdown);
+}
+
+@utility z-tooltip {
+  z-index: var(--z-tooltip);
+}
+
+@utility z-lightbox {
+  z-index: var(--z-lightbox);
+}
+
+@utility z-modal {
+  z-index: var(--z-modal);
+}
+
+@utility z-toast {
+  z-index: var(--z-toast);
+}
+
+@utility ring-focus {
+  box-shadow: var(--focus-ring);
+}
+
+@utility bg-skeleton {
+  background: linear-gradient(
+    90deg,
+    var(--bg-hover) 0%,
+    var(--bg-raised) 50%,
+    var(--bg-hover) 100%
+  );
+  background-size: 200% 100%;
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+  }
+
+  :root {
+    accent-color: var(--accent);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    font-size: var(--text-md);
+    line-height: var(--text-md--line-height);
+    background: var(--bg-base);
+    color: var(--fg-primary);
+    overflow: hidden;
+    user-select: none;
+    transition:
+      background-color 160ms var(--ease-snappy),
+      color 160ms var(--ease-snappy);
+  }
+
+  button:not(:disabled),
+  [role='button']:not([aria-disabled='true']) {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: none;
+    box-shadow: var(--focus-ring);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}

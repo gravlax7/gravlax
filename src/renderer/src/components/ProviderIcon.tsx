@@ -32,7 +32,7 @@ export function ProviderIcon(props: {
     <Show when={src()}>
       {(icon) => (
         <img
-          class={`provider-icon ${props.class ?? ''}`.trim()}
+          class={['inline-block shrink-0 rounded-[3px] object-cover align-middle', props.class]}
           src={icon()}
           width={size()}
           height={size()}

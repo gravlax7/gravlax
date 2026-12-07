@@ -207,13 +207,13 @@ const paths: Record<IconName, () => JSX.Element> = {
 export function Icon(props: {
   name: IconName
   size?: number
-  class?: string
+  class?: JSX.SvgSVGAttributes<SVGSVGElement>['class']
   title?: string
 }) {
   const size = () => props.size ?? 16
   return (
     <svg
-      class={`ui-icon ${props.class ?? ''}`}
+      class={['inline-block shrink-0 align-middle', props.class]}
       width={size()}
       height={size()}
       viewBox="0 0 24 24"

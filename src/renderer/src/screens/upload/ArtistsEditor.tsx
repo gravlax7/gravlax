@@ -9,7 +9,7 @@ import {
   artistRoleLabel,
   normalizeArtistRole
 } from '@shared/tags/editor'
-import { Select } from '../../components/Select'
+import { Button, Input, Select } from '../../ui'
 
 const ROLE_OPTIONS = [...ARTIST_ROLE_PRESETS]
 
@@ -62,7 +62,7 @@ export function ArtistsEditor(props: {
 
   return (
     <div
-      style={{ display: 'flex', 'flex-direction': 'column', gap: '6px' }}
+      class="flex flex-col gap-1.5"
       onFocusOut={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
           props.onFieldBlur?.()
@@ -71,9 +71,11 @@ export function ArtistsEditor(props: {
     >
       <For each={props.artists} keyed={false}>
         {(artist, index) => (
-          <div style={{ display: 'flex', gap: '6px', 'align-items': 'center' }}>
-            <input
-              class="mono"
+          <div class="flex gap-1.5 items-center">
+            <Input
+              density="compact"
+              mono
+              class="flex-1"
               ref={(el) => {
                 if ((props.autoFocus ?? true) && index === 0) {
                   queueMicrotask(() => {
@@ -84,61 +86,52 @@ export function ArtistsEditor(props: {
               }}
               value={artist().name ?? ''}
               placeholder="Artist"
-              onInput={(event) => props.onEdit({
-                type: 'name',
-                index,
-                name: event.currentTarget.value
-              })}
+              onInput={(event) =>
+                props.onEdit({
+                  type: 'name',
+                  index,
+                  name: event.currentTarget.value
+                })
+              }
               onKeyDown={(event) => {
                 if (event.key === 'Enter') {
                   event.preventDefault()
                   props.onCommit?.()
                 }
               }}
-              style={{
-                flex: 1,
-                'min-width': 0,
-                margin: 0,
-                padding: '4px 8px'
-              }}
             />
             <Select
               value={normalizeArtistRole(artist().role ?? '')}
               options={ROLE_OPTIONS}
               labelFor={artistRoleLabel}
+              minWidth={false}
+              class="w-[150px] shrink-0"
               onChange={(role) => updateRole(index, role)}
-              style={{ 'min-width': '0', width: '150px', display: 'block', flex: '0 0 150px' }}
             />
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
+              flush
               aria-label="Remove artist"
               disabled={!canRemove(index)}
               onClick={() => removeAt(index)}
-              style={{
-                flex: '0 0 auto',
-                width: '32px',
-                padding: '4px 0',
-                'line-height': 1
-              }}
+              class="shrink-0 w-8 leading-none"
             >
               −
-            </button>
+            </Button>
           </div>
         )}
       </For>
-      <button
-        type="button"
+      <Button
+        variant="secondary"
+        size="sm"
+        flush
         aria-label="Add artist"
         onClick={addArtist}
-        style={{
-          'align-self': 'flex-start',
-          width: '32px',
-          padding: '4px 0',
-          'line-height': 1
-        }}
+        class="self-start w-8 leading-none"
       >
         +
-      </button>
+      </Button>
     </div>
   )
 }

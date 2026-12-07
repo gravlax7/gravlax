@@ -3,8 +3,16 @@ import type { Config, NotifyPayload } from '@shared/types/config'
 import type { ImportRow, SalmonImportPlan } from '@shared/config/salmonImport'
 import { applySalmonImport, buildSalmonImportPlan } from '@shared/config/salmonImport'
 import { sections } from '@shared/config/sections'
-import { Modal } from '../components/Modal'
-import { Badge, Button, Callout, EmptyState, Icon, IconButton } from '../ui'
+import {
+  Badge,
+  Button,
+  Callout,
+  EmptyState,
+  FieldLabel,
+  Icon,
+  IconButton,
+  Modal
+} from '../ui'
 
 const TOML_FILTERS = [
   { name: 'smoked-salmon config', extensions: ['toml'] },
@@ -84,24 +92,24 @@ export function SalmonImportPanel(props: {
   }
 
   return (
-    <div class="salmon-import">
+    <div class="flex flex-col gap-3">
       <Callout tone="info">
         <Icon name="info" size={16} />
         <div>
-          Reads a smoked-salmon <code>config.toml</code> and fills in the matching Gravlax settings.
+          Reads a smoked-salmon <code class="font-mono text-sm">config.toml</code> and fills in the matching Gravlax settings.
           Nothing is written until you press Save. smoked-salmon keeps its config at{' '}
-          <code>~/Library/Application Support/smoked-salmon/config.toml</code> on macOS and{' '}
-          <code>~/.config/smoked-salmon/config.toml</code> on Linux.
+          <code class="font-mono text-sm">~/Library/Application Support/smoked-salmon/config.toml</code> on macOS and{' '}
+          <code class="font-mono text-sm">~/.config/smoked-salmon/config.toml</code> on Linux.
         </div>
       </Callout>
 
-      <div class="salmon-import-pick">
+      <div class="flex items-center gap-3 min-w-0">
         <Button variant="secondary" onClick={() => void pickToml()} disabled={loading()}>
           <Icon name="folder" size={14} />
           {tomlPath() === '' ? 'Choose config.toml…' : 'Choose another file…'}
         </Button>
         <Show when={tomlPath() !== ''}>
-          <span class="salmon-import-path">{tomlPath()}</span>
+          <span class="font-mono text-sm text-fg-secondary truncate">{tomlPath()}</span>
         </Show>
       </div>
 
@@ -124,7 +132,7 @@ export function SalmonImportPanel(props: {
                     <Button
                       variant="secondary"
                       size="sm"
-                      class="salmon-import-rclone-btn"
+                      class="mt-2"
                       onClick={() => void pickRcloneConf()}
                     >
                       Locate rclone.conf…
@@ -144,11 +152,11 @@ export function SalmonImportPanel(props: {
                 />
               }
             >
-              <div class="salmon-import-bar">
+              <div class="flex items-center justify-between gap-3 py-2 border-b border-border text-fg-secondary text-sm">
                 <span>
                   {selectedRows().length} of {current().rows.length} selected
                 </span>
-                <div class="salmon-import-bar-actions">
+                <div class="flex items-center gap-2">
                   <Button
                     variant="ghost"
                     size="sm"
@@ -183,12 +191,14 @@ export function SalmonImportPanel(props: {
             </Show>
 
             <Show when={current().skipped.length > 0}>
-              <details class="salmon-import-skipped">
-                <summary>Not imported ({current().skipped.length})</summary>
+              <details class="mt-3 text-sm">
+                <summary class="cursor-pointer text-fg-secondary py-2">
+                  Not imported ({current().skipped.length})
+                </summary>
                 <For each={current().skipped}>
                   {(skip) => (
-                    <div class="salmon-import-skip">
-                      <code>{skip.sourceKey}</code>
+                    <div class="flex gap-3 py-1.5 text-fg-muted">
+                      <code class="font-mono text-sm shrink-0 min-w-[220px]">{skip.sourceKey}</code>
                       <span>{skip.reason}</span>
                     </div>
                   )}
@@ -238,16 +248,17 @@ function ImportRowView(props: {
   }
 
   return (
-    <div class="salmon-import-row">
+    <div class="flex items-start gap-3 py-3 border-b border-border">
       <input
         type="checkbox"
+        class="mt-[3px] shrink-0"
         checked={props.checked}
         onChange={props.onToggle}
         aria-label={`Import ${props.row.label}`}
       />
-      <div class="salmon-import-row-body">
-        <div class="salmon-import-row-head">
-          <span class="settings-field-label">{props.row.label}</span>
+      <div class="flex flex-col gap-1 min-w-0 flex-1">
+        <div class="flex items-center gap-2 flex-wrap">
+          <FieldLabel emphasis="strong">{props.row.label}</FieldLabel>
           <Badge tone="neutral">{sectionTitle(props.row.section)}</Badge>
           <Show when={props.row.origin === 'rclone'}>
             <Badge tone="info">rclone</Badge>
@@ -256,15 +267,15 @@ function ImportRowView(props: {
             <Badge tone="warning">approximate</Badge>
           </Show>
         </div>
-        <div class="salmon-import-row-source">
+        <div class="flex items-center gap-1.5 flex-wrap text-sm text-fg-muted font-mono">
           {props.row.sourceKey}
           <Icon name="chevron-right" size={12} />
           {props.row.section}.{props.row.field}
         </div>
-        <div class="salmon-import-row-values">
-          <span class="salmon-import-old">{display(props.row.currentValue)}</span>
+        <div class="flex items-center gap-2 font-mono text-sm text-fg-muted min-w-0 flex-wrap">
+          <span class="line-through">{display(props.row.currentValue)}</span>
           <Icon name="chevron-right" size={14} />
-          <span class="salmon-import-new">{display(props.row.newValue)}</span>
+          <span class="text-fg break-all">{display(props.row.newValue)}</span>
           <Show when={props.row.sensitive}>
             <IconButton
               icon={props.revealed ? 'eye-off' : 'eye'}
@@ -275,7 +286,7 @@ function ImportRowView(props: {
           </Show>
         </div>
         <Show when={props.row.note}>
-          {(note) => <div class="salmon-import-row-note">{note()}</div>}
+          {(note) => <div class="text-sm text-fg-secondary">{note()}</div>}
         </Show>
       </div>
     </div>

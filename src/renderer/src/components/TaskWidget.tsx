@@ -10,36 +10,24 @@ export function TaskWidget(props: {
   return (
     <Show when={props.tasks.length > 0}>
       <div
-        class="app-no-drag"
-        style={{
-          'border-top': props.compact ? '1px solid var(--border)' : 'none',
-          'border-bottom': props.compact ? 'none' : '1px solid var(--border)',
-          'background-color': 'var(--bg-surface)',
-          padding: props.compact ? '6px 0' : '8px 12px',
-          display: 'flex',
-          'flex-direction': 'column',
-          gap: props.compact ? '0' : '6px',
-          'flex-shrink': 0,
-          'max-height': props.compact ? '45%' : 'none',
-          'overflow-y': props.compact ? 'auto' : 'visible'
-        }}
+        class={[
+          'app-no-drag bg-surface flex flex-col shrink-0',
+          props.compact
+            ? 'border-t border-border py-1.5 px-0 gap-0 max-h-[45%] overflow-y-auto'
+            : 'border-b border-border py-2 px-3 gap-1.5 overflow-y-visible'
+        ]}
       >
         <For each={props.tasks}>
           {(task) => (
             <button
               type="button"
               onClick={() => props.onJump(task.step)}
-              style={{
-                display: 'flex',
-                'align-items': 'center',
-                gap: props.compact ? '8px' : '10px',
-                width: '100%',
-                padding: props.compact ? '6px 12px' : '6px 8px',
-                background: props.compact ? 'transparent' : 'var(--bg-raised)',
-                border: props.compact ? 'none' : '1px solid var(--border)',
-                'border-radius': props.compact ? '0' : 'var(--radius-sm)',
-                'text-align': 'left'
-              }}
+              class={[
+                'flex items-center w-full text-left transition-colors duration-120 ease-snappy',
+                props.compact
+                  ? 'gap-2 py-1.5 px-3 bg-transparent border-0 rounded-none hover:bg-hover'
+                  : 'gap-2.5 py-1.5 px-2 bg-raised border border-border rounded-sm hover:border-border-strong'
+              ]}
             >
               <Show
                 when={task.status === 'running'}
@@ -48,22 +36,19 @@ export function TaskWidget(props: {
                     name="clock"
                     size={12}
                     title="Waiting"
-                    class="task-waiting-icon"
+                    class="text-fg-muted"
                   />
                 }
               >
                 <Spinner size="sm" />
               </Show>
-              <div style={{ flex: 1, 'min-width': 0 }}>
+              <div class="flex-1 min-w-0">
                 <div
-                  style={{
-                    'font-size': props.compact ? 'var(--text-xs)' : 'var(--text-sm)',
-                    'font-weight': 600,
-                    'white-space': 'nowrap',
-                    overflow: 'hidden',
-                    'text-overflow': 'ellipsis',
-                    'margin-bottom': task.progressTotal > 0 ? '4px' : '0'
-                  }}
+                  class={[
+                    'font-semibold truncate',
+                    props.compact ? 'text-xs' : 'text-sm',
+                    task.progressTotal > 0 ? 'mb-1' : 'mb-0'
+                  ]}
                 >
                   {task.title || task.id}
                 </div>

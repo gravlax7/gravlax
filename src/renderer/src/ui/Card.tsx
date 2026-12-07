@@ -13,8 +13,13 @@ export function Card(
     <div
       {...rest}
       class={[
-        'ui-card',
-        { 'ui-card-interactive': props.interactive, 'ui-card-selected': props.selected },
+        'border rounded-md p-4 transition-colors duration-120 ease-snappy',
+        props.selected
+          ? 'border-accent bg-accent-dim shadow-[inset_0_0_0_1px_var(--accent-border)]'
+          : props.interactive
+            ? 'bg-raised border-border cursor-pointer hover:border-border-strong'
+            : 'bg-raised border-border',
+        props.interactive && props.selected && 'cursor-pointer',
         props.class
       ]}
     >
@@ -30,10 +35,23 @@ export function Section(props: {
   class?: string
 }) {
   return (
-    <section class={`ui-section ${props.class ?? ''}`}>
-      {props.title ? <h2 class="ui-section-title">{props.title}</h2> : null}
-      {props.description ? <p class="ui-section-desc">{props.description}</p> : null}
+    <section class={['flex flex-col gap-3', props.class]}>
+      {props.title ? <h2 class="text-lg font-semibold m-0">{props.title}</h2> : null}
+      {props.description ? (
+        <p class="m-0 text-fg-secondary text-md">{props.description}</p>
+      ) : null}
       {props.children}
     </section>
+  )
+}
+
+export function ContentFrame(
+  props: { children?: JSX.Element } & JSX.HTMLAttributes<HTMLDivElement>
+) {
+  const rest = omit(props, 'children', 'class')
+  return (
+    <div {...rest} class={['@container w-full max-w-(--content-max) mx-auto', props.class]}>
+      {props.children}
+    </div>
   )
 }

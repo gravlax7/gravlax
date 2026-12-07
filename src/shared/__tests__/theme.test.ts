@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { THEME_PREFERENCES, isLightTheme, isThemePreference, resolveTheme } from '../theme'
+import {
+  THEME_BACKGROUNDS,
+  THEME_PREFERENCES,
+  isLightTheme,
+  isThemePreference,
+  resolveTheme,
+  themeBackground
+} from '../theme'
 
 describe('resolveTheme', () => {
   it('returns light when preference is light', () => {
@@ -59,5 +66,22 @@ describe('isLightTheme', () => {
     for (const theme of ['dark', 'midnight', 'fjord', 'ember', 'phosphor'] as const) {
       expect(isLightTheme(theme)).toBe(false)
     }
+  })
+})
+
+describe('themeBackground', () => {
+  it('defines a hex background for every resolved theme', () => {
+    for (const pref of THEME_PREFERENCES) {
+      if (pref === 'system') continue
+      expect(THEME_BACKGROUNDS[pref]).toMatch(/^#[0-9a-f]{6}$/i)
+      expect(themeBackground(pref, true)).toBe(THEME_BACKGROUNDS[pref])
+      expect(themeBackground(pref, false)).toBe(THEME_BACKGROUNDS[pref])
+    }
+  })
+
+  it('follows system preference for system and unknown values', () => {
+    expect(themeBackground('system', true)).toBe(THEME_BACKGROUNDS.dark)
+    expect(themeBackground('system', false)).toBe(THEME_BACKGROUNDS.light)
+    expect(themeBackground('unknown', false)).toBe(THEME_BACKGROUNDS.light)
   })
 })

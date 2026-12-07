@@ -10,21 +10,24 @@ export function ProgressBar(props: {
     if (max() <= 0) return 0
     return Math.min(100, Math.max(0, (props.value / max()) * 100))
   }
-  const toneClass = () => {
-    if (props.tone === 'accent') return 'ui-progress-accent'
-    if (props.tone === 'success') return 'ui-progress-success'
-    return ''
+  const barToneClass = () => {
+    if (props.tone === 'accent') return 'bg-accent'
+    if (props.tone === 'success') return 'bg-success'
+    return 'bg-progress'
   }
   return (
     <div
-      class={`ui-progress ${toneClass()} ${props.class ?? ''}`}
+      class={['h-1.5 bg-hover rounded-full overflow-hidden', props.class]}
       role="progressbar"
       aria-valuenow={props.value}
       aria-valuemin={0}
       aria-valuemax={max()}
       aria-label={props.label}
     >
-      <div class="ui-progress-bar" style={{ width: `${pct()}%` }} />
+      <div
+        class={['h-full rounded-full transition-[width] duration-160 ease-snappy', barToneClass()]}
+        style={{ width: `${pct()}%` }}
+      />
     </div>
   )
 }

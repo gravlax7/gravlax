@@ -138,7 +138,7 @@ export function SeedStep(props: {
   })
 
   return (
-    <div class="seed-step">
+    <div class="flex flex-col gap-4">
       <Show when={!uploadDone()}>
         <EmptyState
           icon="activity"
@@ -148,17 +148,17 @@ export function SeedStep(props: {
       </Show>
 
       <Show when={uploadDone()}>
-        <div class="seed-title">Seed</div>
+        <div class="text-lg font-medium">Seed</div>
 
         <Show when={trackerLinks().length > 0}>
-          <Card class="seed-card">
-            <div class="seed-card-title">Uploaded</div>
-            <div class="seed-links">
+          <Card class="flex flex-col gap-3">
+            <div class="text-md font-medium">Uploaded</div>
+            <div class="flex flex-col gap-2">
               <For each={trackerLinks()}>
                 {(entry) => (
-                  <div class="seed-link-group">
-                    <div class="seed-link-head">
-                      <div class="seed-link-tracker">
+                  <div class="flex flex-col gap-2 p-3 border border-border rounded-sm bg-raised">
+                    <div class="flex items-center justify-between gap-2 font-medium">
+                      <div class="flex items-center gap-2">
                         <TrackerIcon trackerId={entry.trackerId} size={18} alt="" />
                         <span>{trackerLabel(entry.trackerId)}</span>
                       </div>
@@ -177,7 +177,7 @@ export function SeedStep(props: {
                     </div>
                     <For each={entry.submissions}>
                       {(submission) => (
-                        <div class="seed-link-row">
+                        <div class="flex items-center flex-wrap gap-3 text-sm text-fg-secondary">
                           <span>{formatLabel(submission)}</span>
                           <SubmissionLinks
                             submission={submission}
@@ -193,16 +193,16 @@ export function SeedStep(props: {
           </Card>
         </Show>
 
-        <Card class="seed-card">
-          <div class="seed-card-header">
-            <div class="seed-header-text">
-              <div class="seed-card-title">Seeding</div>
-              <div class="seed-card-help">
+        <Card class="flex flex-col gap-3">
+          <div class="flex items-start justify-between gap-3">
+            <div class="min-w-0">
+              <div class="text-md font-medium">Seeding</div>
+              <div class="text-fg-muted text-sm">
                 {phaseLabel(phase())}
                 <Show when={seed().error}> — {seed().error}</Show>
               </div>
               <Show when={tasks().length > 0}>
-                <div class="mono seed-summary">{summary()}</div>
+                <div class="font-mono mt-1 text-sm text-fg-muted">{summary()}</div>
               </Show>
             </div>
             <Show when={phase() === 'failed' || phase() === 'done'}>
@@ -231,20 +231,20 @@ export function SeedStep(props: {
           </Show>
 
           <Show when={tasks().length > 0}>
-            <div class="seed-task-list">
+            <div class="flex flex-col gap-3">
               <For each={tasks()}>{(task) => <SeedTaskRow task={task} />}</For>
             </div>
           </Show>
         </Card>
 
         <Show when={torrents().length > 0}>
-          <Card class="seed-card">
-            <div class="seed-card-header">
+          <Card class="flex flex-col gap-3">
+            <div class="flex items-start justify-between gap-3">
               <div>
-                <div class="seed-card-title">Torrent files</div>
-                <div class="seed-card-help">Save or reveal the generated .torrent files.</div>
+                <div class="text-md font-medium">Torrent files</div>
+                <div class="text-fg-muted text-sm">Save or reveal the generated .torrent files.</div>
               </div>
-              <div class="seed-torrents-header-actions">
+              <div class="flex items-center gap-2">
                 <Show when={torrentFolder()}>
                   {(folder) => (
                     <Button
@@ -278,27 +278,34 @@ export function SeedStep(props: {
               </Callout>
             </Show>
 
-            <div class="seed-torrent-list">
+            <div class="flex flex-col gap-2">
               <For each={torrents()}>
                 {(submission) => (
-                  <div class="seed-torrent-row">
-                    <div class="seed-torrent-main">
-                      <div class="seed-torrent-label">
+                  <div class="flex flex-col @xl:flex-row items-start justify-between gap-3 p-3 border border-border rounded-sm bg-raised">
+                    <div class="flex-1 min-w-0">
+                      <div class="flex items-center gap-2 mb-2">
                         <TrackerIcon trackerId={submission.trackerId} size={18} alt="" />
                         <span>{submission.label}</span>
                       </div>
-                      <div class="mono seed-torrent-path" title={submission.torrentPath}>
+                      <div
+                        class="font-mono text-fg-muted text-sm truncate"
+                        title={submission.torrentPath}
+                      >
                         Torrent file: {submission.torrentPath}
                       </div>
                       <Show when={clientSavePath()}>
                         {(value) => (
-                          <div class="seed-torrent-data">
-                            <div class="mono seed-torrent-path" title={value()}>
+                          <div class="flex items-center gap-2">
+                            <div
+                              class="font-mono text-fg-muted text-sm truncate min-w-0"
+                              title={value()}
+                            >
                               Client save location: {value()}
                             </div>
                             <Button
                               variant="ghost"
                               size="sm"
+                              class="shrink-0"
                               onClick={() => void copyDataPath(submission.id, value())}
                             >
                               <Show when={copiedSubmission() === submission.id}>
@@ -310,7 +317,7 @@ export function SeedStep(props: {
                         )}
                       </Show>
                     </div>
-                    <div class="seed-torrent-actions">
+                    <div class="flex items-center gap-2 shrink-0">
                       <Button
                         variant="secondary"
                         size="sm"
@@ -385,13 +392,13 @@ function SeedTaskRow(props: { task: SeedTask }) {
   })
 
   return (
-    <div class="seed-task">
-      <div class="seed-task-top">
-        <div class="seed-task-label">
-          <span class="seed-task-kind">{kindLabel(props.task.kind)}</span>
+    <div class="flex flex-col gap-2 p-3 border border-border rounded-sm bg-raised">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <span class="text-fg-muted text-sm">{kindLabel(props.task.kind)}</span>
           <Show when={props.task.trackerId}>
             {(id) => (
-              <span class="seed-task-tracker">
+              <span class="inline-flex items-center gap-1 shrink-0">
                 <TrackerIcon trackerId={id()} size={18} alt="" />
                 <Badge tone="neutral">{trackerCode(id())}</Badge>
               </span>
@@ -411,11 +418,13 @@ function SeedTaskRow(props: { task: SeedTask }) {
       </Show>
 
       <Show when={stats()}>
-        <div class="mono seed-task-stats">{stats()}</div>
+        <div class="font-mono text-sm text-fg-muted">{stats()}</div>
       </Show>
 
       <Show when={props.task.detail}>
-        <div class="mono seed-task-detail">{props.task.detail}</div>
+        {/* Release paths run long. Truncating keeps the row height fixed while the
+         * current file changes many times a second, which reflow would make unreadable. */}
+        <div class="font-mono text-sm text-fg-secondary truncate">{props.task.detail}</div>
       </Show>
     </div>
   )

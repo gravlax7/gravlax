@@ -29,14 +29,17 @@ import {
   Button,
   Callout,
   Card,
+  Field,
   Icon,
+  Input,
+  Modal,
   Section,
+  Select,
   Spinner,
+  Textarea,
+  Toggle,
   type BadgeTone
 } from '../../../ui'
-import { Modal } from '../../../components/Modal'
-import { Select } from '../../../components/Select'
-import { Toggle } from '../../../components/Toggle'
 import { blurOnEnter } from '../../../keybinds'
 import { TrackerIcon, trackerLabel } from '../../../components/TrackerIcon'
 import { ArtistsEditor, type ArtistEditAction } from '../ArtistsEditor'
@@ -138,6 +141,7 @@ function applyArtistEdit(artists: Artist[], action: ArtistEditAction): Artist[] 
 function BufferedInput(
   props: Omit<JSX.InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'onInput' | 'onFocus' | 'onBlur'> & {
     value: string
+    mono?: boolean
     onChange: (value: string) => void
     onBlur?: (value: string) => void
   }
@@ -145,7 +149,7 @@ function BufferedInput(
   const rest = omit(props, 'value', 'onChange', 'onBlur')
   const buffer = createFocusBuffer(() => props.value, (value) => props.onChange(value))
   return (
-    <input
+    <Input
       {...rest}
       value={buffer.value()}
       onFocus={(e) => buffer.focus(e.currentTarget.value)}
@@ -162,7 +166,7 @@ function TagMismatchNote(props: { message: string | null }) {
   return (
     <Show when={props.message}>
       {(message) => (
-        <div class="upload-report-field-note upload-report-field-warning">{message()}</div>
+        <div class="max-w-[62ch] text-warning text-sm leading-[1.4]">{message()}</div>
       )}
     </Show>
   )
@@ -245,20 +249,22 @@ function BbcodeDescriptionField(props: {
   onCleanup(() => preview.dispose())
 
   return (
-    <div class="upload-report-field upload-report-field-full">
-      <div class="upload-report-field-header">
-        <span>
-          {props.label}
-          <Show when={props.badge === 'groupId'}>
-            <Badge tone="warning">Ignored for destinations with a group ID</Badge>
-          </Show>
-        </span>
+    <Field
+      label={props.label}
+      labelExtra={
+        <Show when={props.badge === 'groupId'}>
+          <Badge tone="warning">Ignored for destinations with a group ID</Badge>
+        </Show>
+      }
+      headerRight={
         <Button variant="secondary" onClick={() => setEditing((v) => !v)}>
           {editing() ? 'Show preview' : 'Edit'}
         </Button>
-      </div>
+      }
+      class="col-span-full"
+    >
       <Show when={props.description}>
-        <div class="upload-report-field-note">{props.description}</div>
+        <div class="max-w-[62ch] text-fg-muted text-sm leading-[1.4]">{props.description}</div>
       </Show>
       <Show
         when={editing()}
@@ -266,7 +272,7 @@ function BbcodeDescriptionField(props: {
           <Show
             when={props.previewTrackerId}
             fallback={
-              <div class="upload-report-bbcode-state">
+              <div class="flex items-center gap-2 min-h-16 p-3 text-fg-muted">
                 {props.previewWaiting ? 'Waiting for tracker health checks…' : 'Select a destination to preview.'}
               </div>
             }
@@ -274,7 +280,7 @@ function BbcodeDescriptionField(props: {
             <Show
               when={!loading()}
               fallback={
-                <div class="upload-report-bbcode-state" aria-live="polite">
+                <div class="flex items-center gap-2 min-h-16 p-3 text-fg-muted" aria-live="polite">
                   <Spinner size="sm" />
                   <span>Loading preview…</span>
                 </div>
@@ -284,7 +290,7 @@ function BbcodeDescriptionField(props: {
                 when={!previewError()}
                 fallback={
                   <Callout tone="warning">
-                    <div class="upload-report-bbcode-error">
+                    <div class="flex flex-1 items-center justify-between gap-3">
                       <span>{previewError()}</span>
                       <Button variant="secondary" onClick={() => preview.retry(previewSource())}>
                         Retry
@@ -293,14 +299,15 @@ function BbcodeDescriptionField(props: {
                   </Callout>
                 }
               >
-                <div class="mono upload-report-bbcode-preview" innerHTML={html()} />
+                <div class="font-mono bbcode-preview" innerHTML={html()} />
               </Show>
             </Show>
           </Show>
         }
       >
-        <textarea
-          class="mono upload-report-textarea"
+        <Textarea
+          mono
+          class="resize-y min-h-32 leading-[1.4]"
           aria-label={props.label}
           rows={props.rows}
           value={buffer.value()}
@@ -309,7 +316,7 @@ function BbcodeDescriptionField(props: {
           onBlur={buffer.blur}
         />
       </Show>
-    </div>
+    </Field>
   )
 }
 
@@ -420,16 +427,14 @@ function CoverImageField(props: {
   }
 
   return (
-    <div class="upload-report-field upload-report-field-full">
-      <div class="upload-report-field-header">
-        <span>Cover image</span>
-      </div>
+    <Field label="Cover image" class="col-span-full">
       <Show
         when={showPreview()}
         fallback={
-          <div class="upload-report-cover-editor">
+          <div class="flex items-center gap-2 min-w-0">
             <BufferedInput
-              class="mono"
+              mono
+              class="flex-1"
               value={props.value}
               placeholder="https://"
               onChange={props.onChange}
@@ -445,19 +450,27 @@ function CoverImageField(props: {
           </div>
         }
       >
-        <div class="upload-report-cover-preview">
-          <button type="button" class="upload-report-cover-thumb-btn" onClick={openCover}>
-            <img class="upload-report-cover-thumb" src={previewSrc()} alt="Cover" />
+        <div class="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            class="group block p-0 m-0 border-0 bg-transparent shrink-0 rounded-sm app-no-drag"
+            onClick={openCover}
+          >
+            <img
+              class="block size-[120px] object-contain border border-border rounded-sm bg-hover group-hover:border-border-strong"
+              src={previewSrc()}
+              alt="Cover"
+            />
           </button>
-          <div class="upload-report-cover-details">
-            <div class="mono upload-report-cover-meta">{meta()}</div>
+          <div class="flex flex-col items-start gap-2 min-w-0">
+            <div class="font-mono text-sm text-fg-secondary wrap-break-word">{meta()}</div>
             <Button variant="secondary" size="sm" onClick={() => setEditing(true)}>
               Edit cover URL
             </Button>
           </div>
         </div>
       </Show>
-    </div>
+    </Field>
   )
 }
 
@@ -477,9 +490,9 @@ function submissionTone(status: UploadSubmission['status']): BadgeTone {
 function SubmissionRow(props: { submission: UploadSubmission; sourceMedia?: string }) {
   const sub = () => props.submission
   return (
-    <div class="upload-submission">
-      <div class="upload-submission-top">
-        <div class="upload-submission-label">
+    <div class="flex flex-col gap-1 p-3 border border-border rounded-sm bg-raised">
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
           <Show when={sub().status === 'running'}>
             <Spinner size="sm" />
           </Show>
@@ -491,7 +504,7 @@ function SubmissionRow(props: { submission: UploadSubmission; sourceMedia?: stri
       <SubmissionLinks submission={sub()} sourceMedia={props.sourceMedia} />
 
       <Show when={sub().error}>
-        {(error) => <div class="upload-submission-error">{error()}</div>}
+        {(error) => <div class="text-sm text-error wrap-anywhere">{error()}</div>}
       </Show>
     </div>
   )
@@ -604,8 +617,8 @@ export function UploadStep(props: {
   return (
     <Section title="Upload" description="Review what will be uploaded and where.">
       {/* TODO(v1.0.0): Remove this beta notice and its styles. */}
-      <Callout tone="info" class="upload-beta-notice">
-        <span>
+      <Callout tone="info" class="flex-wrap">
+        <span class="flex-[1_1_20rem]">
           During beta, it's recommended you check files manually before uploading.
         </span>
         <Button
@@ -627,10 +640,10 @@ export function UploadStep(props: {
       </Show>
 
       <Show when={detailsVisible()}>
-        <Card class="upload-report-card upload-progress-card">
-          <div class="upload-progress-title">Upload details</div>
+        <Card class="flex flex-col gap-3 mb-4">
+          <div class="flex items-center gap-2 font-semibold">Upload details</div>
           <Show when={submissions().length > 0}>
-            <div class="upload-submission-list">
+            <div class="flex flex-col gap-2">
               <For each={submissions()}>
                 {(submission) => (
                   <SubmissionRow submission={submission} sourceMedia={props.state.draft.sourceMedia} />
@@ -642,15 +655,15 @@ export function UploadStep(props: {
             {(error) => <Callout tone="error">{error()}</Callout>}
           </Show>
           <Show when={isRetry()}>
-            <div class="upload-submission-note">
+            <div class="text-sm text-fg-muted">
               Retrying sends only the uploads that have not succeeded.
             </div>
           </Show>
         </Card>
       </Show>
 
-      <Card class="upload-report-card">
-        <div class="upload-report-heading">Destinations</div>
+      <Card class="flex flex-col gap-3 mb-4">
+        <div class="font-semibold">Destinations</div>
         <Show
           when={enabledTrackers().length > 0}
           fallback={
@@ -659,7 +672,7 @@ export function UploadStep(props: {
             </Callout>
           }
         >
-          <div class="upload-report-trackers">
+          <div class="grid grid-cols-1 gap-2">
             <For each={enabledTrackers()}>
               {(id) => {
                 const selected = () => (upload().selectedTrackerIds ?? []).includes(id)
@@ -667,32 +680,45 @@ export function UploadStep(props: {
                   <Card
                     interactive={!healthProblem(id)}
                     selected={selected()}
-                    class="upload-report-tracker"
+                    class="flex flex-col items-stretch gap-2"
                     onClick={() => toggleTracker(id)}
                   >
-                    <div class="upload-report-tracker-main">
+                    <div class="flex items-center gap-3">
                       <TrackerIcon trackerId={id} size={20} />
-                      <div class="upload-report-tracker-name">{trackerLabel(id)}</div>
+                      <div class="flex-1 min-w-0 font-medium">{trackerLabel(id)}</div>
                       <Show when={selected() && healthProblem(id)?.kind !== 'failed'}>
-                        <Icon name="check" size={16} class="upload-report-tracker-check" />
+                        <Icon name="check" size={16} class="text-accent shrink-0" />
                       </Show>
                     </div>
                     <Show when={healthProblem(id)}>
                       {(problem) => (
-                        <div class={['upload-report-tracker-status', { 'upload-report-tracker-status-warning': problem().kind === 'failed' }]}>
-                          <span class="upload-report-tracker-status-message">
+                        <div class="flex items-center flex-wrap gap-3 text-fg-secondary text-sm">
+                          <span
+                            class={[
+                              'inline-flex items-center gap-2',
+                              problem().kind === 'failed' && 'text-warning'
+                            ]}
+                          >
                             <Show when={problem().kind === 'failed'}>
                               <Icon name="alert-triangle" size={16} />
                             </Show>
-                            <span>{problem().kind === 'failed'
-                              ? `${(upload().healthDeselectedTrackerIds ?? []).includes(id) ? 'Deselected' : 'Unavailable'} — ${problem().detail}`
-                              : problem().detail}</span>
+                            <span>
+                              {problem().kind === 'failed'
+                                ? `${(upload().healthDeselectedTrackerIds ?? []).includes(id) ? 'Deselected' : 'Unavailable'} — ${problem().detail}`
+                                : problem().detail}
+                            </span>
                           </span>
                           <Show when={problem().kind === 'failed'}>
-                            <Button variant="secondary" size="sm" onClick={(event) => {
-                              event.stopPropagation()
-                              props.onOpenTrackerSettings(id)
-                            }}>Go to Settings</Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              onClick={(event) => {
+                                event.stopPropagation()
+                                props.onOpenTrackerSettings(id)
+                              }}
+                            >
+                              Go to Settings
+                            </Button>
                           </Show>
                         </div>
                       )}
@@ -708,7 +734,7 @@ export function UploadStep(props: {
       <Show when={mixedGuidance()}>
         {(guidance) => (
           <Callout tone="warning">
-            <div class="upload-mixed-guidance">
+            <div class="grid gap-2">
               <strong>Mixed audio properties in this WEB release</strong>
               <div>{guidance()}</div>
             </div>
@@ -722,11 +748,10 @@ export function UploadStep(props: {
         eligibleTrackerIds={UPLOAD_TRACKER_IDS.filter((id) => !healthProblem(id))}
       />
 
-      <Card class="upload-report-card">
-        <div class="upload-report-heading">Shared release fields</div>
-        <div class="upload-report-grid">
-          <div class="upload-report-field upload-report-field-full">
-            <span>Artists</span>
+      <Card class="flex flex-col gap-3 mb-4">
+        <div class="font-semibold">Shared release fields</div>
+        <div class="grid grid-cols-1 @xl:grid-cols-2 gap-3">
+          <Field label="Artists" class="col-span-full">
             <ArtistsEditor
               artists={artistsForEditor()}
               autoFocus={false}
@@ -735,45 +760,44 @@ export function UploadStep(props: {
               }
             />
             <TagMismatchNote message={mismatch('artists')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>Title</span>
+          <Field label="Title">
             <BufferedInput
-              class="mono"
+              mono
               value={upload().title ?? ''}
               onChange={(value) => patch({ title: value })}
               onKeyDown={blurOnEnter}
             />
             <TagMismatchNote message={mismatch('title')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>Year</span>
+          <Field label="Year">
             <BufferedInput
-              class="mono"
+              mono
               inputmode="numeric"
               value={String(upload().year ?? '')}
               onChange={(value) => patch({ year: parseYear(value) })}
               onKeyDown={blurOnEnter}
             />
             <TagMismatchNote message={mismatch('year')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>Release type</span>
+          <Field label="Release type">
             <Select
               value={upload().releaseType ?? ''}
               options={[...STANDARD_RELEASE_TYPES]}
-              class="upload-report-release-type-select"
+              class="w-[min(100%,360px)]"
               onChange={(releaseType) => patch({ releaseType })}
             />
             <TagMismatchNote message={mismatch('releaseType')} />
-          </div>
+          </Field>
 
           <Show when={showOrpheusSplit()}>
-            <div class="upload-report-field upload-report-field-full upload-report-orpheus-type">
-              <span>Orpheus release type</span>
+            <Field
+              label="Orpheus release type"
+              class="col-span-full p-3 border border-border rounded-sm bg-hover"
+            >
               <Select
                 value={upload().orpheusSplit ? 'split' : 'shared'}
                 options={['shared', 'split']}
@@ -782,30 +806,32 @@ export function UploadStep(props: {
                     ? 'Split'
                     : `Same as shared (${displayOrEmpty(upload().releaseType)})`
                 }
-                class="upload-report-release-type-select"
+                class="w-[min(100%,360px)]"
                 onChange={(value) => patch({ orpheusSplit: value === 'split' })}
               />
-              <div class="upload-report-field-note">
+              <div class="max-w-[62ch] text-fg-muted text-sm leading-[1.4]">
                 Choose Split when each main artist contributes several tracks of new material or
                 new performances.
               </div>
-            </div>
+            </Field>
           </Show>
 
-          <div class="upload-report-field">
-            <span>Media</span>
-            <div class="mono upload-report-readonly">{displayOrEmpty(upload().media)}</div>
-          </div>
+          <Field label="Media">
+            <div class="font-mono min-h-8 py-1.5 px-2 border border-border rounded-sm bg-hover text-fg whitespace-pre-wrap wrap-break-word">
+              {displayOrEmpty(upload().media)}
+            </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>
-              Tags
+          <Field
+            label="Tags"
+            labelExtra={
               <Show when={anySelectedTrackerHasGroupId(upload())}>
                 <Badge tone="warning">Ignored for destinations with a group ID</Badge>
               </Show>
-            </span>
+            }
+          >
             <BufferedInput
-              class="mono"
+              mono
               value={upload().tags ?? ''}
               placeholder="electronic, ambient"
               onChange={(value) => patch({ tags: value })}
@@ -815,7 +841,7 @@ export function UploadStep(props: {
                 if (tags !== value) patch({ tags })
               }}
             />
-          </div>
+          </Field>
 
           <CoverImageField
             value={upload().image ?? ''}
@@ -823,57 +849,53 @@ export function UploadStep(props: {
             onChange={(image) => patch({ image })}
           />
 
-          <div class="upload-report-field">
-            <span>Edition year</span>
+          <Field label="Edition year">
             <BufferedInput
-              class="mono"
+              mono
               inputmode="numeric"
               value={String(upload().remasterYear ?? '')}
               onChange={(value) => patch({ remasterYear: parseYear(value) })}
               onKeyDown={blurOnEnter}
             />
             <TagMismatchNote message={mismatch('remasterYear')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>Edition title</span>
+          <Field label="Edition title">
             <BufferedInput
-              class="mono"
+              mono
               value={upload().remasterTitle ?? ''}
               onChange={(value) => patch({ remasterTitle: value })}
               onKeyDown={blurOnEnter}
             />
             <TagMismatchNote message={mismatch('remasterTitle')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>Record label</span>
+          <Field label="Record label">
             <BufferedInput
-              class="mono"
+              mono
               value={upload().remasterRecordLabel ?? ''}
               onChange={(value) => patch({ remasterRecordLabel: value })}
               onKeyDown={blurOnEnter}
             />
             <TagMismatchNote message={mismatch('remasterRecordLabel')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-field">
-            <span>Catalogue number</span>
+          <Field label="Catalogue number">
             <BufferedInput
-              class="mono"
+              mono
               value={upload().remasterCatalogueNumber ?? ''}
               onChange={(value) => patch({ remasterCatalogueNumber: value })}
               onKeyDown={blurOnEnter}
             />
             <TagMismatchNote message={mismatch('remasterCatalogueNumber')} />
-          </div>
+          </Field>
 
-          <div class="upload-report-toggles">
-            <label class="upload-report-toggle">
+          <div class="col-span-full flex flex-wrap gap-4">
+            <label class="flex items-center gap-2">
               <span>Scene</span>
               <Toggle on={Boolean(upload().scene)} onChange={(scene) => patch({ scene })} />
             </label>
-            <label class="upload-report-toggle">
+            <label class="flex items-center gap-2">
               <span>Unknown release</span>
               <Toggle on={Boolean(upload().unknown)} onChange={(unknown) => patch({ unknown })} />
             </label>
@@ -894,31 +916,31 @@ export function UploadStep(props: {
       </Card>
 
       <Show when={props.state.draft.lossyMaster}>
-        <Card class="upload-report-card upload-lossy-card">
-          <div class="upload-lossy-header">
-            <div class="upload-report-heading">
+        <Card class="flex flex-col gap-4 mb-4">
+          <div class="grid gap-1">
+            <div class="font-semibold">
               {lossyReportLabel(props.state.draft.sourceMedia)} report
             </div>
-            <div class="upload-report-field-note">
+            <div class="max-w-[62ch] text-fg-muted text-sm leading-[1.4]">
               Spectrals you selected for hosting are included in the report.
             </div>
           </div>
-          <Callout tone="warning" class="upload-lossy-warning">
-            <div class="upload-lossy-warning-copy">
-              <div class="upload-lossy-warning-title">
-                <Icon name="eye" size={16} />
+          <Callout tone="warning" class="flex-wrap gap-y-3 gap-x-4 text-sm">
+            <div class="flex-[1_1_30rem] min-w-0">
+              <div class="flex items-center gap-2 font-semibold">
+                <Icon name="eye" size={16} class="shrink-0 text-warning" />
                 <span>This report comment will be visible to other tracker members.</span>
               </div>
-              <p>
+              <p class="mt-2 mb-0 text-fg-secondary leading-[1.6]">
                 If your proof of purchase or borrowing contains personal information, file your{' '}
                 {lossyReportPhrase(props.state.draft.sourceMedia)} report through the website and use
                 the staff-only proof field. Do not include personal information here.
               </p>
             </div>
             <Button
-              variant="ghost"
+              variant="warning"
               size="sm"
-              class="upload-lossy-disable"
+              class="shrink-0"
               disabled={upload().phase === 'submitting' || upload().phase === 'done'}
               onClick={() => void window.gravlax.upload.setLossyMaster(false)}
             >
@@ -929,12 +951,12 @@ export function UploadStep(props: {
           <Show when={lossySourceSuggestion()}>
             {(url) => (
               <Callout tone="warning">
-                <div class="upload-lossy-source">
+                <div class="flex flex-col items-start gap-2 min-w-0">
                   <span>
                     Use this link only if it is where you obtained these files. If you used a
                     different source, enter that instead.
                   </span>
-                  <span class="mono upload-lossy-source-url">{url()}</span>
+                  <span class="font-mono wrap-anywhere">{url()}</span>
                   <Button
                     variant="secondary"
                     size="sm"
@@ -969,8 +991,8 @@ export function UploadStep(props: {
         </Card>
       </Show>
 
-      <div class="upload-report-formats-header">
-        <div class="upload-report-heading">Uploads</div>
+      <div class="flex items-center gap-2 mt-2 mb-3">
+        <div class="font-semibold">Uploads</div>
         <Badge tone="info">
           {(upload().formats ?? []).length} format
           {(upload().formats ?? []).length === 1 ? '' : 's'}
@@ -983,33 +1005,33 @@ export function UploadStep(props: {
       >
         <For each={upload().formats ?? []} keyed={false}>
           {(format, index) => (
-            <Card class="upload-report-format-card">
-              <div class="upload-report-format-title">
+            <Card class="flex flex-col gap-3 mb-3">
+              <div class="flex flex-col gap-1">
                 <strong>{format().label}</strong>
-                <span class="mono upload-report-path">{format().folderPath}</span>
+                <span class="font-mono text-sm text-fg-muted break-all">{format().folderPath}</span>
               </div>
-              <div class="upload-report-grid upload-report-format-grid">
-                <div class="upload-report-field">
-                  <span>Format</span>
-                  <div class="mono upload-report-readonly">{displayOrEmpty(format().format)}</div>
-                </div>
-                <div class="upload-report-field">
-                  <span>Bitrate</span>
-                  <div class="mono upload-report-readonly">{displayOrEmpty(format().bitrate)}</div>
-                </div>
-                <div class="upload-report-field">
-                  <span>Torrent size</span>
-                  <div class="mono upload-report-readonly">
+              <div class="grid grid-cols-1 @xl:grid-cols-3 gap-3">
+                <Field label="Format">
+                  <div class="font-mono min-h-8 py-1.5 px-2 border border-border rounded-sm bg-hover text-fg whitespace-pre-wrap wrap-break-word">
+                    {displayOrEmpty(format().format)}
+                  </div>
+                </Field>
+                <Field label="Bitrate">
+                  <div class="font-mono min-h-8 py-1.5 px-2 border border-border rounded-sm bg-hover text-fg whitespace-pre-wrap wrap-break-word">
+                    {displayOrEmpty(format().bitrate)}
+                  </div>
+                </Field>
+                <Field label="Torrent size">
+                  <div class="font-mono min-h-8 py-1.5 px-2 border border-border rounded-sm bg-hover text-fg whitespace-pre-wrap wrap-break-word">
                     {displayByteSize(format().sizeBytes)}
                   </div>
-                </div>
+                </Field>
                 <Show when={format().logfileNames.length > 0}>
-                  <div class="upload-report-field upload-report-field-full">
-                    <span>Log files</span>
-                    <div class="mono upload-report-logs">
+                  <Field label="Log files" class="col-span-full">
+                    <div class="font-mono text-sm text-fg-muted break-all">
                       {format().logfileNames.join(', ')}
                     </div>
-                  </div>
+                  </Field>
                 </Show>
                 <BbcodeDescriptionField
                   label="Release description"

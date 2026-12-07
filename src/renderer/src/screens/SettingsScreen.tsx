@@ -7,10 +7,21 @@ import { isThemePreference } from '@shared/theme'
 import { sections } from '@shared/config/sections'
 import { normalizeTrackerHosts } from '@shared/config/trackers'
 import { formatByteSize } from '@shared/format'
-import { Modal } from '../components/Modal'
-import { Select } from '../components/Select'
+import {
+  Badge,
+  Button,
+  Callout,
+  ContentFrame,
+  Divider,
+  FieldLabel,
+  Icon,
+  Input,
+  Kbd,
+  Modal,
+  Select,
+  type IconName
+} from '../ui'
 import { blurOnEnter, hasPrimaryModifier } from '../keybinds'
-import { Badge, Button, Callout, Divider, Icon, Kbd, type IconName } from '../ui'
 import { SalmonImportPanel } from './SalmonImportPanel'
 import {
   ImageHostsPanel,
@@ -251,67 +262,37 @@ export function SettingsScreen(props: {
   })
 
   return (
-    <div style={{ display: 'flex', flex: 1, 'min-height': 0 }}>
-      <aside
-        style={{
-          width: '240px',
-          'border-right': '1px solid var(--border)',
-          'background-color': 'var(--bg-surface)',
-          padding: 'var(--space-4) var(--space-2)',
-          display: 'flex',
-          'flex-direction': 'column',
-          gap: 'var(--space-3)',
-          'min-height': 0
-        }}
-      >
-        <div style={{ padding: '0 8px', 'font-weight': 700 }}>Settings</div>
-        <div style={{ position: 'relative', padding: '0 4px' }}>
-          <span
-            style={{
-              position: 'absolute',
-              left: '14px',
-              top: '50%',
-              transform: 'translateY(-50%)',
-              color: 'var(--fg-muted)',
-              display: 'flex'
-            }}
-          >
+    <div class="flex flex-1 min-h-0">
+      <aside class="w-60 border-r border-border bg-surface py-4 px-2 flex flex-col gap-3 min-h-0">
+        <div class="px-2 font-bold">Settings</div>
+        <div class="relative px-1">
+          <span class="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-fg-muted flex">
             <Icon name="search" size={14} />
           </span>
-          <input
+          <Input
             type="search"
+            surface="surface"
             placeholder="Search settings…"
             value={query()}
             onInput={(e) => setQuery(e.currentTarget.value)}
-            style={{
-              width: '100%',
-              padding: '7px 10px 7px 32px',
-              'font-size': 'var(--text-sm)'
-            }}
+            class="pl-8 text-sm"
           />
         </div>
-        <div style={{ flex: 1, overflow: 'auto' }}>
+        <div class="flex-1 overflow-auto">
           <For each={panes()}>
             {(s) => (
               <button
                 type="button"
                 onClick={() => setPaneId(s.id)}
-                style={{
-                  display: 'flex',
-                  width: '100%',
-                  'align-items': 'center',
-                  gap: '8px',
-                  'text-align': 'left',
-                  padding: '8px 10px',
-                  border: '1px solid transparent',
-                  'border-radius': 'var(--radius-sm)',
-                  background: s.id === paneId() ? 'var(--accent-dim)' : 'transparent',
-                  color: s.id === paneId() ? 'var(--accent)' : 'var(--fg-primary)',
-                  'font-weight': s.id === paneId() ? 600 : 400
-                }}
+                class={[
+                  'flex w-full items-center gap-2 text-left py-2 px-2.5 border border-transparent rounded-sm transition-colors duration-120 ease-snappy',
+                  s.id === paneId()
+                    ? 'bg-accent-dim text-accent font-semibold'
+                    : 'bg-transparent text-fg font-normal hover:bg-hover'
+                ]}
               >
                 <Icon name={SECTION_ICONS[s.id] ?? 'settings'} size={14} />
-                <span style={{ flex: 1 }}>{s.title}</span>
+                <span class="flex-1">{s.title}</span>
                 <Show when={issues().some((i) => i.section === s.id)}>
                   <StatusWarn />
                 </Show>
@@ -320,46 +301,40 @@ export function SettingsScreen(props: {
           </For>
         </div>
       </aside>
-      <section
-        style={{
-          flex: 1,
-          display: 'flex',
-          'flex-direction': 'column',
-          'min-width': 0,
-          'min-height': 0
-        }}
-      >
-        <div style={{ padding: 'var(--space-4) var(--space-4) 0' }}>
-          <div class="content-frame">
-            <div style={{ 'font-weight': 700, 'font-size': 'var(--text-xl)' }}>
+      <section class="flex-1 flex flex-col min-w-0 min-h-0">
+        <div class="pt-4 px-4">
+          <ContentFrame>
+            <div class="font-bold text-xl">
               {paneTitle()}
             </div>
             <Show when={paneDescription()}>
               {(description) => (
-                <div style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-md)', 'margin-top': '4px' }}>
+                <div class="text-fg-secondary text-md mt-1">
                   {description()}
                 </div>
               )}
             </Show>
             <Show when={sectionIssues().length > 0}>
-              <Callout tone="error" class="settings-validation-banner">
+              <Callout tone="error" class="mt-4">
                 <Icon name="alert-triangle" size={16} />
                 <div>
-                  <div style={{ 'font-weight': 600 }}>Fix {sectionIssues().length} validation issue{sectionIssues().length === 1 ? '' : 's'} before saving</div>
-                  <ul style={{ margin: '6px 0 0', padding: '0 0 0 18px' }}>
+                  <div class="font-semibold">
+                    Fix {sectionIssues().length} validation issue{sectionIssues().length === 1 ? '' : 's'} before saving
+                  </div>
+                  <ul class="list-disc mt-1.5 mb-0 pl-4.5">
                     <For each={sectionIssues()}>
                       {(issue) => (
-                        <li style={{ 'font-size': 'var(--text-sm)' }}>{issue.message}</li>
+                        <li class="text-sm">{issue.message}</li>
                       )}
                     </For>
                   </ul>
                 </div>
               </Callout>
             </Show>
-          </div>
+          </ContentFrame>
         </div>
-        <div style={{ flex: 1, overflow: 'auto', padding: 'var(--space-4)' }}>
-          <div class="content-frame settings-pane-content">
+        <div class="flex-1 overflow-auto p-4">
+          <ContentFrame>
             <Show
               when={section()}
               fallback={
@@ -434,23 +409,13 @@ export function SettingsScreen(props: {
                 />
               )}
             </Show>
-          </div>
+          </ContentFrame>
         </div>
-        <div
-          style={{
-            display: 'flex',
-            'align-items': 'center',
-            'justify-content': 'space-between',
-            gap: '12px',
-            padding: '12px 16px',
-            'border-top': '1px solid var(--border)',
-            'background-color': 'var(--bg-surface)'
-          }}
-        >
+        <div class="flex items-center justify-between gap-3 py-3 px-4 border-t border-border bg-surface">
           <Show when={dirty()} fallback={<span />}>
             <Badge tone="warning">Unsaved changes</Badge>
           </Show>
-          <div style={{ display: 'flex', gap: '8px', 'align-items': 'center' }}>
+          <div class="flex gap-2 items-center">
             <Show when={section()}>
               <Button variant="danger" onClick={() => setResetPrompt(true)}>
                 Reset section
@@ -547,40 +512,29 @@ function UpdatesPanel(props: {
   }
 
   return (
-    <div style={{ display: 'flex', 'flex-direction': 'column', gap: 'var(--space-4)' }}>
+    <div class="flex flex-col gap-4">
       <Show when={props.result?.status === 'available'}>
         <Callout tone="info">
           <Icon name="download" size={16} />
           <div>
-            <div style={{ 'font-weight': 600 }}>Update available</div>
-            <div style={{ 'margin-top': '4px' }}>
-                Download Gravlax v{latestVersion()}, then install it manually.
+            <div class="font-semibold">Update available</div>
+            <div class="mt-1">
+              Download Gravlax v{latestVersion()}, then install it manually.
             </div>
           </div>
         </Callout>
       </Show>
-      <div
-        style={{
-          display: 'flex',
-          'align-items': 'center',
-          'justify-content': 'space-between',
-          gap: 'var(--space-4)',
-          padding: 'var(--space-4)',
-          border: '1px solid var(--border)',
-          'border-radius': 'var(--radius-md)',
-          'background-color': 'var(--bg-surface)'
-        }}
-      >
+      <div class="flex items-center justify-between gap-4 p-4 border border-border rounded-md bg-surface">
         <div>
-          <div style={{ 'font-weight': 600 }}>Version</div>
-          <div style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)', 'margin-top': '4px' }}>
+          <div class="font-semibold">Version</div>
+          <div class="text-fg-secondary text-sm mt-1">
             Installed: v{props.result?.currentVersion ?? '…'}
           </div>
-          <div style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)', 'margin-top': '4px' }}>
+          <div class="text-fg-secondary text-sm mt-1">
             {message()}
           </div>
         </div>
-        <div style={{ display: 'flex', gap: '8px', 'flex-shrink': 0 }}>
+        <div class="flex gap-2 shrink-0">
           <Show when={props.result?.status === 'available'}>
             <Button variant="primary" onClick={openRelease}>
               Download latest release
@@ -625,15 +579,17 @@ function WorkspacePanel(props: {
 
   return (
     <>
-      <div class="tc-field" style={{ 'padding-bottom': 'var(--space-5)' }}>
-        <label class="settings-field-label" for="workspace-folder-input">
+      <div class="flex flex-col gap-1.5 min-w-0 pb-5">
+        <FieldLabel for="workspace-folder-input" emphasis="strong">
           Workspace folder
-        </label>
-        <div style={{ display: 'flex', gap: '8px' }}>
-          <input
+        </FieldLabel>
+        <div class="flex gap-2">
+          <Input
             id="workspace-folder-input"
-            class={['mono', { 'tc-input-invalid': Boolean(props.issue) }]}
-            style={{ flex: 1 }}
+            surface="surface"
+            mono
+            invalid={Boolean(props.issue)}
+            class="flex-1"
             value={props.workspace}
             placeholder={info() ? `Default: ${info()!.defaultPath}` : 'Default app data folder'}
             onInput={(event) => props.onChange(event.currentTarget.value)}
@@ -655,34 +611,28 @@ function WorkspacePanel(props: {
           </Show>
         </div>
         <FieldError issue={props.issue} />
-        <div class="tc-field-hint">
+        <div class="text-sm leading-[1.4] text-fg-muted">
           Choose a new or empty folder used only by Gravlax. Leave empty to use the default folder.
         </div>
         <Show when={info()}>
           {(current) => (
-            <div class="mono" style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)', 'margin-top': '2px' }}>
+            <div class="font-mono text-fg-secondary text-sm mt-0.5">
               Current: {current().effectivePath}
             </div>
           )}
         </Show>
       </div>
       <Divider />
-      <div style={{ 'padding-top': 'var(--space-5)', 'margin-bottom': 'var(--space-4)' }}>
-        <div style={{ 'font-weight': 700, 'font-size': 'var(--text-lg)' }}>
+      <div class="pt-5 mb-4">
+        <div class="font-bold text-lg">
           Workspace cleanup
         </div>
-        <div
-          style={{
-            color: 'var(--fg-secondary)',
-            'font-size': 'var(--text-sm)',
-            'margin-top': '4px'
-          }}
-        >
+        <div class="text-fg-secondary text-sm mt-1">
           Remove working files from the current workspace folder.
         </div>
       </div>
       <Show when={info() && !info()!.available}>
-        <Callout tone="warning">
+        <Callout tone="warning" class="mb-3">
           <Icon name="alert-triangle" size={16} />
           <div>{info()!.error ?? 'The workspace folder is not available.'}</div>
         </Callout>
@@ -690,7 +640,7 @@ function WorkspacePanel(props: {
       <Callout tone="warning">
         <Icon name="alert-triangle" size={16} />
         <div>
-          <div style={{ 'font-weight': 600 }}>Destructive action</div>
+          <div class="font-semibold">Destructive action</div>
           <div>
             Clearing the workspace cancels active uploads and permanently removes local working copies,
             generated files, and saved upload state. You will not be able to resume those uploads. Your
@@ -698,18 +648,10 @@ function WorkspacePanel(props: {
           </div>
         </div>
       </Callout>
-      <div
-        style={{
-          display: 'flex',
-          'align-items': 'center',
-          'justify-content': 'space-between',
-          gap: 'var(--space-4)',
-          padding: 'var(--space-4) 0'
-        }}
-      >
+      <div class="flex items-center justify-between gap-4 py-4">
         <div>
-          <div style={{ 'font-weight': 600 }}>Clear workspace</div>
-          <div style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)', 'margin-top': '4px' }}>
+          <div class="font-semibold">Clear workspace</div>
+          <div class="text-fg-secondary text-sm mt-1">
             Permanently remove {sizeLabel()} of local workspace files.
           </div>
         </div>
@@ -758,21 +700,14 @@ function StatisticsPanel(props: { stats: UploadStats | null }) {
   }
 
   return (
-    <Show when={props.stats} fallback={<div style={{ color: 'var(--fg-muted)' }}>Loading statistics…</div>}>
+    <Show when={props.stats} fallback={<div class="text-fg-muted">Loading statistics…</div>}>
       {(stats) => (
-        <div style={{ display: 'flex', 'flex-direction': 'column', gap: 'var(--space-5)' }}>
-          <div
-            style={{
-              padding: 'var(--space-4)',
-              border: '1px solid var(--border)',
-              'border-radius': 'var(--radius-md)',
-              'background-color': 'var(--bg-surface)'
-            }}
-          >
-            <div style={{ color: 'var(--fg-secondary)', 'font-size': 'var(--text-sm)' }}>
+        <div class="flex flex-col gap-5">
+          <div class="p-4 border border-border rounded-md bg-surface">
+            <div class="text-fg-secondary text-sm">
               Total uploads
             </div>
-            <div style={{ 'font-size': 'var(--text-2xl)', 'font-weight': 700, 'margin-top': '4px' }}>
+            <div class="text-2xl font-bold mt-1">
               {number.format(totalUploads(stats()))}
             </div>
           </div>
@@ -793,22 +728,19 @@ function StatsBreakdown(props: {
   const number = new Intl.NumberFormat()
   return (
     <div>
-      <div style={{ 'font-weight': 600, 'margin-bottom': '8px' }}>{props.title}</div>
-      <Show when={props.rows.length > 0} fallback={<div style={{ color: 'var(--fg-muted)' }}>{props.empty}</div>}>
-        <div style={{ border: '1px solid var(--border)', 'border-radius': 'var(--radius-md)' }}>
+      <div class="font-semibold mb-2">{props.title}</div>
+      <Show when={props.rows.length > 0} fallback={<div class="text-fg-muted">{props.empty}</div>}>
+        <div class="border border-border rounded-md">
           <For each={props.rows}>
             {(row, index) => (
               <div
-                style={{
-                  display: 'flex',
-                  'justify-content': 'space-between',
-                  gap: 'var(--space-4)',
-                  padding: '10px var(--space-3)',
-                  'border-top': index() === 0 ? '0' : '1px solid var(--border)'
-                }}
+                class={[
+                  'flex justify-between gap-4 py-2.5 px-3',
+                  index() > 0 && 'border-t border-border'
+                ]}
               >
                 <span>{row.label}</span>
-                <span class="mono" style={{ color: 'var(--fg-secondary)' }}>
+                <span class="font-mono text-fg-secondary">
                   {number.format(row.count)}
                 </span>
               </div>
@@ -834,7 +766,7 @@ function formatLabel(id: string): string {
 }
 
 function StatusWarn() {
-  return <span style={{ color: 'var(--error)', display: 'flex' }}><Icon name="alert-triangle" size={12} /></span>
+  return <span class="text-error flex"><Icon name="alert-triangle" size={12} /></span>
 }
 
 function SectionContent(props: {
@@ -848,7 +780,7 @@ function SectionContent(props: {
   return (
     <Switch
       fallback={
-        <div class="tc-settings">
+        <div class="flex flex-col gap-5">
           <For each={props.section.fields}>
             {(field) => (
               <Show
@@ -999,10 +931,12 @@ function FieldRow(props: {
         <Show
           when={props.field.type === 'enum'}
           fallback={
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
-                class={['mono', { 'tc-input-invalid': Boolean(props.issue) }]}
-                style={{ flex: 1 }}
+            <div class="flex gap-2">
+              <Input
+                surface="surface"
+                mono
+                invalid={Boolean(props.issue)}
+                class="flex-1"
                 value={props.value}
                 placeholder={props.field.placeholder}
                 onInput={(e) => props.onChange(e.currentTarget.value)}
@@ -1015,10 +949,11 @@ function FieldRow(props: {
           }
         >
           <Select
+            surface="surface"
             value={props.value}
             options={props.options}
             labelFor={enumLabel}
-            style={{ width: '100%' }}
+            class="w-full"
             onChange={(value) => props.onChange(value)}
           />
         </Show>

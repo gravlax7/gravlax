@@ -1,4 +1,6 @@
 :root {
+  color-scheme: dark;
+
   --accent: #eb6963;
   --accent-hover: #f07a74;
   --accent-dim: #eb696333;
@@ -9,6 +11,7 @@
   --progress: #9b7bff;
   --warning: #ff9f1c;
   --error: #ff4d4f;
+  --error-fg: #1a1012;
   --success: #32d583;
 
   --diff-removed: #ff9aa2;
@@ -18,67 +21,31 @@
   --bg-base: #0d0d0f;
   --bg-surface: #141416;
   --bg-raised: #1b1b1e;
-  --bg-elevated: var(--bg-raised);
   --bg-hover: #232326;
   --bg-overlay: rgba(0, 0, 0, 0.55);
 
   --fg-primary: #e8e8ea;
   --fg-secondary: #a0a0a6;
   --fg-muted: #6e6e75;
-  --fg-faint: #48484e;
 
   --border: #26262a;
   --border-strong: #3a3a40;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
 
-  --font-ui: 'Inter Variable', sans-serif;
-  --font-mono: 'JetBrains Mono Variable', monospace;
-
-  --text-xs: 11px;
-  --text-sm: 12px;
-  --text-md: 13px;
-  --text-lg: 15px;
-  --text-xl: 18px;
-  --text-2xl: 22px;
-  --weight-normal: 400;
-  --weight-medium: 500;
-  --weight-semibold: 600;
-  --weight-bold: 700;
-
-  --space-1: 4px;
-  --space-2: 8px;
-  --space-3: 12px;
-  --space-4: 16px;
-  --space-5: 20px;
-  --space-6: 24px;
-  --space-7: 32px;
-  --space-8: 48px;
-
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-lg: 10px;
-  --radius: var(--radius-sm);
-
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.45);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
-
-  --ease: cubic-bezier(0.2, 0.9, 0.3, 1);
-  --duration-fast: 120ms;
-  --duration: 160ms;
-  --duration-slow: 220ms;
-
-  --titlebar-height: 38px;
-  --content-max: 960px;
-  --sidebar-width: 200px;
+  --elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --elevation-md: 0 8px 24px rgba(0, 0, 0, 0.45);
+  --elevation-lg: 0 16px 48px rgba(0, 0, 0, 0.55);
 
   --toggle-track: #3a3a40;
   --toggle-track-hover: #45454c;
   --toggle-thumb: #ffffff;
+  --icon-plate: #ffffff;
 }
 
 [data-theme='light'] {
+  color-scheme: light;
+
   --accent: #cf4a44;
   --accent-hover: #b83f3a;
   --accent-dim: #cf4a4422;
@@ -89,6 +56,7 @@
   --progress: #6b4fd4;
   --warning: #c77700;
   --error: #d93025;
+  --error-fg: #ffffff;
   --success: #1a8f5c;
 
   --diff-removed: #c44a52;
@@ -104,23 +72,25 @@
   --fg-primary: #1a1816;
   --fg-secondary: #5c5854;
   --fg-muted: #8a8580;
-  --fg-faint: #b0aba5;
 
   --border: #e0dcd6;
   --border-strong: #c8c2ba;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(40, 30, 20, 0.08);
-  --shadow-md: 0 8px 24px rgba(40, 30, 20, 0.12);
-  --shadow-lg: 0 16px 48px rgba(40, 30, 20, 0.16);
+  --elevation-sm: 0 1px 2px rgba(40, 30, 20, 0.08);
+  --elevation-md: 0 8px 24px rgba(40, 30, 20, 0.12);
+  --elevation-lg: 0 16px 48px rgba(40, 30, 20, 0.16);
 
   --toggle-track: #c8c2ba;
   --toggle-track-hover: #b0aba5;
   --toggle-thumb: #ffffff;
+  --icon-plate: #ffffff;
 }
 
 [data-theme='midnight'] {
+  color-scheme: dark;
+
   --accent: #8ab5f9;
   --accent-hover: #b6d1fc;
   --accent-dim: #8ab5f926;
@@ -131,6 +101,7 @@
   --progress: #bda7f1;
   --warning: #f0bf75;
   --error: #ef8096;
+  --error-fg: #0f1324;
   --success: #92d9ac;
 
   --diff-removed: #ee96a7;
@@ -146,24 +117,26 @@
   --fg-primary: #d7dcea;
   --fg-secondary: #a3abc2;
   --fg-muted: #7b839d;
-  --fg-faint: #585c6f;
 
   --border: #292c38;
   --border-strong: #424557;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.72);
+  --elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elevation-md: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --elevation-lg: 0 16px 48px rgba(0, 0, 0, 0.72);
 
   --toggle-track: #424557;
   --toggle-track-hover: #50556d;
   --toggle-thumb: #d7dcea;
+  --icon-plate: #ffffff;
 }
 
 /* Cold Nordic sea: deep teal-black water, warm salmon accent. */
 [data-theme='fjord'] {
+  color-scheme: dark;
+
   --accent: #f28469;
   --accent-hover: #f69c84;
   --accent-dim: #f2846926;
@@ -174,6 +147,7 @@
   --progress: #b89ce8;
   --warning: #f5b85c;
   --error: #eb6067;
+  --error-fg: #0f1c24;
   --success: #6ac8a6;
 
   --diff-removed: #e6949a;
@@ -189,23 +163,25 @@
   --fg-primary: #e3ebed;
   --fg-secondary: #a8b7bd;
   --fg-muted: #809199;
-  --fg-faint: #5c6970;
 
   --border: #2b353b;
   --border-strong: #425057;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.72);
+  --elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elevation-md: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --elevation-lg: 0 16px 48px rgba(0, 0, 0, 0.72);
 
   --toggle-track: #425057;
   --toggle-track-hover: #51636c;
   --toggle-thumb: #e3ebed;
+  --icon-plate: #ffffff;
 }
 
 [data-theme='ember'] {
+  color-scheme: dark;
+
   --accent: #ff884d;
   --accent-hover: #ffa070;
   --accent-dim: #ff884d26;
@@ -216,6 +192,7 @@
   --progress: #d1aae4;
   --warning: #f2c65f;
   --error: #e67078;
+  --error-fg: #261408;
   --success: #a2cb90;
 
   --diff-removed: #e28d92;
@@ -231,24 +208,26 @@
   --fg-primary: #e9e3dd;
   --fg-secondary: #bcb2a9;
   --fg-muted: #988b81;
-  --fg-faint: #6c625a;
 
   --border: #362f2b;
   --border-strong: #554b44;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.48);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.58);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.7);
+  --elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.48);
+  --elevation-md: 0 8px 24px rgba(0, 0, 0, 0.58);
+  --elevation-lg: 0 16px 48px rgba(0, 0, 0, 0.7);
 
   --toggle-track: #554b44;
   --toggle-track-hover: #6a5c53;
   --toggle-thumb: #e9e3dd;
+  --icon-plate: #ffffff;
 }
 
 /* Green-phosphor CRT terminal: monochrome green glow on near-black. */
 [data-theme='phosphor'] {
+  color-scheme: dark;
+
   --accent: #4ce077;
   --accent-hover: #7bec9d;
   --accent-dim: #4ce07726;
@@ -259,6 +238,7 @@
   --progress: #e8c464;
   --warning: #f28c4d;
   --error: #f26d6d;
+  --error-fg: #061207;
   --success: #5ce08a;
 
   --diff-removed: #e8837c;
@@ -274,24 +254,26 @@
   --fg-primary: #d4ecd8;
   --fg-secondary: #9dbfa4;
   --fg-muted: #6f9377;
-  --fg-faint: #48604d;
 
   --border: #1e2c1f;
   --border-strong: #324933;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-base), 0 0 0 4px var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
-  --shadow-md: 0 8px 24px rgba(0, 0, 0, 0.6);
-  --shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.72);
+  --elevation-sm: 0 1px 2px rgba(0, 0, 0, 0.5);
+  --elevation-md: 0 8px 24px rgba(0, 0, 0, 0.6);
+  --elevation-lg: 0 16px 48px rgba(0, 0, 0, 0.72);
 
   --toggle-track: #324933;
   --toggle-track-hover: #3f5c41;
   --toggle-thumb: #d4ecd8;
+  --icon-plate: #ffffff;
 }
 
 /* Fountain pen on cool white paper: crisp ink text, indigo accent. */
 [data-theme='inkwell'] {
+  color-scheme: light;
+
   --accent: #2e3ecd;
   --accent-hover: #232fa8;
   --accent-dim: #2e3ecd1f;
@@ -302,6 +284,7 @@
   --progress: #7c3fc8;
   --warning: #9a6200;
   --error: #c22e2e;
+  --error-fg: #ffffff;
   --success: #177a4c;
 
   --diff-removed: #b33640;
@@ -317,129 +300,18 @@
   --fg-primary: #14161f;
   --fg-secondary: #4a4e5c;
   --fg-muted: #787d8c;
-  --fg-faint: #a8acb8;
 
   --border: #dcdfe6;
   --border-strong: #c0c4cf;
   --border-focus: var(--accent);
   --focus-ring: 0 0 0 2px var(--bg-surface), 0 0 0 4px var(--accent);
 
-  --shadow-sm: 0 1px 2px rgba(25, 30, 55, 0.08);
-  --shadow-md: 0 8px 24px rgba(25, 30, 55, 0.12);
-  --shadow-lg: 0 16px 48px rgba(25, 30, 55, 0.16);
+  --elevation-sm: 0 1px 2px rgba(25, 30, 55, 0.08);
+  --elevation-md: 0 8px 24px rgba(25, 30, 55, 0.12);
+  --elevation-lg: 0 16px 48px rgba(25, 30, 55, 0.16);
 
   --toggle-track: #c0c4cf;
   --toggle-track-hover: #a8acb8;
   --toggle-thumb: #ffffff;
-}
-
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
-}
-
-html,
-body,
-#root {
-  height: 100%;
-  margin: 0;
-}
-
-body {
-  font-family: var(--font-ui);
-  font-size: var(--text-md);
-  background: var(--bg-base);
-  color: var(--fg-primary);
-  overflow: hidden;
-  user-select: none;
-  transition: background-color var(--duration) var(--ease), color var(--duration) var(--ease);
-}
-
-button,
-input,
-textarea {
-  font: inherit;
-  color: var(--fg-primary);
-  background: var(--bg-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-}
-
-button {
-  cursor: pointer;
-  padding: 6px 12px;
-  background: var(--bg-hover);
-  color: var(--fg-primary);
-  transition:
-    background-color var(--duration-fast) var(--ease),
-    border-color var(--duration-fast) var(--ease),
-    color var(--duration-fast) var(--ease),
-    opacity var(--duration-fast) var(--ease);
-}
-
-button:hover:not(:disabled) {
-  background: var(--border-strong);
-  border-color: var(--border-strong);
-}
-
-button:active:not(:disabled) {
-  background: var(--border-strong);
-}
-
-button:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-input,
-textarea {
-  padding: 6px 10px;
-  background: var(--bg-base);
-}
-
-/* Matches button:disabled above. Without this a disabled input keeps its
-   authored background and colour, so it looks editable but silently drops
-   keystrokes. */
-input:disabled,
-textarea:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-input:focus,
-textarea:focus {
-  border-color: var(--border-focus);
-  outline: none;
-}
-
-:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
-}
-
-.mono {
-  font-family: var(--font-mono);
-}
-
-.app-drag {
-  -webkit-app-region: drag;
-}
-
-.app-shell-native-titlebar {
-  --titlebar-height: 0px;
-}
-
-.app-no-drag {
-  -webkit-app-region: no-drag;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+  --icon-plate: #ffffff;
 }
