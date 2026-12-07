@@ -264,12 +264,7 @@ export function SettingsScreen(props: {
           'min-height': 0
         }}
       >
-        <div style={{ 'padding': '0 8px', display: 'flex', 'align-items': 'center', gap: '8px' }}>
-          <div style={{ 'font-weight': 700, flex: 1 }}>Settings</div>
-          <Show when={dirty()}>
-            <Badge tone="warning">Unsaved</Badge>
-          </Show>
-        </div>
+        <div style={{ padding: '0 8px', 'font-weight': 700 }}>Settings</div>
         <div style={{ position: 'relative', padding: '0 4px' }}>
           <span
             style={{
