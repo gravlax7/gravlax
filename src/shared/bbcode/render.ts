@@ -9,23 +9,26 @@ export function renderBbcode(src: string): string {
   return renderNodes(parseBbcode(src))
 }
 
-function renderNodes(nodes: BbNode[]): string {
-  return nodes.map(renderNode).join('')
+function renderNodes(nodes: BbNode[], inLink = false): string {
+  return nodes.map((node) => renderNode(node, inLink)).join('')
 }
 
-function renderNode(node: BbNode): string {
-  if (node.type === 'text') return linkify(node.value)
+function renderNode(node: BbNode, inLink: boolean): string {
+  if (node.type === 'text') return inLink ? escapeText(node.value) : linkify(node.value)
   if (node.type === 'list') {
     const tag = node.ordered ? 'ol' : 'ul'
-    return `<${tag} class="postlist">${node.items.map((item) => `<li>${renderNodes(item).trim()}</li>`).join('')}</${tag}>`
+    return `<${tag} class="postlist">${node.items.map((item) => `<li>${renderNodes(item, inLink).trim()}</li>`).join('')}</${tag}>`
   }
-  return renderTag(node)
+  return renderTag(node, inLink)
 }
 
-function renderTag(tag: BbTag): string {
-  const inner = tag.raw !== undefined ? escapeText(tag.raw) : renderNodes(tag.children)
+function renderTag(tag: BbTag, inLink: boolean): string {
+  const childInLink = inLink || tag.name === 'url'
+  const inner = tag.raw !== undefined ? escapeText(tag.raw) : renderNodes(tag.children, childInLink)
   const attr = tag.attr?.trim() ?? ''
-  if (badAttribute(tag)) return `${escapeText(`[${tag.name}=${attr}]`)}${inner}${tag.unclosed ? '' : escapeText(`[/${tag.name}]`)}`
+  const openRaw = escapeText(`[${tag.name}${tag.attr !== undefined ? `=${attr}` : ''}]`)
+  const closeRaw = tag.end > tag.contentEnd ? escapeText(`[/${tag.name}]`) : ''
+  if (badAttribute(tag)) return `${openRaw}${inner}${closeRaw}`
 
   switch (tag.name) {
     case 'b':
@@ -55,7 +58,7 @@ function renderTag(tag: BbTag): string {
       return ''
     case 'url': {
       const href = attr || tag.raw?.trim() || ''
-      return /^https?:\/\//i.test(href) ? link(href, inner) : inner
+      return !inLink && /^https?:\/\//i.test(href) ? link(href, inner) : inner
     }
     case 'img': {
       const url = (tag.attr ?? tag.raw ?? '').trim()
@@ -83,7 +86,7 @@ function renderTag(tag: BbTag): string {
       return inner
     default:
       // tex and tags that need the tracker's database.
-      return `<code>${escapeText(`[${tag.name}${attr ? `=${attr}` : ''}]`)}${inner}${escapeText(`[/${tag.name}]`)}</code>`
+      return `<code>${openRaw}${inner}${closeRaw}</code>`
   }
 }
 

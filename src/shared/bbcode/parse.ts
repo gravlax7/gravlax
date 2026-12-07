@@ -14,7 +14,7 @@ export const BBCODE_TAGS = new Set([
 const RAW_TAGS = new Set(['code', 'pre', 'plain', 'tex'])
 
 /** Gazelle's opening tag: letters, `*` or `#`, and an optional value free of newlines, quotes and brackets. */
-export const OPEN_TAG = /\[([a-zA-Z*#]+)(?:=((?:[^\n'"[\]]|\[\d*\])+))?\]/y
+const OPEN_TAG = /\[([a-zA-Z*#]+)(?:=((?:[^\n'"[\]]|\[\d*\])+))?\]/y
 const ANY_TAG = /\[(\/)?([a-zA-Z*#]+)(?:=(?:[^\n'"[\]]|\[\d*\])+)?\]/g
 
 interface Span {
@@ -82,9 +82,9 @@ function parseRange(src: string, from: number, to: number): BbNode[] {
       continue
     }
 
-    const close = findClose(src, name, openEnd, to)
-    const contentEnd = close?.start ?? to
     const raw = RAW_TAGS.has(name) || ((name === 'url' || name === 'img') && attr === undefined)
+    const close = findClose(src, name, openEnd, to, raw)
+    const contentEnd = close?.start ?? to
     nodes.push({
       type: 'tag',
       name,
@@ -103,7 +103,7 @@ function parseRange(src: string, from: number, to: number): BbNode[] {
   return nodes
 }
 
-function findClose(src: string, name: string, from: number, to: number): Span | null {
+function findClose(src: string, name: string, from: number, to: number, raw: boolean): Span | null {
   let depth = 1
   ANY_TAG.lastIndex = from
   for (let match = ANY_TAG.exec(src); match && match.index < to; match = ANY_TAG.exec(src)) {
@@ -112,7 +112,7 @@ function findClose(src: string, name: string, from: number, to: number): Span | 
     if (match[1] && match[0].length === name.length + 3) {
       depth -= 1
       if (depth === 0) return { start: match.index, end: match.index + match[0].length }
-    } else if (!match[1]) {
+    } else if (!match[1] && !raw) {
       depth += 1
     }
   }

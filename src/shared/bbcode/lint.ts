@@ -10,7 +10,7 @@ export interface BbcodeIssue {
 }
 
 const SWALLOWS = new Set(['hide', 'spoiler', 'mature', 'quote', 'code', 'pre', 'plain'])
-const LABELLED = new Set(['hide', 'spoiler', 'mature', 'quote', 'url', 'img', 'pad', 'size', 'color', 'colour', 'align'])
+const LABELLED = new Set(['hide', 'spoiler', 'mature', 'quote', 'url', 'img', 'pad', 'size', 'inlinesize', 'color', 'colour', 'align'])
 const LOOKUP_TAGS = new Set(['torrent', 'collage', 'forum', 'thread', 'pl'])
 const MAX_DEPTH = 8
 
@@ -30,14 +30,21 @@ const CSS_COLORS = new Set(
     'slategrey snow springgreen steelblue tan teal thistle tomato turquoise violet wheat white whitesmoke yellow yellowgreen').split(' ')
 )
 
-const URL_HEAD = String.raw`^(?:https?|ftps?|irc):\/\/(?:\w+(?::\w+)?@)?(?:\d{1,3}(?:\.\d{1,3}){3}|localhost(?::\d+)?|(?:[a-z0-9\-_]+\.)+\w{2,6})(?::\d{1,5})?\/?(?:\/?[0-9a-z\-_.,&=@~%\/:;()+|!#]+)*`
+const URL_HOST = String.raw`(?:\w+(?::\w+)?@)?(?:\d{1,3}(?:\.\d{1,3}){3}|localhost|(?:[a-z0-9\-_]+\.)+(?:[a-z]{2,63}|xn--[a-z0-9-]{2,59}))(?::\d{1,5})?`
+const URL_PATH = String.raw`(?:\/[0-9a-z\-_.,&=@~%\/:;()+|!]*)?`
 const URL_TAIL = String.raw`(?:\?[^\s#]*)?(?:#\S*)?$`
 /** Gazelle's `valid_url`, which decides whether a link or image renders. */
-export const VALID_URL = new RegExp(URL_HEAD + URL_TAIL, 'i')
-export const VALID_IMAGE_URL = new RegExp(`${URL_HEAD}\\.(?:avif|bmp|gif|jpe?g|png|svg|tiff|webp)${URL_TAIL}`, 'i')
+export const VALID_URL = new RegExp(`^(?:https?|ftps?|irc):\\/\\/${URL_HOST}${URL_PATH}${URL_TAIL}`, 'i')
+export const VALID_IMAGE_URL = new RegExp(
+  `^https?:\\/\\/${URL_HOST}\\/[0-9a-z\\-_.,&=@~%\\/:;()+|!]+\\.(?:avif|bmp|gif|jpe?g|png|svg|tiff|webp)${URL_TAIL}`,
+  'i'
+)
 
 /** Why a tag's value makes Gazelle print the tag as text, or null when it is fine. */
 export function badAttribute(tag: Pick<BbTag, 'name' | 'attr'>): string | null {
+  if (tag.attr !== undefined && !LABELLED.has(tag.name)) {
+    return `[${tag.name}] does not take a value.`
+  }
   const value = tag.attr?.trim().toLowerCase()
   switch (tag.name) {
     case 'size':
@@ -113,6 +120,13 @@ function checkTag(tag: BbTag, issues: BbcodeIssue[]): void {
         severity: 'error',
         code: 'image-url',
         message: 'Image addresses must be full web addresses ending in an image file type, or the tag shows as text.',
+        ...at
+      })
+    } else if (!/^https:\/\//i.test(url)) {
+      issues.push({
+        severity: 'warning',
+        code: 'image-url',
+        message: 'Use https:// for image addresses; http:// images do not load in preview.',
         ...at
       })
     }
