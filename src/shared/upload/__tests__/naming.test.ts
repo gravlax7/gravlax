@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildFilesRenamePlan,
+  effectiveSourceEncoding,
   isMultiDisc,
   nextRenameFlagsForPathLimits,
+  previewReleaseFolderTemplate,
+  releaseFolderTemplateWarnings,
   validateReleaseFolderTemplate,
   validateTrackFileTemplate
 } from '../naming'
@@ -73,6 +76,25 @@ describe('naming template validation', () => {
     expect(validateReleaseFolderTemplate('{{{missing}}}')).toEqual([
       'Unknown template field {missing}.'
     ])
+  })
+
+  it('suggests canonical casing when a known folder field is mistyped', () => {
+    expect(validateReleaseFolderTemplate('{CatNo}')).toEqual([
+      'Unknown template field {CatNo}. Use {catNo}.'
+    ])
+  })
+
+  it('warns when known folder fields are wrapped in double braces', () => {
+    expect(releaseFolderTemplateWarnings('{title} {{catNo}}')).toEqual([
+      '{catNo} is inside double braces and will print literally. Use {{{catNo}}} to put the field inside literal braces.'
+    ])
+    expect(releaseFolderTemplateWarnings('{title} {{CatNo}} {{catNoOrUpc}}')).toEqual([
+      '{CatNo} is inside double braces and will print literally. Use {{{catNo}}} to put the field inside literal braces.',
+      '{catNoOrUpc} is inside double braces and will print literally. Use {{{catNoOrUpc}}} to put the field inside literal braces.'
+    ])
+    expect(releaseFolderTemplateWarnings('{{{catNo}}}')).toEqual([])
+    expect(releaseFolderTemplateWarnings('{{{label}, {catNoOrUpc}}}')).toEqual([])
+    expect(releaseFolderTemplateWarnings('{title} {{catNo}')).toEqual([])
   })
 
   it.each(['{label', 'label}', '{}', '{{label}'])(
@@ -560,6 +582,112 @@ describe('buildFilesRenamePlan', () => {
 
     expect(plan.folderName).toBe(expected)
     expect(plan.errors).toEqual([])
+  })
+
+  it('renders all 14 folder template fields', () => {
+    const plan = buildFilesRenamePlan({
+      release: {
+        artists: [{ name: 'Boards of Canada', role: 'main' }],
+        albumArtist: 'BoC',
+        title: 'Geogaddi',
+        year: '2013-10-21',
+        groupYear: '2002-02-18',
+        editionTitle: 'Reissue',
+        label: 'Warp',
+        catNo: 'WARPLP101R',
+        upc: '0801061010119',
+        releaseType: 'Album'
+      },
+      files: {
+        original: {},
+        apply: {
+          phase: 'idle',
+          onDiskModified: false,
+          stripEmbeddedCoverArt: true,
+          renameReleaseFolder: true,
+          renameTrackFiles: true,
+          currentFolderName: 'old',
+          files: []
+        }
+      },
+      naming: {
+        ...naming,
+        releaseFolderTemplate:
+          '{artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}'
+      },
+      sourceMedia: 'WEB',
+      encoding: '24bit Lossless'
+    })
+
+    expect(plan.folderName).toBe(
+      'Boards of Canada, BoC, Geogaddi, 2013, 2002, Reissue, Warp, WARPLP101R, 0801061010119, WARPLP101R, WEB, 24bit FLAC, 24bit Lossless, Album'
+    )
+    expect(plan.errors).toEqual([])
+  })
+
+  it('trims stray spaces and separators inside parentheses and square brackets', () => {
+    expect(
+      buildFolderPlan(
+        { title: 'Album', year: '2024' },
+        '{title} ({editionTitle} - {year}) [{source} {editionTitle}]'
+      ).folderName
+    ).toBe('Album (2024) [WEB]')
+
+    expect(
+      buildFolderPlan(
+        { title: 'Album' },
+        '{title} ({editionTitle} - ) [{editionTitle} / ]'
+      ).folderName
+    ).toBe('Album')
+  })
+})
+
+describe('effectiveSourceEncoding', () => {
+  it('prefers transcode inspection encoding and falls back to fileChecks bit depth', () => {
+    expect(effectiveSourceEncoding('Lossless', 24)).toBe('Lossless')
+    expect(effectiveSourceEncoding('24bit Lossless', 16)).toBe('24bit Lossless')
+    expect(effectiveSourceEncoding(undefined, 24)).toBe('24bit Lossless')
+    expect(effectiveSourceEncoding(undefined, 16)).toBe('Lossless')
+    expect(effectiveSourceEncoding(undefined, 0)).toBeUndefined()
+    expect(effectiveSourceEncoding(undefined, undefined)).toBeUndefined()
+  })
+})
+
+describe('previewReleaseFolderTemplate', () => {
+  it('renders 16-bit, 24-bit, and MP3 V0 previews for valid templates', () => {
+    expect(previewReleaseFolderTemplate('{artists} - {title} ({year}) [{source} {format}]')).toEqual({
+      flac16: 'Boards of Canada - Geogaddi (2013) [WEB FLAC]',
+      flac24: 'Boards of Canada - Geogaddi (2013) [WEB 24bit FLAC]',
+      mp3V0: 'Boards of Canada - Geogaddi (2013) [WEB MP3 V0]',
+      errors: [],
+      warnings: []
+    })
+  })
+
+  it('includes double-brace warnings alongside rendered previews', () => {
+    const preview = previewReleaseFolderTemplate('{artists} - {title} {{catNoOrUpc}}')
+    expect(preview.flac16).toBe('Boards of Canada - Geogaddi {catNoOrUpc}')
+    expect(preview.warnings).toEqual([
+      '{catNoOrUpc} is inside double braces and will print literally. Use {{{catNoOrUpc}}} to put the field inside literal braces.'
+    ])
+    expect(preview.errors).toEqual([])
+  })
+
+  it('returns blank previews when the template is invalid or empty', () => {
+    expect(previewReleaseFolderTemplate('')).toEqual({
+      flac16: '',
+      flac24: '',
+      mp3V0: '',
+      errors: [],
+      warnings: []
+    })
+    expect(previewReleaseFolderTemplate('{artists} - {CatNo}')).toEqual({
+      flac16: '',
+      flac24: '',
+      mp3V0: '',
+      errors: ['Unknown template field {CatNo}. Use {catNo}.'],
+      warnings: []
+    })
   })
 })
 

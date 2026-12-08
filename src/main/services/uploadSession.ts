@@ -116,7 +116,7 @@ import { createEnabledTrackers } from '@main/core/tools/trackers'
 import { extractAlbumReleaseWithEmbeddedCoverArt } from '@main/core/tags/extract'
 import { discoverFLACFiles } from '@main/core/tools/flacFiles'
 import { enumerateReleasePaths } from '@main/core/tools/releaseFiles'
-import { buildFilesRenamePlan } from '@shared/upload/naming'
+import { buildFilesRenamePlan, effectiveSourceEncoding } from '@shared/upload/naming'
 import { METADATA_PROVIDER_MANUAL } from '@shared/types/upload'
 import { TaskScope, isAbortError, type TaskHandle } from '@main/services/taskSlot'
 import { UploadSessionRuntime, type UploadSessionRuntimeDeps } from '@main/services/uploadSessionRuntime'
@@ -704,7 +704,10 @@ export class UploadSession {
         files: next.files,
         naming: this.deps.getConfig().naming,
         sourceMedia: next.draft.sourceMedia,
-        encoding: next.transcode.inspection?.encoding,
+        encoding: effectiveSourceEncoding(
+          next.transcode.inspection?.encoding,
+          next.fileChecks?.audio?.highestBitDepth
+        ),
         writeTags: !isKeepExistingSelection(next.metadata.selected)
       })
       next = {

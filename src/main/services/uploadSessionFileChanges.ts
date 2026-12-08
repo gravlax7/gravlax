@@ -35,7 +35,11 @@ import {
 } from '@shared/tags/editor'
 import { invalidReleaseDateFields } from '@shared/tags/dates'
 import { missingRequiredTags } from '@shared/tags/requiredTags'
-import { buildFilesRenamePlan, nextRenameFlagsForPathLimits } from '@shared/upload/naming'
+import {
+  buildFilesRenamePlan,
+  effectiveSourceEncoding,
+  nextRenameFlagsForPathLimits
+} from '@shared/upload/naming'
 import { sourceRestoreUnavailableMessage } from '@shared/upload/sourceRestore'
 import { applyTagsAndRenames as writeTagsAndRenames } from '@main/core/tools/files/apply'
 import { extractAlbumReleaseWithEmbeddedCoverArt } from '@main/core/tags/extract'
@@ -135,7 +139,10 @@ export class UploadSessionFileChanges {
         files: state.files,
         naming,
         sourceMedia: state.draft.sourceMedia,
-        encoding: state.transcode.inspection?.encoding,
+        encoding: effectiveSourceEncoding(
+          state.transcode.inspection?.encoding,
+          state.fileChecks?.audio?.highestBitDepth
+        ),
         writeTags
       }
       const nextFlags = nextRenameFlagsForPathLimits(planInput)

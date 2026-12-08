@@ -91,21 +91,97 @@ function parseNamingTemplate(template: string): { parts: TemplatePart[]; unmatch
   return { parts, unmatchedBrace }
 }
 
+function lowercaseFieldMap(allowed: ReadonlySet<string>): Map<string, string> {
+  const byLower = new Map<string, string>()
+  for (const key of allowed) byLower.set(key.toLowerCase(), key)
+  return byLower
+}
+
 export function validateNamingTemplate(template: string, allowed: ReadonlySet<string>): string[] {
   const errors: string[] = []
+  const byLower = lowercaseFieldMap(allowed)
   const parsed = parseNamingTemplate(template)
   for (const part of parsed.parts) {
     if (part.kind === 'field' && !allowed.has(part.value)) {
-      errors.push(`Unknown template field {${part.value}}.`)
+      const canonical = byLower.get(part.value.toLowerCase())
+      errors.push(
+        canonical
+          ? `Unknown template field {${part.value}}. Use {${canonical}}.`
+          : `Unknown template field {${part.value}}.`
+      )
     }
   }
   if (parsed.unmatchedBrace) errors.push('Template contains an unmatched brace.')
   return errors
 }
 
+export function namingTemplateWarnings(template: string, allowed: ReadonlySet<string>): string[] {
+  const parsed = parseNamingTemplate(template)
+  if (parsed.unmatchedBrace) return []
+  const byLower = lowercaseFieldMap(allowed)
+  const warnings: string[] = []
+  for (const part of parsed.parts) {
+    if (part.kind !== 'text') continue
+    for (const match of part.value.matchAll(/\{([^{}]+)\}/g)) {
+      const raw = match[1]
+      if (!raw) continue
+      const canonical = byLower.get(raw.trim().toLowerCase())
+      if (!canonical) continue
+      warnings.push(
+        `{${raw}} is inside double braces and will print literally. Use {{{${canonical}}}} to put the field inside literal braces.`
+      )
+    }
+  }
+  return [...new Set(warnings)]
+}
+
 export const validateTrackFileTemplate = (template: string): string[] => validateNamingTemplate(template, TRACK_KEYS)
 export const validateMultiDiscFolderTemplate = (template: string): string[] => validateNamingTemplate(template, DISC_KEYS)
 export const validateReleaseFolderTemplate = (template: string): string[] => validateNamingTemplate(template, FOLDER_KEYS)
+export const releaseFolderTemplateWarnings = (template: string): string[] => namingTemplateWarnings(template, FOLDER_KEYS)
+
+export function effectiveSourceEncoding(
+  inspectionEncoding: TranscodeEncoding | undefined,
+  highestBitDepth?: number
+): TranscodeEncoding | undefined {
+  if (inspectionEncoding) return inspectionEncoding
+  if (highestBitDepth && highestBitDepth >= 24) return '24bit Lossless'
+  if (highestBitDepth && highestBitDepth > 0) return 'Lossless'
+  return undefined
+}
+
+const SAMPLE_PREVIEW_RELEASE: Release = {
+  artists: [{ name: 'Boards of Canada', role: 'main' }],
+  albumArtist: 'Boards of Canada',
+  title: 'Geogaddi',
+  year: '2013',
+  groupYear: '2002',
+  editionTitle: 'Reissue',
+  label: 'Warp Records',
+  catNo: 'WARPLP101R',
+  upc: '0801061010119',
+  releaseType: 'Album'
+}
+
+export interface ReleaseFolderPreview {
+  flac16: string
+  flac24: string
+  mp3V0: string
+  errors: string[]
+  warnings: string[]
+}
+
+export function previewReleaseFolderTemplate(template: string): ReleaseFolderPreview {
+  const errors = validateReleaseFolderTemplate(template)
+  const warnings = releaseFolderTemplateWarnings(template)
+  if (template.trim() === '' || errors.length > 0) {
+    return { flac16: '', flac24: '', mp3V0: '', errors, warnings }
+  }
+  const flac16 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', 'Lossless')
+  const flac24 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', '24bit Lossless')
+  const mp3V0 = projectMp3FolderName(flac16, 'V0')
+  return { flac16, flac24, mp3V0, errors, warnings }
+}
 
 export function isVariousArtistsRelease(release: Release): boolean {
   if (isVariousArtistsName(release.albumArtist ?? '')) return true
@@ -186,25 +262,12 @@ export function buildFilesRenamePlan(input: FilesRenamePlanInput): FilesRenamePl
       : discFolder ? `${discFolder}/${targetFilename}` : targetFilename
     return { id: file.id, currentPath: file.currentPath, targetPath, targetFilename, changed: file.currentPath !== targetPath }
   })
-  const year = dateYear(release.year || release.groupYear)
-  const catNo = release.catNo ?? ''
-  const upc = release.upc ?? ''
-  const generatedFolder = sanitize(renderTemplate(naming.releaseFolderTemplate, {
-    artists: mainArtists(release.artists),
-    albumArtist: release.albumArtist ?? '',
-    title: release.title ?? '',
-    year,
-    groupYear: dateYear(release.groupYear),
-    editionTitle: release.editionTitle ?? '',
-    label: release.label ?? '',
-    catNo,
-    upc,
-    catNoOrUpc: catNo.trim() ? catNo : upc,
-    source: input.sourceMedia,
-    format: input.encoding === '24bit Lossless' ? '24bit FLAC' : 'FLAC',
-    encoding: input.encoding ?? 'Lossless',
-    releaseType: release.releaseType ?? ''
-  }))
+  const generatedFolder = renderReleaseFolder(
+    naming.releaseFolderTemplate,
+    release,
+    input.sourceMedia,
+    input.encoding
+  )
   const folderName = files.apply.grandfathered
     ? files.apply.currentFolderName
     : files.apply.renameReleaseFolder
@@ -364,17 +427,51 @@ export function buildFilesRenamePlan(input: FilesRenamePlanInput): FilesRenamePl
   }
 }
 
+function renderReleaseFolder(
+  template: string,
+  release: Release,
+  sourceMedia: SourceMedia | '',
+  encoding?: TranscodeEncoding
+): string {
+  const year = dateYear(release.year || release.groupYear)
+  const catNo = release.catNo ?? ''
+  const upc = release.upc ?? ''
+  return sanitize(renderTemplate(template, {
+    artists: mainArtists(release.artists),
+    albumArtist: release.albumArtist ?? '',
+    title: release.title ?? '',
+    year,
+    groupYear: dateYear(release.groupYear),
+    editionTitle: release.editionTitle ?? '',
+    label: release.label ?? '',
+    catNo,
+    upc,
+    catNoOrUpc: catNo.trim() ? catNo : upc,
+    source: sourceMedia,
+    format: encoding === '24bit Lossless' ? '24bit FLAC' : 'FLAC',
+    encoding: encoding ?? 'Lossless',
+    releaseType: release.releaseType ?? ''
+  }))
+}
+
 function renderTemplate(template: string, values: Record<string, string>): string {
   let value = parseNamingTemplate(template).parts
     .map((part) => part.kind === 'field' ? values[part.value] ?? '' : part.value)
     .join('')
-  value = value.replace(/\([^()]*\)/g, (part) => hasUsefulText(part.slice(1, -1)) ? part : '')
-  value = value.replace(/\[[^\[\]]*\]/g, (part) => hasUsefulText(part.slice(1, -1)) ? part : '')
-  value = value.replace(/\{[^{}]*\}/g, (part) => {
-    const content = part.slice(1, -1).replace(/^[\s,;:/_-]+|[\s,;:/_-]+$/g, '')
-    return hasUsefulText(content) ? `{${content}}` : ''
-  })
+  value = cleanBracketGroups(value)
   return value.replace(/\s+/g, ' ').replace(/^\s*[-–—]\s*|\s*[-–—]\s*$/g, '').trim()
+}
+
+function cleanBracketGroups(value: string): string {
+  return value
+    .replace(/\([^()]*\)/g, (part) => cleanBracketPart(part, '(', ')'))
+    .replace(/\[[^\[\]]*\]/g, (part) => cleanBracketPart(part, '[', ']'))
+    .replace(/\{[^{}]*\}/g, (part) => cleanBracketPart(part, '{', '}'))
+}
+
+function cleanBracketPart(part: string, open: string, close: string): string {
+  const content = part.slice(1, -1).replace(/^[\s,;:/_-]+|[\s,;:/_-]+$/g, '')
+  return hasUsefulText(content) ? `${open}${content}${close}` : ''
 }
 
 function hasUsefulText(value: string): boolean {
@@ -646,15 +743,29 @@ export function nextRenameFlagsForPathLimits(input: FilesRenamePlanInput): {
   return { renameReleaseFolder: true, renameTrackFiles: true }
 }
 
+const HI_RES_TAG = /\b24-(?:44(?:\.1)?|48|88(?:\.2)?|96|176(?:\.4)?|192)\b/i
+
+function stripHiResTag(value: string): string {
+  return cleanBracketGroups(value.replace(HI_RES_TAG, ''))
+    .replace(/\s+/g, ' ')
+    .replace(/^\s*[-–—]\s*|\s*[-–—]\s*$/g, '')
+    .trim()
+}
+
 export function projectMp3FolderName(folderName: string, bitrate: string): string {
   const flac = /(24 ?bit )?FLAC/i
   const lossless = /Lossless/i
   let value = folderName
   if (flac.test(value)) {
+    value = HI_RES_TAG.test(value) ? stripHiResTag(value) : value
     if (lossless.test(value)) return value.replace(flac, 'MP3').replace(lossless, bitrate)
     return value.replace(flac, `MP3 ${bitrate}`)
   }
-  if (lossless.test(value)) return `${value.replace(lossless, bitrate)} [MP3]`
+  if (lossless.test(value)) {
+    value = HI_RES_TAG.test(value) ? stripHiResTag(value) : value
+    return `${value.replace(lossless, bitrate)} [MP3]`
+  }
+  if (HI_RES_TAG.test(value)) return value.replace(HI_RES_TAG, `MP3 ${bitrate}`)
   return `${value} [MP3 ${bitrate}]`
 }
 
@@ -663,12 +774,21 @@ export function projectDownconvertFolderName(
   bitDepth: number,
   sampleRateKhz: number | null
 ): string {
-  let value = folderName
-  if (/(24 ?bit )FLAC/i.test(value)) value = value.replace(/(24 ?bit )FLAC/i, 'FLAC')
-  else if (/FLAC/i.test(value)) value = value.replace(/FLAC/i, '16bit FLAC')
-  else value += ' [FLAC]'
-  if (sampleRateKhz && bitDepth === 24) value = value.replace(/FLAC/i, `24-${sampleRateKhz}`)
-  return value
+  if (bitDepth === 24 && sampleRateKhz) {
+    const rate = `24-${sampleRateKhz}`
+    if (HI_RES_TAG.test(folderName)) return folderName.replace(HI_RES_TAG, rate)
+    if (/(24 ?bit )?FLAC/i.test(folderName)) return folderName.replace(/(24 ?bit )?FLAC/i, rate)
+    return `${folderName} [${rate}]`
+  }
+  if (HI_RES_TAG.test(folderName)) {
+    if (/FLAC/i.test(folderName)) {
+      return stripHiResTag(folderName.replace(/(24 ?bit )FLAC/i, 'FLAC'))
+    }
+    return folderName.replace(HI_RES_TAG, 'FLAC')
+  }
+  if (/(24 ?bit )FLAC/i.test(folderName)) return folderName.replace(/(24 ?bit )FLAC/i, 'FLAC')
+  if (/FLAC/i.test(folderName)) return folderName.replace(/FLAC/i, '16bit FLAC')
+  return `${folderName} [FLAC]`
 }
 
 function stableHash(value: string): string {

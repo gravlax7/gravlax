@@ -35,6 +35,15 @@ describe('buildMp3OutputPath', () => {
       'Artist - Album [MP3 V0]'
     )
   })
+
+  it('strips hi-res rate tags when converting to MP3', () => {
+    expect(basename(buildMp3OutputPath('/tmp/Artist - Album [WEB-FLAC] [24-96]', 'V0'))).toBe(
+      'Artist - Album [WEB-MP3 V0]'
+    )
+    expect(basename(buildMp3OutputPath('/tmp/Artist - Album [WEB 24-96]', '320'))).toBe(
+      'Artist - Album [WEB MP3 320]'
+    )
+  })
 })
 
 describe('buildDownconvertOutputPath', () => {
@@ -60,5 +69,23 @@ describe('buildDownconvertOutputPath', () => {
     expect(
       basename(buildDownconvertOutputPath('/tmp/Artist - Album [WEB 24bit FLAC]', 24, 96000))
     ).toBe('Artist - Album [WEB 24-96]')
+  })
+
+  it('replaces FLAC without adding 16bit on 24-bit rate reduction', () => {
+    expect(
+      basename(buildDownconvertOutputPath('/tmp/Artist - Album [WEB FLAC]', 24, 96000))
+    ).toBe('Artist - Album [WEB 24-96]')
+  })
+
+  it('updates or strips existing hi-res tags on downconvert', () => {
+    expect(
+      basename(buildDownconvertOutputPath('/tmp/Artist - Album [WEB-FLAC] [24-192]', 24, 96000))
+    ).toBe('Artist - Album [WEB-FLAC] [24-96]')
+    expect(
+      basename(buildDownconvertOutputPath('/tmp/Artist - Album [WEB-FLAC] [24-96]', 16, 48000))
+    ).toBe('Artist - Album [WEB-FLAC]')
+    expect(
+      basename(buildDownconvertOutputPath('/tmp/Artist - Album [WEB 24-96]', 16, 48000))
+    ).toBe('Artist - Album [WEB FLAC]')
   })
 })
