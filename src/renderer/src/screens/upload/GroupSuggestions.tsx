@@ -12,7 +12,7 @@ import { parseTorrentPageRef } from '@shared/upload/dupeSearch'
 import { withGroupIdForTracker } from '@shared/upload/groupIds'
 import { stepIndexOf } from '@shared/upload/stepGating'
 import { formatByteSize } from '@shared/format'
-import { Badge, Button, Callout, Card, Icon, IconButton, ariaBool } from '../../ui'
+import { Badge, Button, Callout, Card, Field, Icon, IconButton, Input, ariaBool } from '../../ui'
 import { TrackerIcon, trackerLabel } from '../../components/TrackerIcon'
 import { createSelectedGroupId } from './groupSelection'
 
@@ -47,11 +47,22 @@ function formatTorrentLine(t: TrackerGroupDetail['torrents'][number]): string {
   return parts.join(' · ') || 'Torrent'
 }
 
+function choiceCardClass(selected: boolean, extra?: string): Array<string | false | undefined> {
+  return [
+    'block w-full text-left text-inherit border rounded-md p-4 transition-colors duration-120 ease-snappy app-no-drag',
+    selected
+      ? 'border-accent bg-accent-dim shadow-[inset_0_0_0_1px_var(--accent-border)] focus-visible:ring-focus'
+      : 'border-border bg-raised hover:border-border-strong',
+    extra
+  ]
+}
+
 function TrackerGroupPanel(props: {
   trackerId: UploadTrackerId
   state: UploadFlowStateJSON
   results: TrackerGroupSuggestion[]
   status: string | undefined
+  divided?: boolean
 }) {
   const upload = () => props.state.upload
   const groupId = createSelectedGroupId(upload, () => props.trackerId)
@@ -155,9 +166,14 @@ function TrackerGroupPanel(props: {
   }
 
   return (
-    <div class="group-suggestions-tracker">
-      <div class="group-suggestions-tracker-header">
-        <span class="group-suggestions-tracker-title">
+    <div
+      class={[
+        'flex flex-col gap-3',
+        props.divided && 'border-t border-border-strong pt-4 mt-1'
+      ]}
+    >
+      <div class="flex items-center gap-2 flex-wrap">
+        <span class="inline-flex items-center gap-2">
           <TrackerIcon trackerId={props.trackerId} size={18} />
           <strong>{trackerLabel(props.trackerId)}</strong>
         </span>
@@ -171,19 +187,19 @@ function TrackerGroupPanel(props: {
 
       <button
         type="button"
-        class={['ui-card ui-card-interactive group-choice-card', { 'ui-card-selected': groupId() == null }]}
+        class={choiceCardClass(groupId() == null)}
         aria-pressed={ariaBool(groupId() == null)}
         onClick={selectNewGroup}
       >
-        <div class="metadata-card-row">
-          <div class="metadata-card-main">
-            <div class="metadata-card-title">New group</div>
-            <div class="metadata-card-desc">
+        <div class="flex items-start gap-3">
+          <div class="flex-1 min-w-0">
+            <div class="font-semibold">New group</div>
+            <div class="text-sm text-fg-secondary">
               Create a new torrent group on {trackerLabel(props.trackerId)}.
             </div>
           </div>
           <Show when={groupId() == null}>
-            <Icon name="check" size={16} class="metadata-check" />
+            <Icon name="check" size={16} class="text-accent shrink-0" />
           </Show>
         </div>
       </button>
@@ -192,7 +208,7 @@ function TrackerGroupPanel(props: {
         when={props.results.length > 0}
         fallback={
           <Show when={props.status === 'done'}>
-            <div class="group-suggestions-empty">No matching groups found.</div>
+            <div class="text-sm text-fg-muted">No matching groups found.</div>
           </Show>
         }
       >
@@ -200,25 +216,27 @@ function TrackerGroupPanel(props: {
           {(result) => {
             const selected = () => groupId() === result().groupId
             return (
-              <div class="metadata-result-row">
+              <div class="flex items-stretch gap-1">
                 <button
                   type="button"
-                  class={['ui-card ui-card-interactive group-choice-card metadata-result-card', { 'ui-card-selected': selected() }]}
+                  class={choiceCardClass(selected(), 'flex-1 min-w-0')}
                   aria-pressed={ariaBool(selected())}
                   onClick={() => selectSuggestion(result())}
                 >
-                  <div class="metadata-card-row">
-                    <div class="metadata-card-main">
-                      <div class="metadata-card-title">{formatGroupTitle(result())}</div>
-                      <div class="metadata-card-desc">
+                  <div class="flex items-start gap-3">
+                    <div class="flex-1 min-w-0">
+                      <div class="font-semibold">{formatGroupTitle(result())}</div>
+                      <div class="text-sm text-fg-secondary">
                         <Show when={formatSuggestionMeta(result())}>
                           {(meta) => <span>{meta()}</span>}
                         </Show>
                       </div>
-                      <div class="metadata-result-url mono">#{result().groupId}</div>
+                      <div class="font-mono text-sm text-fg-muted mt-1 wrap-anywhere">
+                        #{result().groupId}
+                      </div>
                     </div>
                     <Show when={selected()}>
-                      <Icon name="check" size={16} class="metadata-check" />
+                      <Icon name="check" size={16} class="text-accent shrink-0" />
                     </Show>
                   </div>
                 </button>
@@ -237,23 +255,23 @@ function TrackerGroupPanel(props: {
         </For>
 
         <Show when={hiddenCount() > 0 && !showAll()}>
-          <button type="button" class="metadata-show-all" onClick={() => setShowAll(true)}>
+          <Button variant="link" class="self-start" onClick={() => setShowAll(true)}>
             Show all {props.results.length} results
-          </button>
+          </Button>
         </Show>
         <Show when={showAll() && props.results.length > 5}>
-          <button type="button" class="metadata-show-all" onClick={() => setShowAll(false)}>
+          <Button variant="link" class="self-start" onClick={() => setShowAll(false)}>
             Show fewer
-          </button>
+          </Button>
         </Show>
       </Show>
 
       <Show when={groupId() != null}>
-        <div class="group-suggestions-detail">
+        <div class="flex flex-col gap-2 pt-2 border-t border-border">
           <Show when={detail()}>
             {(d) => (
-              <div class="group-suggestions-detail-title-row">
-                <div class="group-suggestions-detail-title">{formatGroupTitle(d())}</div>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 min-w-0 text-sm font-semibold">{formatGroupTitle(d())}</div>
                 <IconButton
                   icon="external-link"
                   label="Open group on tracker"
@@ -265,19 +283,19 @@ function TrackerGroupPanel(props: {
               </div>
             )}
           </Show>
-          <div class="group-suggestions-detail-heading">Existing torrents in group</div>
+          <div class="text-sm font-semibold text-fg-secondary">Existing torrents in group</div>
           <Show when={detailLoading()}>
-            <div class="group-suggestions-empty">Loading group details…</div>
+            <div class="text-sm text-fg-muted">Loading group details…</div>
           </Show>
           <Show when={detailError()}>
             {(error) => <Callout tone="error">{error()}</Callout>}
           </Show>
           <Show when={detail()}>
             {(d) => (
-              <div class="group-suggestions-torrents mono">
+              <div class="flex flex-col gap-1 text-sm text-fg-secondary font-mono">
                 <For
                   each={d().torrents}
-                  fallback={<div class="group-suggestions-empty">No torrents listed.</div>}
+                  fallback={<div class="text-sm text-fg-muted">No torrents listed.</div>}
                 >
                   {(torrent) => <div>{formatTorrentLine(torrent)}</div>}
                 </For>
@@ -287,11 +305,11 @@ function TrackerGroupPanel(props: {
         </div>
       </Show>
 
-      <div class="group-suggestions-manual">
-        <label class="upload-report-field">
-          <span>Group ID or URL</span>
-          <input
-            class="mono"
+      <div class="flex items-end gap-3">
+        <Field label="Group ID or URL" for={`group-manual-${props.trackerId}`} class="flex-1">
+          <Input
+            id={`group-manual-${props.trackerId}`}
+            mono
             type="text"
             value={manualInput()}
             placeholder="12345 or torrents.php?id=…"
@@ -300,7 +318,7 @@ function TrackerGroupPanel(props: {
               if (e.key === 'Enter') void applyManual()
             }}
           />
-        </label>
+        </Field>
         <Button variant="secondary" onClick={() => void applyManual()}>
           Apply
         </Button>
@@ -324,7 +342,9 @@ export function GroupSuggestions(props: {
 
   const destinationTrackers = createMemo(() => {
     const selected = (upload().selectedTrackerIds ?? []).filter(isUploadTrackerId)
-    return selected.filter((id) => enabledTrackers().includes(id) && props.eligibleTrackerIds.includes(id))
+    return selected.filter(
+      (id) => enabledTrackers().includes(id) && props.eligibleTrackerIds.includes(id)
+    )
   })
 
   const queryLabel = createMemo(() => {
@@ -360,12 +380,14 @@ export function GroupSuggestions(props: {
   )
 
   return (
-    <Card class="upload-report-card group-suggestions-card">
-      <div class="group-suggestions-header">
+    <Card class="flex flex-col gap-3 mb-4">
+      <div class="flex items-start justify-between gap-3">
         <div>
-          <div class="upload-report-heading">Existing groups</div>
+          <div class="font-semibold">Existing groups</div>
           <Show when={queryLabel()}>
-            <div class="group-suggestions-query mono">Matches for: {queryLabel()}</div>
+            <div class="mt-1 text-sm text-fg-muted wrap-anywhere font-mono">
+              Matches for: {queryLabel()}
+            </div>
           </Show>
         </div>
         <Button variant="secondary" onClick={search} disabled={destinationTrackers().length === 0}>
@@ -392,12 +414,13 @@ export function GroupSuggestions(props: {
       </Show>
 
       <For each={destinationTrackers()}>
-        {(trackerId) => (
+        {(trackerId, index) => (
           <TrackerGroupPanel
             trackerId={trackerId}
             state={props.state}
             results={resultsFor(trackerId)}
             status={groupSearch()?.status}
+            divided={index() > 0}
           />
         )}
       </For>

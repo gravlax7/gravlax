@@ -9,8 +9,17 @@ import type {
 } from '@shared/types'
 import { UPLOAD_STEPS } from '@shared/upload/stepGating'
 import { TrackerIcon, trackerLabel } from '../../components/TrackerIcon'
-import { Modal } from '../../components/Modal'
-import { Badge, Button, Callout, EmptyState, Icon, IconButton, Spinner } from '../../ui'
+import {
+  Badge,
+  Button,
+  Callout,
+  ContentFrame,
+  EmptyState,
+  Icon,
+  IconButton,
+  Modal,
+  Spinner
+} from '../../ui'
 
 export function UploadStartMenu(props: {
   entries: UploadStartEntries | null
@@ -52,26 +61,34 @@ export function UploadStartMenu(props: {
   }
 
   return (
-    <div class="upload-start-screen">
-      <header class="upload-start-header">
+    <div class="flex flex-col flex-1 min-h-0">
+      <header class="flex items-start justify-between gap-4 p-4 border-b border-border bg-surface">
         <div>
-          <h1 class="upload-start-title">Upload</h1>
-          <p class="upload-start-subtitle">Start a release or pick up where you left off.</p>
+          <h1 class="m-0 text-xl font-bold leading-[1.25]">Upload</h1>
+          <p class="mt-1 mb-0 text-fg-secondary text-sm">
+            Start a release or pick up where you left off.
+          </p>
         </div>
-        <div class="upload-start-actions">
+        <div class="flex gap-2">
           <Button variant="ghost" onClick={props.onRefresh} disabled={props.loading}>
             <Icon name="refresh-cw" size={14} /> Refresh
           </Button>
         </div>
       </header>
 
-      <div class="upload-start-body">
-        <div class="content-frame upload-start-content">
+      <div class="flex-1 min-h-0 overflow-auto p-4">
+        <ContentFrame class="flex flex-col gap-4">
           <div
-            class={`upload-start-picker ${dragging() ? 'upload-start-picker-active' : ''} ${blocked() ? 'upload-start-picker-blocked' : ''}`}
+            class={[
+              'flex items-center gap-2 min-h-16 p-2 border border-dashed rounded-md transition-colors duration-120 ease-snappy @max-2xl:pl-3',
+              dragging()
+                ? 'border-accent bg-accent-dim'
+                : 'border-border-strong bg-raised',
+              blocked() && 'opacity-55 pointer-events-none'
+            ]}
           >
             <div
-              class="upload-start-drop"
+              class="flex-1 flex items-center justify-center gap-2 min-h-[46px] text-fg-secondary text-sm @max-2xl:justify-start"
               onDragOver={(event) => {
                 event.preventDefault()
                 if (blocked()) return
@@ -83,8 +100,14 @@ export function UploadStartMenu(props: {
               <Icon name="folder" size={16} />
               <span>Drop a release folder here</span>
             </div>
-            <span class="upload-start-picker-or">or</span>
-            <Button variant="secondary" size="sm" onClick={() => void browse()} disabled={blocked()}>
+            <span class="text-fg-muted text-sm @max-2xl:hidden">or</span>
+            <Button
+              variant="secondary"
+              size="sm"
+              class="shrink-0 mr-1"
+              onClick={() => void browse()}
+              disabled={blocked()}
+            >
               <Icon name="folder" size={14} /> Browse…
             </Button>
           </div>
@@ -93,7 +116,7 @@ export function UploadStartMenu(props: {
             {(reason) => (
               <Callout tone="error">
                 <Icon name="alert-triangle" size={16} />
-                <div class="upload-start-tools-block">
+                <div class="flex flex-col items-start gap-2">
                   <div>{reason()}</div>
                   <Button variant="secondary" size="sm" onClick={props.onOpenHealth}>
                     Open Healthchecks
@@ -104,11 +127,13 @@ export function UploadStartMenu(props: {
           </Show>
 
           <Show when={props.entries?.sourceError}>
-            {(error) => <div class="ui-callout ui-callout-error">{error()}</div>}
+            {(error) => <Callout tone="error">{error()}</Callout>}
           </Show>
 
           <Show when={props.loading && !props.entries}>
-            <div class="upload-start-loading"><Spinner /> Loading releases…</div>
+            <div class="flex items-center justify-center gap-2 p-6 text-fg-secondary">
+              <Spinner /> Loading releases…
+            </div>
           </Show>
 
           <Show when={props.entries?.newEntries.length}>
@@ -175,7 +200,7 @@ export function UploadStartMenu(props: {
               description="Add folders to your source directory or browse to a release folder."
             />
           </Show>
-        </div>
+        </ContentFrame>
       </div>
 
       <Show when={confirmRemove()}>
@@ -204,12 +229,12 @@ export function UploadStartMenu(props: {
 
 function StartSection(props: { title: string; count: number; children: JSX.Element }) {
   return (
-    <section class="upload-start-section">
-      <div class="upload-start-section-heading">
-        <h2>{props.title}</h2>
-        <span>{props.count}</span>
+    <section class="flex flex-col gap-2">
+      <div class="flex items-center gap-2 text-fg-secondary">
+        <h2 class="m-0 text-sm font-semibold uppercase tracking-[0.04em]">{props.title}</h2>
+        <span class="text-fg-muted text-sm">{props.count}</span>
       </div>
-      <div class="upload-start-list">{props.children}</div>
+      <div class="overflow-hidden border border-border rounded-md bg-surface">{props.children}</div>
     </section>
   )
 }
@@ -227,19 +252,33 @@ function StartRow(props: {
   onRemove?: () => void
   removeDisabled?: boolean
 }) {
+  const iconTone = () =>
+    props.icon === 'plus'
+      ? 'text-accent'
+      : props.icon === 'check'
+        ? 'text-success'
+        : 'text-fg-secondary'
+
   return (
-    <div class="upload-start-row">
-      <button type="button" class="upload-start-row-open" disabled={props.disabled} onClick={props.onClick}>
-        <span class={`upload-start-row-icon upload-start-row-icon-${props.icon}`}>
+    <div class="w-full min-h-12 flex items-center border-b border-border last:border-b-0 text-fg text-left">
+      <button
+        type="button"
+        class="min-w-0 flex-1 min-h-12 flex items-center gap-3 py-2 px-3 border-0 bg-transparent text-inherit text-left transition-colors duration-120 ease-snappy enabled:hover:bg-hover disabled:cursor-default disabled:opacity-55"
+        disabled={props.disabled}
+        onClick={props.onClick}
+      >
+        <span class={['size-7 grid place-items-center shrink-0 rounded-sm bg-hover', iconTone()]}>
           <Icon name={props.warning ? 'alert-triangle' : props.icon} size={15} />
         </span>
-        <span class="upload-start-row-text">
-          <span class="upload-start-row-name">{props.name}</span>
+        <span class="min-w-0 flex-1 flex flex-col gap-px">
+          <span class="truncate text-sm font-medium">{props.name}</span>
           <Show when={props.path}>
-            {(path) => <span class="upload-start-row-path mono">{path()}</span>}
+            {(path) => (
+              <span class="truncate text-fg-muted text-xs font-mono">{path()}</span>
+            )}
           </Show>
           <Show when={props.subtitle}>
-            {(subtitle) => <span class="upload-start-row-subtitle">{subtitle()}</span>}
+            {(subtitle) => <span class="truncate text-fg-muted text-xs">{subtitle()}</span>}
           </Show>
         </span>
         <Show when={props.badge}>
@@ -248,10 +287,16 @@ function StartRow(props: {
         <Icon name="chevron-right" size={14} />
       </button>
       <Show when={props.action || props.onRemove}>
-        <div class="upload-start-row-actions">
+        <div class="flex items-center gap-1 mr-2 shrink-0">
           <Show when={props.action}>
             {(action) => (
-              <Button variant="ghost" size="sm" class="upload-start-row-action" disabled={props.disabled} onClick={action().onClick}>
+              <Button
+                variant="ghost"
+                size="sm"
+                class="shrink-0"
+                disabled={props.disabled}
+                onClick={action().onClick}
+              >
                 <Icon name="refresh-cw" size={14} /> {action().label}
               </Button>
             )}
@@ -262,7 +307,7 @@ function StartRow(props: {
                 icon="trash-2"
                 label="Remove saved upload"
                 size="sm"
-                class="upload-start-row-remove"
+                tone="danger"
                 disabled={props.removeDisabled}
                 onClick={onRemove()}
               />
@@ -283,52 +328,66 @@ export function UploadedSummary(props: {
     return [artists, props.entry.title].filter(Boolean).join(' — ') || props.entry.name
   }
   return (
-    <div class="upload-start-screen">
-      <header class="upload-start-header">
+    <div class="flex flex-col flex-1 min-h-0">
+      <header class="flex items-start justify-between gap-4 p-4 border-b border-border bg-surface">
         <div>
           <Button variant="ghost" size="sm" onClick={props.onBack}>
             <Icon name="chevron-left" size={14} /> Uploads
           </Button>
-          <h1 class="upload-start-title upload-summary-title">{heading()}</h1>
-          <p class="upload-start-subtitle">
+          <h1 class="mt-2 mb-0 text-xl font-bold leading-[1.25]">{heading()}</h1>
+          <p class="mt-1 mb-0 text-fg-secondary text-sm">
             Uploaded {new Date(props.entry.completedAt).toLocaleString()}
           </p>
         </div>
       </header>
-      <div class="upload-start-body">
-        <div class="content-frame upload-summary">
+      <div class="flex-1 min-h-0 overflow-auto p-4">
+        <ContentFrame class="flex flex-col gap-4">
           <Show when={props.entry.year}>
             {(year) => (
-              <div class="upload-summary-meta">
-                <div><span>Year</span><strong>{year()}</strong></div>
+              <div class="grid grid-cols-[repeat(auto-fit,minmax(220px,1fr))] gap-3 p-3 border border-border rounded-md bg-surface">
+                <div class="min-w-0 flex flex-col gap-1">
+                  <span class="text-fg-muted text-sm">Year</span>
+                  <strong class="truncate text-sm">{year()}</strong>
+                </div>
               </div>
             )}
           </Show>
-          <section class="upload-start-section">
-            <div class="upload-start-section-heading"><h2>Tracker uploads</h2></div>
-            <div class="upload-start-list">
-              <For each={props.entry.submissions} fallback={<div class="upload-summary-empty">No tracker links were saved.</div>}>
+          <section class="flex flex-col gap-2">
+            <div class="flex items-center gap-2 text-fg-secondary">
+              <h2 class="m-0 text-sm font-semibold uppercase tracking-[0.04em]">Tracker uploads</h2>
+            </div>
+            <div class="overflow-hidden border border-border rounded-md bg-surface">
+              <For
+                each={props.entry.submissions}
+                fallback={<div class="p-4 text-fg-muted text-sm">No tracker links were saved.</div>}
+              >
                 {(submission) => (
                   <button
                     type="button"
-                    class="upload-start-row upload-summary-row"
+                    class="w-full min-h-12 flex items-center gap-3 py-2 px-3 border-b border-border last:border-b-0 bg-transparent text-fg text-left transition-colors duration-120 ease-snappy enabled:hover:bg-hover disabled:cursor-default disabled:opacity-55"
                     disabled={!submission.url}
                     onClick={() => submission.url && void window.gravlax.shell.openExternal(submission.url)}
                   >
-                    <span class="upload-start-row-icon">
+                    <span class="size-7 grid place-items-center shrink-0 rounded-sm bg-hover text-fg-secondary">
                       <TrackerIcon trackerId={submission.trackerId} size={20} />
                     </span>
-                    <span class="upload-start-row-text">
-                      <span class="upload-start-row-name">{submissionFormatLabel(submission)}</span>
-                      <span class="upload-start-row-path">{trackerLabel(submission.trackerId)}</span>
+                    <span class="min-w-0 flex-1 flex flex-col gap-px">
+                      <span class="truncate text-sm font-medium">
+                        {submissionFormatLabel(submission)}
+                      </span>
+                      <span class="truncate text-fg-muted text-xs capitalize">
+                        {trackerLabel(submission.trackerId)}
+                      </span>
                     </span>
-                    <Show when={submission.url}><Icon name="external-link" size={14} /></Show>
+                    <Show when={submission.url}>
+                      <Icon name="external-link" size={14} />
+                    </Show>
                   </button>
                 )}
               </For>
             </div>
           </section>
-        </div>
+        </ContentFrame>
       </div>
     </div>
   )

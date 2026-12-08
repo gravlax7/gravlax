@@ -25,16 +25,26 @@ export function AudioSettingsResult(props: { audio: ReleaseAudioProfile }) {
     props.audio.mixedSampleRate &&
     (commonSampleRate() === undefined || sampleRate !== commonSampleRate())
 
+  const valueClass = (differs: boolean) => [
+    'font-mono inline-flex justify-center py-[3px] px-[7px] border rounded-sm whitespace-nowrap',
+    differs
+      ? 'border-warning/45 bg-warning/16 text-warning font-semibold'
+      : 'border-border bg-fg-secondary/6 text-fg-secondary'
+  ]
+
   return (
     <Show when={mixed()}>
       <FileChecksResult tone="warning" icon="alert-triangle">
-        <div class="file-checks-headline">Mixed FLAC audio properties</div>
-        <div class="file-checks-sub">
+        <div class="font-semibold">Mixed FLAC audio properties</div>
+        <div class="text-sm text-fg-secondary">
           Check your source records and make sure the files were supplied this way.
         </div>
-        <div class="file-checks-audio-hint">Highlighted values show where properties differ.</div>
-        <div class="file-checks-audio-list">
-          <div class="file-checks-audio-header" aria-hidden="true">
+        <div class="text-fg-muted text-xs">Highlighted values show where properties differ.</div>
+        <div class="grid gap-[3px] mt-2">
+          <div
+            class="grid grid-cols-[minmax(0,1fr)_88px_104px] items-center gap-2 px-2 pb-[3px] text-fg-muted text-xs font-medium tracking-[0.04em] uppercase"
+            aria-hidden="true"
+          >
             <span>Track</span>
             <span>Bit depth</span>
             <span>Sample rate</span>
@@ -45,21 +55,16 @@ export function AudioSettingsResult(props: { audio: ReleaseAudioProfile }) {
                 bitDepthDiffers(track.bitDepth) || sampleRateDiffers(track.sampleRate)
               return (
                 <div
-                  class={['file-checks-audio-row', { 'file-checks-audio-row-different': differs() }]}
+                  class={[
+                    'grid grid-cols-[minmax(0,1fr)_88px_104px] items-center gap-2 min-h-8 py-[3px] px-2 border rounded-sm text-sm',
+                    differs() ? 'border-warning/24 bg-warning/5' : 'border-transparent'
+                  ]}
                 >
-                  <span class="mono file-checks-audio-path">{track.relativePath}</span>
-                  <span
-                    class={['mono file-checks-audio-value', {
-                      'file-checks-audio-value-different': bitDepthDiffers(track.bitDepth)
-                    }]}
-                  >
+                  <span class="font-mono min-w-0 wrap-anywhere">{track.relativePath}</span>
+                  <span class={valueClass(bitDepthDiffers(track.bitDepth))}>
                     {track.bitDepth} bit
                   </span>
-                  <span
-                    class={['mono file-checks-audio-value', {
-                      'file-checks-audio-value-different': sampleRateDiffers(track.sampleRate)
-                    }]}
-                  >
+                  <span class={valueClass(sampleRateDiffers(track.sampleRate))}>
                     {(track.sampleRate / 1000).toFixed(1)} kHz
                   </span>
                 </div>

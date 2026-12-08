@@ -22,7 +22,7 @@ export function TrackerIcon(props: {
   const size = () => props.size ?? 16
   return (
     <img
-      class={`tracker-icon ${props.class ?? ''}`.trim()}
+      class={['inline-block shrink-0 rounded-[3px] object-cover align-middle', props.class]}
       src={ICONS[props.trackerId]}
       width={size()}
       height={size()}

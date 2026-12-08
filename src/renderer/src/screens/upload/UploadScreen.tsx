@@ -38,8 +38,7 @@ import {
   canNavigateToStep,
   isTranscodeBusy
 } from '@shared/upload/stepGating'
-import { Modal } from '../../components/Modal'
-import { Button, Icon, ProgressBar, Spinner } from '../../ui'
+import { Button, ContentFrame, Icon, Modal, ProgressBar, Spinner } from '../../ui'
 import { basename } from './pathUtil'
 import { Lightbox } from './Lightbox'
 import { Stepper } from './Stepper'
@@ -442,9 +441,9 @@ export function UploadScreen(props: {
   )
 
   return (
-    <div class="upload-screen">
-      <header class="upload-header">
-        <div class="upload-title">{title()}</div>
+    <div class="flex flex-col flex-1 min-h-0">
+      <header class="py-3 px-4 border-b border-border bg-surface">
+        <div class="font-bold mb-2">{title()}</div>
         <Stepper
           state={props.stateEvent}
           skipTranscode={props.config.workflow.skipTranscode}
@@ -452,8 +451,8 @@ export function UploadScreen(props: {
         />
       </header>
 
-      <div class="upload-body">
-        <div class="content-frame">
+      <div class="flex-1 overflow-auto p-4">
+        <ContentFrame>
           <Show when={stepId() === 'file-checks'}>
             <FileChecksStep state={props.state} />
           </Show>
@@ -506,7 +505,7 @@ export function UploadScreen(props: {
               onRetry={() => void window.gravlax.upload.startSeed()}
             />
           </Show>
-        </div>
+        </ContentFrame>
       </div>
 
       <Show when={
@@ -514,9 +513,13 @@ export function UploadScreen(props: {
         (props.state.files.apply.phase === 'applying' || props.state.files.apply.phase === 'restoring') &&
         (props.state.files.apply.progressTotal ?? 0) > 0
       }>
-        <div class="upload-file-progress" role="status" aria-live="polite">
-          <div class="upload-file-progress-label">
-            <strong>
+        <div
+          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 px-4 border-t border-border bg-raised"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="flex items-center gap-2 min-w-0 text-fg-muted text-sm wrap-anywhere">
+            <strong class="text-fg">
               {props.state.files.apply.phase === 'restoring'
                 ? 'Restoring original files'
                 : `Applying: ${fileChangeAction()}`}
@@ -525,11 +528,11 @@ export function UploadScreen(props: {
               {(label) => <span> — {label()}</span>}
             </Show>
           </div>
-          <span class="upload-file-progress-count">
+          <span class="text-fg-muted text-sm tabular-nums">
             {props.state.files.apply.progressCurrent ?? 0}/{props.state.files.apply.progressTotal}
           </span>
           <ProgressBar
-            class="upload-file-progress-bar"
+            class="col-span-full"
             value={props.state.files.apply.progressCurrent ?? 0}
             max={props.state.files.apply.progressTotal}
             tone="accent"
@@ -539,20 +542,24 @@ export function UploadScreen(props: {
       </Show>
 
       <Show when={uploadProgressVisible()}>
-        <div class="upload-file-progress" role="status" aria-live="polite">
-          <div class="upload-file-progress-label">
+        <div
+          class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 py-2 px-4 border-t border-border bg-raised"
+          role="status"
+          aria-live="polite"
+        >
+          <div class="flex items-center gap-2 min-w-0 text-fg-muted text-sm wrap-anywhere">
             <Show when={submitRequestActive() || props.state.upload.phase === 'submitting'}>
               <Spinner size="sm" />
             </Show>
-            <strong>{uploadProgressTitle()}</strong>
+            <strong class="text-fg">{uploadProgressTitle()}</strong>
             <span> — {uploadProgressSummary()}</span>
           </div>
           <Show when={uploadSubmissions().length > 0}>
-            <span class="upload-file-progress-count">
+            <span class="text-fg-muted text-sm tabular-nums">
               {uploadedCount()}/{uploadSubmissions().length}
             </span>
             <ProgressBar
-              class="upload-file-progress-bar"
+              class="col-span-full"
               value={uploadedCount()}
               max={uploadSubmissions().length}
               tone={props.state.upload.phase === 'done' ? 'success' : 'accent'}
@@ -562,7 +569,7 @@ export function UploadScreen(props: {
         </div>
       </Show>
 
-      <footer class="upload-footer">
+      <footer class="flex items-center gap-2 py-3 px-4 border-t border-border bg-surface">
         <Button
           variant="ghost"
           disabled={
@@ -576,7 +583,7 @@ export function UploadScreen(props: {
         >
           {actionLabel().back}
         </Button>
-        <div class="upload-footer-spacer" />
+        <div class="flex-1" />
         <Show when={actionLabel().mid}>
           <Button
             variant={actionLabel().midVariant}

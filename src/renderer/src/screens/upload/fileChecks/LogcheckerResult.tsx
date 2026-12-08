@@ -18,20 +18,25 @@ export function LogcheckerResult(props: { fileChecks: FileChecksSnapshot }) {
         tone={tone()}
         icon={tone() === 'success' ? 'check' : tone() === 'warning' ? 'alert-triangle' : 'info'}
       >
-        <div class="file-checks-headline">{logHeadline(props.fileChecks)}</div>
+        <div class="font-semibold">{logHeadline(props.fileChecks)}</div>
         <Show when={scores().length > 0}>
-          <div class="file-checks-scores">
+          <div class="flex flex-col gap-2">
             <For each={scores()}>
               {(entry) => (
-                <div class="file-checks-score-row">
+                <div class="flex items-center gap-3">
                   <span
-                    class={`file-checks-score-value ${entry.score === 100 ? 'is-perfect' : 'is-imperfect'}`}
+                    class={[
+                      'inline-flex items-center justify-center min-w-[3.25rem] py-2 px-3 rounded-sm font-mono text-xl font-bold tabular-nums leading-none shrink-0',
+                      entry.score === 100
+                        ? 'bg-success/18 text-success'
+                        : 'bg-warning/18 text-warning'
+                    ]}
                   >
                     {entry.score}
                   </span>
-                  <div class="file-checks-score-meta">
-                    <span class="file-checks-score-tracker">{entry.tracker}</span>
-                    <span class="file-checks-score-file">{entry.fileName}</span>
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <span class="font-medium text-fg truncate">{entry.tracker}</span>
+                    <span class="text-sm text-fg-secondary truncate">{entry.fileName}</span>
                   </div>
                 </div>
               )}

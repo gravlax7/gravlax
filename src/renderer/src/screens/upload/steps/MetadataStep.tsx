@@ -5,12 +5,22 @@ import {
   METADATA_PROVIDER_MANUAL
 } from '@shared/types/upload'
 import { ProviderIcon } from '../../../components/ProviderIcon'
-import { Badge, Button, Callout, Card, Icon, IconButton, Section } from '../../../ui'
+import { Badge, Button, Callout, Card, Field, Icon, IconButton, Input, Section } from '../../../ui'
 import {
   metadataDisplayText,
   providerStatusTone,
-  styleMetadataDisplay
+  styleMetadataDisplay,
+  type MetadataTextTone
 } from '../metadataDisplay'
+
+const METADATA_SEGMENT_TONES: Record<MetadataTextTone, string> = {
+  primary: 'text-fg',
+  info: 'text-info',
+  warning: 'text-warning',
+  secondary: 'text-fg-secondary',
+  progress: 'text-progress',
+  'meta-label': 'text-meta-label'
+}
 
 export function MetadataStep(props: {
   state: UploadFlowStateJSON
@@ -74,22 +84,22 @@ export function MetadataStep(props: {
       title="Metadata"
       description="Choose how Gravlax should prepare the upload metadata."
     >
-      <div class="metadata-choice-row">
+      <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3">
         <Card
           interactive
           selected={manualSelected()}
           onClick={() => props.onSelect({ provider: METADATA_PROVIDER_MANUAL })}
         >
-          <div class="metadata-card-row">
-            <div class="metadata-card-main">
-              <div class="metadata-card-title">Manual</div>
-              <div class="metadata-card-desc">
+          <div class="flex items-start gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="font-semibold">Manual</div>
+              <div class="text-sm text-fg-secondary">
                 Review or edit the current tags. Gravlax will rewrite and standardize them even if
                 you make no changes.
               </div>
             </div>
             <Show when={manualSelected()}>
-              <Icon name="check" size={16} class="metadata-check" />
+              <Icon name="check" size={16} class="text-accent shrink-0" />
             </Show>
           </div>
         </Card>
@@ -99,29 +109,31 @@ export function MetadataStep(props: {
           selected={keepExistingSelected()}
           onClick={() => props.onSelect({ provider: METADATA_PROVIDER_KEEP_EXISTING })}
         >
-          <div class="metadata-card-row">
-            <div class="metadata-card-main">
-              <div class="metadata-card-title">Keep existing tags</div>
-              <div class="metadata-card-desc">Use the FLAC tags without writing them back to disk.</div>
+          <div class="flex items-start gap-3">
+            <div class="flex-1 min-w-0">
+              <div class="font-semibold">Keep existing tags</div>
+              <div class="text-sm text-fg-secondary">
+                Use the FLAC tags without writing them back to disk.
+              </div>
             </div>
             <Show when={keepExistingSelected()}>
-              <Icon name="check" size={16} class="metadata-check" />
+              <Icon name="check" size={16} class="text-accent shrink-0" />
             </Show>
           </div>
         </Card>
       </div>
 
       <form
-        class="metadata-url-form"
+        class="flex items-end gap-3"
         onSubmit={(event) => {
           event.preventDefault()
           void loadReleaseUrl()
         }}
       >
-        <label class="metadata-url-field">
-          <span>Release URL</span>
-          <input
-            class="mono"
+        <Field label="Release URL" for="metadata-release-url" class="flex-1">
+          <Input
+            id="metadata-release-url"
+            mono
             type="text"
             inputmode="url"
             value={releaseUrl()}
@@ -133,7 +145,7 @@ export function MetadataStep(props: {
               setUrlError('')
             }}
           />
-        </label>
+        </Field>
         <Button
           type="submit"
           loading={resolvingUrl()}
@@ -158,9 +170,9 @@ export function MetadataStep(props: {
           const hiddenCount = () => Math.max(0, results().length - 3)
 
           return (
-            <div class="metadata-provider">
-              <div class="metadata-provider-header">
-                <span class="metadata-provider-name">
+            <div class="flex flex-col gap-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="flex items-center gap-2 min-w-0">
                   <ProviderIcon provider={providerName()} size={18} />
                   <strong>{providerName()}</strong>
                 </span>
@@ -171,11 +183,11 @@ export function MetadataStep(props: {
                 {(result) => {
                   const selected = () => isSelected(result)
                   return (
-                    <div class="metadata-result-row">
+                    <div class="flex items-stretch gap-1">
                       <Card
                         interactive
                         selected={selected()}
-                        class="metadata-result-card"
+                        class="flex-1 min-w-0"
                         onClick={() =>
                           props.onSelect({
                             provider: result.provider,
@@ -184,15 +196,17 @@ export function MetadataStep(props: {
                           })
                         }
                       >
-                        <div class="metadata-card-row">
-                          <div class="metadata-card-main">
+                        <div class="flex items-start gap-3">
+                          <div class="flex-1 min-w-0">
                             <MetadataResultDisplay result={result} />
                             <Show when={result.url}>
-                              <div class="metadata-result-url mono">{result.url}</div>
+                              <div class="font-mono text-sm text-fg-muted mt-1 wrap-anywhere">
+                                {result.url}
+                              </div>
                             </Show>
                           </div>
                           <Show when={selected()}>
-                            <Icon name="check" size={16} class="metadata-check" />
+                            <Icon name="check" size={16} class="text-accent shrink-0" />
                           </Show>
                         </div>
                       </Card>
@@ -213,22 +227,22 @@ export function MetadataStep(props: {
               </For>
 
               <Show when={hiddenCount() > 0 && !showAll()}>
-                <button
-                  type="button"
-                  class="metadata-show-all"
+                <Button
+                  variant="link"
+                  class="self-start"
                   onClick={() => toggleExpanded(providerName())}
                 >
                   Show all {results().length} results
-                </button>
+                </Button>
               </Show>
               <Show when={showAll() && results().length > 3}>
-                <button
-                  type="button"
-                  class="metadata-show-all"
+                <Button
+                  variant="link"
+                  class="self-start"
                   onClick={() => toggleExpanded(providerName())}
                 >
                   Show fewer
-                </button>
+                </Button>
               </Show>
             </div>
           )
@@ -245,7 +259,7 @@ function MetadataResultDisplay(props: { result: MetadataSearchResult }) {
 
   return (
     <For each={segments()}>
-      {(segment) => <span style={{ color: segment.color }}>{segment.text}</span>}
+      {(segment) => <span class={METADATA_SEGMENT_TONES[segment.tone]}>{segment.text}</span>}
     </For>
   )
 }

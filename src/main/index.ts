@@ -1,6 +1,7 @@
-import { app, BrowserWindow, clipboard, dialog, protocol, shell } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, nativeTheme, protocol, shell } from 'electron'
 import { readFile, realpath } from 'node:fs/promises'
 import { extname, join, relative, isAbsolute } from 'node:path'
+import { themeBackground } from '@shared/theme'
 import { registerIpc } from './ipc'
 import { UploadSession } from './services/uploadSession'
 import { ConfigService } from './services/configService'
@@ -34,7 +35,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null
 
-function createWindow(): void {
+function createWindow(backgroundColor: string): void {
   mainWindow = new BrowserWindow({
     width: 1280,
     height: 840,
@@ -42,7 +43,7 @@ function createWindow(): void {
     minHeight: 640,
     show: false,
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
-    backgroundColor: '#0d0d0f',
+    backgroundColor,
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       contextIsolation: true,
@@ -216,10 +217,12 @@ app.whenReady().then(async () => {
     }
   })
 
-  createWindow()
+  createWindow(themeBackground(configService.get().appearance.theme, nativeTheme.shouldUseDarkColors))
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) {
+      createWindow(themeBackground(configService.get().appearance.theme, nativeTheme.shouldUseDarkColors))
+    }
   })
 
   // Persisting is debounced; without this a quit inside the window loses the

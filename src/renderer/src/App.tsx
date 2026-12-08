@@ -17,13 +17,12 @@ import { validateToolHealth } from '@shared/upload/validation'
 import { isLightTheme } from '@shared/theme'
 import { StatusBar, summarizeHealth } from './components/StatusBar'
 import { TaskWidget } from './components/TaskWidget'
-import { ToastStack, type ToastItem } from './components/Toast'
 import { UploadScreen } from './screens/upload/UploadScreen'
 import { UploadStartMenu, UploadedSummary } from './screens/upload/UploadStartMenu'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { HealthcheckScreen } from './screens/HealthcheckScreen'
 import { useTheme } from './theme/useTheme'
-import { Button, Callout, Icon, type IconName } from './ui'
+import { Button, Callout, Icon, ToastStack, type IconName, type ToastItem } from './ui'
 import gravlaxLogo from './assets/gravlax-logo.svg'
 
 /** Settings sections that some health row depends on. */
@@ -354,60 +353,24 @@ export default function App() {
 
   return (
     <div
-      class={['app-shell', { 'app-shell-native-titlebar': window.gravlax.platform !== 'darwin' }]}
-      style={{ display: 'flex', height: '100%', 'flex-direction': 'column' }}
+      class={[
+        'flex flex-col h-full',
+        { 'app-shell-native-titlebar': window.gravlax.platform !== 'darwin' }
+      ]}
     >
       <Show when={window.gravlax.platform === 'darwin'}>
-        <div
-          class="app-drag"
-          style={{
-            height: 'var(--titlebar-height)',
-            'flex-shrink': 0,
-            'background-color': 'var(--bg-surface)',
-            'border-bottom': '1px solid var(--border)'
-          }}
-        />
+        <div class="h-(--titlebar-height) shrink-0 bg-surface border-b border-border app-drag" />
       </Show>
-      <div style={{ display: 'flex', flex: 1, 'min-height': 0 }}>
-        <nav
-          class="app-no-drag"
-          style={{
-            width: 'var(--sidebar-width)',
-            'background-color': 'var(--bg-surface)',
-            'border-right': '1px solid var(--border)',
-            display: 'flex',
-            'flex-direction': 'column'
-          }}
-        >
-          <div
-            style={{
-              display: 'flex',
-              flex: 1,
-              'min-height': 0,
-              'flex-direction': 'column',
-              gap: '4px',
-              padding: '12px'
-            }}
-          >
-            <div
-              style={{
-                display: 'flex',
-                'align-items': 'center',
-                gap: '8px',
-                'font-family': 'var(--font-ui)',
-                'font-weight': 800,
-                'font-size': '18px',
-                'letter-spacing': '0.1em',
-                'margin-bottom': '12px',
-                'padding-left': '8px'
-              }}
-            >
+      <div class="flex flex-1 min-h-0">
+        <nav class="app-no-drag w-(--sidebar-width) bg-surface border-r border-border flex flex-col">
+          <div class="flex flex-1 min-h-0 flex-col gap-1 p-3">
+            <div class="flex items-center gap-2 font-sans font-extrabold text-[18px] tracking-[0.1em] mb-3 pl-2">
               <img
                 src={gravlaxLogo}
                 alt=""
                 width={24}
                 height={24}
-                style={{ display: 'block', transform: 'translateY(-1px)' }}
+                class="block -translate-y-px"
               />
               GRAVLAX
             </div>
@@ -437,7 +400,7 @@ export default function App() {
             >
               Healthchecks
             </NavButton>
-            <div style={{ flex: 1 }} />
+            <div class="flex-1" />
           </div>
           <Show when={state()}>
             {(s) => (
@@ -449,13 +412,10 @@ export default function App() {
             )}
           </Show>
         </nav>
-        <main
-          class="app-no-drag"
-          style={{ flex: 1, 'min-width': 0, display: 'flex', 'flex-direction': 'column' }}
-        >
+        <main class="app-no-drag flex-1 min-w-0 flex flex-col">
           <Errored
             fallback={(error, reset) => (
-              <div style={{ padding: 'var(--space-5)' }}>
+              <div class="flex flex-col items-start gap-3 p-5">
                 <Callout tone="error">Something went wrong: {String(error())}</Callout>
                 <Button onClick={reset}>Try again</Button>
               </div>
@@ -548,17 +508,12 @@ function NavButton(props: {
       type="button"
       aria-current={props.active ? 'page' : undefined}
       onClick={props.onClick}
-      style={{
-        display: 'flex',
-        'align-items': 'center',
-        gap: '8px',
-        'text-align': 'left',
-        border: '1px solid transparent',
-        'border-radius': 'var(--radius-sm)',
-        padding: '8px 10px',
-        background: props.active ? 'var(--accent)' : 'transparent',
-        color: props.active ? 'var(--accent-fg)' : 'var(--fg-primary)'
-      }}
+      class={[
+        'flex items-center gap-2 text-left border border-transparent rounded-sm py-2 px-2.5 transition-colors duration-120 ease-snappy',
+        props.active
+          ? 'bg-accent text-accent-fg'
+          : 'bg-transparent text-fg hover:bg-hover'
+      ]}
     >
       <Icon name={props.icon} size={15} />
       {props.children}

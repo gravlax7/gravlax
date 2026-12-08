@@ -1,6 +1,7 @@
 import { resolve } from 'path'
 import { defineConfig } from 'electron-vite'
 import solid from '@solidjs/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
 
 // The main process builds to CommonJS, but these three ship as ESM only —
 // their package `exports` declare an `import` condition and no `require` one,
@@ -38,6 +39,6 @@ export default defineConfig({
         '@shared': resolve('src/shared')
       }
     },
-    plugins: [solid()]
+    plugins: [tailwindcss(), solid()]
   }
 })

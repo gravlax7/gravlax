@@ -1,8 +1,7 @@
 import { For, Show } from 'solid-js'
 import type { UploadFlowStateJSON } from '@shared/types'
 import { isTranscodeBusy } from '@shared/upload/stepGating'
-import { Badge, Card, Callout, ProgressBar, Section } from '../../../ui'
-import { Toggle } from '../../../components/Toggle'
+import { Badge, Button, Card, Callout, ProgressBar, Section, Toggle } from '../../../ui'
 
 export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
   const task = () => props.state.background.tasks.find((t) => t.id === 'transcode')
@@ -48,11 +47,11 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
     <Section title="Transcode" description="Prepare alternate formats for upload.">
       <Show when={task()}>
         {(t) => (
-          <div class="transcode-task-status">
+          <div>
             <div>{t().detail || t().status}</div>
             <Show when={t().progressTotal > 0 && props.state.transcode?.phase === 'running'}>
               <ProgressBar value={t().progressCurrent} max={t().progressTotal} />
-              <div class="mono transcode-progress-label">{t().progressLabel}</div>
+              <div class="font-mono text-sm text-fg-secondary mt-1">{t().progressLabel}</div>
             </Show>
           </div>
         )}
@@ -61,7 +60,7 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
       <Show when={props.state.transcode?.inspection}>
         {(inspection) => (
           <>
-            <Card class="transcode-inspection">
+            <Card class="grid gap-1">
               <div>
                 <strong>More info:</strong> {inspection().encoding}
                 <Show when={inspection().sampleRate > 0}>
@@ -72,14 +71,14 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                 <strong>Tracks:</strong> {inspection().trackCount}
               </div>
               <Show when={inspection().hybrid}>
-                <div class="transcode-hybrid-warning">
+                <div class="text-warning">
                   Mixed bit depths / sample rates — flagged as hybrid.
                 </div>
               </Show>
             </Card>
 
             <Show when={inspection().blockers.length > 0}>
-              <div class="transcode-blockers">
+              <div class="flex flex-col gap-2">
                 <For each={inspection().blockers}>
                   {(blocker) => (
                     <Callout
@@ -95,11 +94,11 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
             </Show>
 
             <Show when={!hardBlocked() && inspection().options.length > 0}>
-              <div class="transcode-options-header">
-                <div class="transcode-options-title">Formats to prepare</div>
-                <div class="transcode-options-actions">
-                  <button
-                    type="button"
+              <div class="flex justify-between items-center gap-2">
+                <div class="font-semibold">Formats to prepare</div>
+                <div class="flex gap-2">
+                  <Button
+                    size="sm"
                     disabled={busy()}
                     onClick={() =>
                       void window.gravlax.upload.setTranscodeSelection(
@@ -108,18 +107,18 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                     }
                   >
                     Select all
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={busy()}
                     onClick={() => void window.gravlax.upload.setTranscodeSelection([])}
                   >
                     Select none
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              <div class="transcode-options">
+              <div class="flex flex-col gap-2">
                 <For each={inspection().options}>
                   {(option) => {
                     const selected = () =>
@@ -129,13 +128,12 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                       <Card
                         interactive={!busy()}
                         selected={selected()}
-                        class="transcode-option-card"
                         onClick={() => {
                           if (busy()) return
                           toggleOption(option.id)
                         }}
                       >
-                        <div class="transcode-option-row">
+                        <div class="flex gap-3 items-start">
                           <input
                             type="checkbox"
                             checked={selected()}
@@ -143,9 +141,9 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                             onChange={() => toggleOption(option.id)}
                             onClick={(event) => event.stopPropagation()}
                           />
-                          <div class="transcode-option-body">
-                            <div class="transcode-option-name">{option.name}</div>
-                            <div class="mono transcode-option-folder">
+                          <div class="flex-1 flex flex-col gap-1">
+                            <div class="font-semibold">{option.name}</div>
+                            <div class="font-mono text-sm text-fg-secondary">
                               → {option.outputFolderName}
                             </div>
                             <Show when={job()?.status}>
@@ -162,7 +160,7 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                 </For>
               </div>
 
-              <div class={['transcode-essential', { 'transcode-essential-busy': busy() }]}>
+              <div class={['flex items-center gap-2', busy() && 'opacity-60']}>
                 <Toggle
                   on={props.state.transcode?.essentialOnly ?? true}
                   onChange={(on) => {
@@ -171,21 +169,21 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                   }}
                   label="Copy essential only"
                 />
-                <span class="transcode-essential-help">
+                <span class="text-fg-secondary text-sm">
                   Only images next to audio; folders without audio are dropped
                 </span>
               </div>
             </Show>
 
             <Show when={!hardBlocked() && inspection().options.length === 0}>
-              <div class="transcode-empty-options">No formats available for this release.</div>
+              <div class="text-fg-secondary">No formats available for this release.</div>
             </Show>
           </>
         )}
       </Show>
 
       <Show when={!props.state.transcode?.inspection && !props.state.transcode?.error}>
-        <div class="transcode-waiting">Waiting for transcode inspection…</div>
+        <div class="text-fg-secondary">Waiting for transcode inspection…</div>
       </Show>
       <Show when={props.state.transcode?.error && !props.state.transcode?.inspection}>
         <Callout tone="error">{props.state.transcode?.error}</Callout>

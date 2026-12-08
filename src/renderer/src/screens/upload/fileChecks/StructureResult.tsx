@@ -38,26 +38,26 @@ export function StructureResult(props: { state: UploadFlowStateJSON }) {
     <>
       <Show when={structure().issues.length === 0 && structure().ready}>
         <FileChecksResult tone="success" icon="check">
-          <div class="file-checks-headline">Folder and file rules passed</div>
+          <div class="font-semibold">Folder and file rules passed</div>
         </FileChecksResult>
       </Show>
 
       <Show when={suspicious().length > 0}>
         <FileChecksResult tone="warning" icon="alert-triangle">
-          <div class="file-checks-headline">Suspicious files</div>
-          <div class="file-checks-sub">
+          <div class="font-semibold">Suspicious files</div>
+          <div class="text-sm text-fg-secondary">
             These file types are not normally included in a release. Choose whether each file belongs in the upload.
           </div>
-          <div class="file-checks-structure-list">
+          <div class="grid gap-2">
             <For each={suspicious()}>
               {(item) => (
-                <div class="file-checks-structure-row">
-                  <span class="mono file-checks-structure-path">{item.relativePath}</span>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="font-mono min-w-0 wrap-anywhere text-sm">{item.relativePath}</span>
                   <Show
                     when={item.decision === 'pending'}
-                    fallback={<span class="file-checks-structure-kept">Kept</span>}
+                    fallback={<span class="text-success text-sm font-medium">Kept</span>}
                   >
-                    <div class="file-checks-structure-actions">
+                    <div class="flex gap-2 flex-none">
                       <Button size="sm" disabled={busy(item.id)} onClick={() => void resolve([item], 'keep')}>Keep</Button>
                       <Button size="sm" variant="danger" disabled={busy(item.id)} onClick={() => void resolve([item], 'quarantine')}>Remove</Button>
                     </div>
@@ -67,7 +67,7 @@ export function StructureResult(props: { state: UploadFlowStateJSON }) {
             </For>
           </div>
           <Show when={pendingSuspicious().length > 1}>
-            <div class="file-checks-structure-bulk">
+            <div class="flex gap-2 flex-none">
               <Button size="sm" onClick={() => void resolve(pendingSuspicious(), 'keep')}>Keep all</Button>
               <Button size="sm" variant="danger" onClick={() => void resolve(pendingSuspicious(), 'quarantine')}>Remove all</Button>
             </div>
@@ -77,13 +77,13 @@ export function StructureResult(props: { state: UploadFlowStateJSON }) {
 
       <Show when={blockers().length > 0}>
         <FileChecksResult tone="error" icon="alert-triangle">
-          <div class="file-checks-headline">Items must be removed</div>
-          <div class="file-checks-sub">Links, @eaDir, and non-FLAC audio cannot be part of this release.</div>
-          <div class="file-checks-structure-list">
+          <div class="font-semibold">Items must be removed</div>
+          <div class="text-sm text-fg-secondary">Links, @eaDir, and non-FLAC audio cannot be part of this release.</div>
+          <div class="grid gap-2">
             <For each={blockers()}>
               {(item) => (
-                <div class="file-checks-structure-row">
-                  <span class="mono file-checks-structure-path">{item.relativePath}</span>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="font-mono min-w-0 wrap-anywhere text-sm">{item.relativePath}</span>
                   <Button size="sm" variant="danger" disabled={busy(item.id)} onClick={() => void resolve([item], 'quarantine')}>Remove</Button>
                 </div>
               )}
@@ -97,10 +97,10 @@ export function StructureResult(props: { state: UploadFlowStateJSON }) {
 
       <Show when={structure().emptyDirectories.length > 0}>
         <FileChecksResult tone="info" icon="info">
-          <div class="file-checks-headline">Empty folders will be omitted</div>
-          <div class="file-checks-structure-list">
+          <div class="font-semibold">Empty folders will be omitted</div>
+          <div class="grid gap-2">
             <For each={structure().emptyDirectories}>
-              {(path) => <span class="mono file-checks-structure-path">{path}</span>}
+              {(path) => <span class="font-mono min-w-0 wrap-anywhere text-sm">{path}</span>}
             </For>
           </div>
         </FileChecksResult>
@@ -108,12 +108,12 @@ export function StructureResult(props: { state: UploadFlowStateJSON }) {
 
       <Show when={structure().quarantined.length > 0}>
         <FileChecksResult tone="info" icon="folder">
-          <div class="file-checks-headline">Removed from this upload</div>
-          <div class="file-checks-structure-list">
+          <div class="font-semibold">Removed from this upload</div>
+          <div class="grid gap-2">
             <For each={structure().quarantined}>
               {(item) => (
-                <div class="file-checks-structure-row">
-                  <span class="mono file-checks-structure-path">{item.relativePath}</span>
+                <div class="flex items-center justify-between gap-3">
+                  <span class="font-mono min-w-0 wrap-anywhere text-sm">{item.relativePath}</span>
                   <Button size="sm" disabled={busy(item.id)} onClick={() => void restore(item.id)}>Undo</Button>
                 </div>
               )}

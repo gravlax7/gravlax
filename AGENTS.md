@@ -30,6 +30,14 @@ npx vitest run src/main/core/uploadflow/__tests__/upload.test.ts -t 'maps artist
 
 Runtime depends on external binaries on `PATH`: `sox`, `flac`, `metaflac`, and `lame`. The FLAC tools must be version 1.5.0 or newer. They are probed in `src/main/services/healthcheck.ts` and surfaced in the Healthcheck screen.
 
+## Styling
+
+Use typed primitives from `src/renderer/src/ui/` (`Button`, `IconButton`, `Input`, `Textarea`, `Select`, `Toggle`, `Field`, `Card`, `Badge`, `Callout`, `Modal`, `ToastStack`, `ContentFrame`) instead of raw form controls or duplicate UI patterns.
+
+Use Tailwind CSS v4 utilities bound to semantic tokens in `src/renderer/src/theme/tokens.css` for layout and spacing. Do not add new CSS files, hardcoded colors, `!important`, or static inline `style={{ ... }}`.
+
+Add new color tokens only to `src/renderer/src/theme/tokens.css` across all 7 themes and map them in `src/renderer/src/theme/styles.css`. `src/renderer/src/__tests__/styling.test.ts` checks these rules on `bun run test`.
+
 ## Rules
 If you ever take control of the app to test something, be sure to NEVER hit the submit button.
 

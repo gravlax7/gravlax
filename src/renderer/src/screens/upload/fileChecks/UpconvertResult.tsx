@@ -19,21 +19,21 @@ export function UpconvertResult(props: { fileChecks: FileChecksSnapshot }) {
         tone={tone()}
         icon={tone() === 'success' ? 'check' : tone() === 'info' ? 'info' : 'alert-triangle'}
       >
-        <div class="file-checks-headline">{upconvertHeadline(props.fileChecks)}</div>
+        <div class="font-semibold">{upconvertHeadline(props.fileChecks)}</div>
         <Show when={findings().length > 0}>
-          <div class="file-checks-sub">{UPCONVERT_BLOCKED}</div>
-          <div class="file-checks-scores">
+          <div class="text-sm text-fg-secondary">{UPCONVERT_BLOCKED}</div>
+          <div class="flex flex-col gap-2">
             <For each={findings()}>
               {(entry) => (
-                <div class="file-checks-score-row">
-                  <span class="file-checks-score-value is-blocked">
+                <div class="flex items-center gap-3">
+                  <span class="inline-flex items-center justify-center min-w-[3.25rem] py-2 px-3 rounded-sm font-mono text-xl font-bold tabular-nums leading-none shrink-0 bg-error/18 text-error">
                     {entry.bitDepth - entry.wastedBits}-bit
                   </span>
-                  <div class="file-checks-score-meta">
-                    <span class="file-checks-score-tracker">
+                  <div class="flex flex-col gap-0.5 min-w-0">
+                    <span class="font-medium text-fg truncate">
                       True depth in a {entry.bitDepth}-bit file
                     </span>
-                    <span class="file-checks-score-file">{entry.fileName}</span>
+                    <span class="text-sm text-fg-secondary truncate">{entry.fileName}</span>
                   </div>
                 </div>
               )}

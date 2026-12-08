@@ -27,11 +27,6 @@ export function SpectralsStep(props: {
   const generating = () =>
     (task()?.status === 'running' || task()?.status === 'queued') && props.spectrals.length === 0
 
-  const detailColor = (): string => {
-    if (task()?.status === 'failed') return 'var(--error)'
-    return 'var(--fg-primary)'
-  }
-
   const lightboxIndexFor = (pair: { full: string; zoom: string }, useZoom: boolean): number => {
     const images = props.spectrals.flatMap((s) => [
       { src: s.full, label: s.filename },
@@ -48,8 +43,13 @@ export function SpectralsStep(props: {
     >
       <Show when={task()}>
         {(t) => (
-          <div class="spectrals-status">
-            <div style={{ color: detailColor(), 'white-space': 'pre-wrap' }}>
+          <div>
+            <div
+              class={[
+                'whitespace-pre-wrap',
+                t().status === 'failed' ? 'text-error' : 'text-fg'
+              ]}
+            >
               {t().detail || t().status}
             </div>
             <Show when={t().progressTotal > 0 && (t().status === 'running' || t().status === 'queued')}>
@@ -59,8 +59,8 @@ export function SpectralsStep(props: {
         )}
       </Show>
 
-      <div class="spectrals-lossy">
-        <span class="spectrals-lossy-label">Lossy report</span>
+      <div class="flex items-center gap-3 flex-wrap">
+        <span class="font-medium">Lossy report</span>
         <SegmentedControl
           value={props.state.draft.lossyMaster ? 'lossy' : 'not-lossy'}
           options={[
@@ -75,6 +75,7 @@ export function SpectralsStep(props: {
         <Button
           variant="ghost"
           size="sm"
+          class="self-start"
           onClick={() => void window.gravlax.shell.revealPath(props.spectrals[0]!.full)}
         >
           <Icon name="external-link" size={14} />
@@ -83,23 +84,23 @@ export function SpectralsStep(props: {
       </Show>
 
       <Show when={props.spectrals.length > 0}>
-        <div class="spectrals-select-header">
-          <div class="spectrals-select-title">
+        <div class="flex justify-between items-center gap-2">
+          <div class="font-semibold">
             Will be hosted and added to the torrent description: {selectedIds().length} of{' '}
             {props.spectrals.length}
           </div>
-          <div class="spectrals-select-actions">
-            <button
-              type="button"
+          <div class="flex gap-2">
+            <Button
+              size="sm"
               onClick={() =>
                 void window.gravlax.upload.setSpectralIds(props.spectrals.map((s) => s.index))
               }
             >
               Select all
-            </button>
-            <button type="button" onClick={() => void window.gravlax.upload.setSpectralIds([])}>
+            </Button>
+            <Button size="sm" onClick={() => void window.gravlax.upload.setSpectralIds([])}>
               Select none
-            </button>
+            </Button>
           </div>
         </div>
         <Show when={selectedIds().length === 0}>
@@ -111,57 +112,75 @@ export function SpectralsStep(props: {
         </Show>
       </Show>
 
-      <div class="spectrals-gallery">
+      <div class="grid gap-3">
         <Show
           when={!generating()}
           fallback={
             <For each={[1, 2, 3]}>
               {() => (
-                <Card class="spectral-card">
-                  <Skeleton height="14px" width="40%" />
-                  <Skeleton height="120px" />
+                <Card class="flex flex-col gap-2">
+                  <Skeleton class="h-3.5 w-2/5" />
+                  <Skeleton class="h-30 w-full" />
                 </Card>
               )}
             </For>
           }
         >
           <For each={props.spectrals}>
-            {(pair) => {
-              return (
-                <Card class="spectral-card" selected={isSelected(pair.index)}>
-                  <label class="spectral-host-toggle">
-                    <input
-                      type="checkbox"
-                      aria-label={`Include spectrals for ${pair.filename} in the description`}
-                      checked={isSelected(pair.index)}
-                      onChange={() => toggle(pair.index)}
+            {(pair) => (
+              <Card
+                class="relative isolate flex flex-col gap-2 has-[label:hover]:border-accent has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-accent has-[input:focus-visible]:outline-offset-2"
+                selected={isSelected(pair.index)}
+              >
+                {/* Extend the native checkbox label across the card, below the image buttons. */}
+                <label class="flex items-center gap-2 text-sm text-fg-secondary cursor-pointer select-none after:content-[''] after:absolute after:inset-0 after:z-0 after:rounded-md">
+                  <input
+                    type="checkbox"
+                    aria-label={`Include spectrals for ${pair.filename} in the description`}
+                    checked={isSelected(pair.index)}
+                    onChange={() => toggle(pair.index)}
+                  />
+                  <span class="font-mono flex-1 min-w-0 text-fg wrap-anywhere">
+                    {pair.filename}
+                  </span>
+                  <span
+                    class={[
+                      'py-1 px-2 rounded-sm font-medium',
+                      isSelected(pair.index) ? 'bg-accent text-accent-fg' : 'bg-hover'
+                    ]}
+                    aria-hidden="true"
+                  >
+                    {isSelected(pair.index) ? 'Selected' : 'Select'}
+                  </span>
+                </label>
+                <div class="flex gap-2 items-stretch">
+                  <button
+                    type="button"
+                    class="relative z-[1] flex-[1_1_86%] p-0 border border-border rounded-sm bg-surface cursor-zoom-in overflow-hidden leading-none"
+                    aria-label={`Enlarge full spectral for ${pair.filename}`}
+                    onClick={() => props.onOpenLightbox(lightboxIndexFor(pair, false))}
+                  >
+                    <img
+                      src={spectralUrl(pair.full)}
+                      alt={`Full spectral for ${pair.filename}`}
+                      class="block w-full h-auto"
                     />
-                    <span class="mono spectral-filename">{pair.filename}</span>
-                    <span class="spectral-selection-status" aria-hidden="true">
-                      {isSelected(pair.index) ? 'Selected' : 'Select'}
-                    </span>
-                  </label>
-                  <div class="spectral-thumbs">
-                    <button
-                      type="button"
-                      class="spectral-thumb spectral-thumb-full"
-                      aria-label={`Enlarge full spectral for ${pair.filename}`}
-                      onClick={() => props.onOpenLightbox(lightboxIndexFor(pair, false))}
-                    >
-                      <img src={spectralUrl(pair.full)} alt={`Full spectral for ${pair.filename}`} />
-                    </button>
-                    <button
-                      type="button"
-                      class="spectral-thumb spectral-thumb-zoom"
-                      aria-label={`Enlarge zoom spectral for ${pair.filename}`}
-                      onClick={() => props.onOpenLightbox(lightboxIndexFor(pair, true))}
-                    >
-                      <img src={spectralUrl(pair.zoom)} alt={`Zoom spectral for ${pair.filename}`} />
-                    </button>
-                  </div>
-                </Card>
-              )
-            }}
+                  </button>
+                  <button
+                    type="button"
+                    class="relative z-[1] flex-[0_0_14%] min-w-[60px] p-0 border border-border rounded-sm bg-surface cursor-zoom-in overflow-hidden leading-none"
+                    aria-label={`Enlarge zoom spectral for ${pair.filename}`}
+                    onClick={() => props.onOpenLightbox(lightboxIndexFor(pair, true))}
+                  >
+                    <img
+                      src={spectralUrl(pair.zoom)}
+                      alt={`Zoom spectral for ${pair.filename}`}
+                      class="block w-full h-auto"
+                    />
+                  </button>
+                </div>
+              </Card>
+            )}
           </For>
         </Show>
       </div>

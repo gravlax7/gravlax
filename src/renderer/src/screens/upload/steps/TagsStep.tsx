@@ -26,9 +26,18 @@ import {
   textValueLinesEqual,
   trackHeading
 } from '@shared/tags/editor'
-import { Button, Callout, IconButton, Spinner, StatusDot, ariaBool } from '../../../ui'
-import { Toggle } from '../../../components/Toggle'
-import { Select } from '../../../components/Select'
+import {
+  Button,
+  Callout,
+  IconButton,
+  Input,
+  Select,
+  Spinner,
+  StatusDot,
+  Textarea,
+  Toggle,
+  ariaBool
+} from '../../../ui'
 import { ArtistsEditor, type ArtistEditAction } from '../ArtistsEditor'
 import { SeparatorArtistBanner } from '../SeparatorArtistBanner'
 import { invalidReleaseDateFields } from '@shared/tags/dates'
@@ -108,10 +117,14 @@ export function TagsStep(props: {
     void window.gravlax.upload.updateTagsProposed(snapshot(next))
   }
 
+  const thClass = 'text-left py-2 px-3 border-b border-border text-sm font-semibold text-fg-secondary'
+  const col1Width = () => (keepExistingTags() ? 'w-[220px]' : 'w-40')
+  const col2Width = () => (keepExistingTags() ? 'w-auto' : 'w-[32%]')
+
   return (
-    <div class="tags-view">
-      <div class="files-change-status">
-        <div class="files-change-status-text" role="status" aria-live="polite">
+    <div class="overflow-auto max-h-full flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-4 py-3 px-3.5 border border-border rounded-md bg-raised">
+        <div class="flex items-center gap-2" role="status" aria-live="polite">
           <Show when={busy()}>
             <Spinner size="sm" />
           </Show>
@@ -134,7 +147,7 @@ export function TagsStep(props: {
               props.state.files.original.restoreAvailable === false &&
               (props.state.files.apply.onDiskModified || props.state.files.apply.phase === 'failed')
             }>
-              <div class="files-restore-unavailable">
+              <div class="mt-1 text-fg-muted text-sm">
                 Restore unavailable: {sourceRestoreUnavailableMessage(
                   props.state.files.original.restoreUnavailableReason ?? 'unknown'
                 )}
@@ -161,11 +174,11 @@ export function TagsStep(props: {
       </div>
 
       <Show when={props.state.tags.currentStatus === 'failed'}>
-        <Callout tone="error" class="tags-release-status">
+        <Callout tone="error" class="justify-between">
           <div>
             Could not read the tags in these FLAC files.
             <Show when={props.state.tags.currentError}>
-              {(error) => <div class="tags-release-error">{error()}</div>}
+              {(error) => <div class="mt-1 text-sm">{error()}</div>}
             </Show>
           </div>
           <Button variant="secondary" size="sm" onClick={props.onReload}>
@@ -175,17 +188,17 @@ export function TagsStep(props: {
       </Show>
 
       <Show when={props.state.tags.releaseStatus === 'loading'}>
-        <Callout tone="info" class="tags-release-status">
+        <Callout tone="info">
           <Spinner size="sm" /> Loading metadata for the selected release…
         </Callout>
       </Show>
 
       <Show when={props.state.tags.releaseStatus === 'failed'}>
-        <Callout tone="error" class="tags-release-status">
+        <Callout tone="error" class="justify-between">
           <div>
             Could not load metadata for the selected release.
             <Show when={props.state.tags.releaseError}>
-              {(error) => <div class="tags-release-error">{error()}</div>}
+              {(error) => <div class="mt-1 text-sm">{error()}</div>}
             </Show>
           </div>
           <Button variant="secondary" size="sm" onClick={props.onReload}>
@@ -224,16 +237,14 @@ export function TagsStep(props: {
             </div>
           </Callout>
         </Show>
-        <div class="tags-table-wrap">
-          <table
-            class={['tags-table', { 'tags-table-readonly': keepExistingTags() }]}
-          >
-            <thead>
+        <div class="overflow-visible">
+          <table class="w-full border-collapse table-fixed">
+            <thead class="bg-surface sticky top-0 z-[1]">
               <tr>
-                <th>Field</th>
-                <th>Current</th>
+                <th class={[thClass, col1Width()]}>Field</th>
+                <th class={[thClass, col2Width()]}>Current</th>
                 <Show when={!keepExistingTags()}>
-                  <th>Proposed</th>
+                  <th class={thClass}>Proposed</th>
                 </Show>
               </tr>
             </thead>
@@ -253,34 +264,41 @@ export function TagsStep(props: {
                     field === FIELD_ARTISTS &&
                     (props.state.tags.proposed?.artists ?? []).some(artistCreditIsPending)
                   return (
-                    <tr
-                      class={{
-                        'tags-row-changed': changed(),
-                        'tags-row-separator-pending': separatorPending()
-                      }}
-                    >
-                      <td class="tags-field-name">
-                        <div class="tags-field-label">
-                          <span class="tags-change-slot" aria-hidden={ariaBool(!changed())}>
+                    <tr class={separatorPending() ? 'bg-hover' : undefined}>
+                      <td class={['py-2 px-3 border-b border-border align-top font-medium', col1Width()]}>
+                        <div class="flex items-center gap-2 min-w-0">
+                          <span
+                            class="inline-flex items-center justify-center size-2 shrink-0"
+                            aria-hidden={ariaBool(!changed())}
+                          >
                             <Show when={changed()}>
-                              <StatusDot color="var(--accent)" title="Changed" />
+                              <StatusDot tone="accent" title="Changed" />
                             </Show>
                           </span>
                           {fieldDisplayName(field)}
                         </div>
                       </td>
-                      <td class="mono tags-cell-current">
+                      <td
+                        class={[
+                          'py-2 px-3 border-b border-border align-top font-mono wrap-anywhere',
+                          col2Width(),
+                          changed() ? 'text-diff-removed' : 'text-fg-muted'
+                        ]}
+                      >
                         <TagsValueLines lines={current()} />
                       </td>
                       <Show when={!keepExistingTags()}>
-                        <td class="tags-cell-proposed">
-                          <div class="tags-proposed-wrap">
-                            <div class="tags-proposed-main">
+                        <td class="py-2 px-3 border-b border-border align-top">
+                          <div class="flex items-start gap-1 min-w-0">
+                            <div class="flex-1 min-w-0">
                               <Show
                                 when={editing()}
                                 fallback={
                                   <span
-                                    class={['mono tags-proposed-value', { 'tags-proposed-changed': changed() }]}
+                                    class={[
+                                      'font-mono block min-h-[1.2em] cursor-text wrap-anywhere',
+                                      changed() && 'text-diff-added font-bold'
+                                    ]}
                                     role={fieldEditable(field) ? 'button' : undefined}
                                     tabindex={fieldEditable(field) ? 0 : undefined}
                                     onClick={() => props.onStartEdit(field)}
@@ -307,7 +325,7 @@ export function TagsStep(props: {
                                 />
                               </Show>
                             </div>
-                            <div class="tags-revert-slot">
+                            <div class="w-7 shrink-0 flex justify-end">
                               <Show when={changed() && !editing()}>
                                 <IconButton
                                   icon="refresh-cw"
@@ -332,19 +350,22 @@ export function TagsStep(props: {
           (props.state.files.original.embeddedCoverArtCount ?? 0) > 0 ||
           (props.state.files.original.oversizeArtCount ?? 0) > 0
         }>
-          <label class="tags-toggle-row">
+          <label class="flex items-center gap-3">
             <Toggle
               on={props.state.files.apply.stripEmbeddedCoverArt}
               disabled={busy() || locked()}
               onChange={(value) => void window.gravlax.upload.setStripEmbeddedCoverArt(value)}
             />
-            <span><strong>Strip embedded cover art</strong><small>Also removes padding. External cover files stay unchanged.</small></span>
+            <span class="flex flex-col gap-0.5">
+              <strong>Strip embedded cover art</strong>
+              <small class="text-fg-muted">Also removes padding. External cover files stay unchanged.</small>
+            </span>
           </label>
         </Show>
 
         <Show when={trackCount() > 0}>
-          <section class="tags-tracks">
-            <h3 class="tags-tracks-heading">Tracks</h3>
+          <section class="flex flex-col gap-4 pt-4 border-t border-border">
+            <h3 class="m-0 text-lg font-semibold text-fg">Tracks</h3>
             <Show when={props.state.tags.orderingNotice}>
               {(notice) => <Callout tone="warning">{notice()}</Callout>}
             </Show>
@@ -364,23 +385,21 @@ export function TagsStep(props: {
                 const currentTrack = (): Track | undefined => currentTracks()[trackIndex]
                 const proposedTrack = (): Track | undefined => proposedTracks()[trackIndex]
                 return (
-                  <div class="tags-track">
-                    <h4 class="tags-track-title">
+                  <div class="flex flex-col gap-2">
+                    <h4 class="m-0 text-md font-semibold text-fg-secondary">
                       {trackHeading(
                         keepExistingTags() ? currentTrack() : proposedTrack() ?? currentTrack(),
                         trackIndex,
                         multiDisc()
                       )}
                     </h4>
-                    <table
-                      class={['tags-table', { 'tags-table-readonly': keepExistingTags() }]}
-                    >
-                      <thead>
+                    <table class="w-full border-collapse table-fixed">
+                      <thead class="bg-surface">
                         <tr>
-                          <th>Field</th>
-                          <th>Current</th>
+                          <th class={[thClass, col1Width()]}>Field</th>
+                          <th class={[thClass, col2Width()]}>Current</th>
                           <Show when={!keepExistingTags()}>
-                            <th>Proposed</th>
+                            <th class={thClass}>Proposed</th>
                           </Show>
                         </tr>
                       </thead>
@@ -401,34 +420,41 @@ export function TagsStep(props: {
                               field === FIELD_ARTISTS &&
                               (proposedTrack()?.artists ?? []).some(artistCreditIsPending)
                             return (
-                              <tr
-                                class={{
-                                  'tags-row-changed': changed(),
-                                  'tags-row-separator-pending': separatorPending()
-                                }}
-                              >
-                                <td class="tags-field-name">
-                                  <div class="tags-field-label">
-                                    <span class="tags-change-slot" aria-hidden={ariaBool(!changed())}>
+                              <tr class={separatorPending() ? 'bg-hover' : undefined}>
+                                <td class={['py-2 px-3 border-b border-border align-top font-medium', col1Width()]}>
+                                  <div class="flex items-center gap-2 min-w-0">
+                                    <span
+                                      class="inline-flex items-center justify-center size-2 shrink-0"
+                                      aria-hidden={ariaBool(!changed())}
+                                    >
                                       <Show when={changed()}>
-                                        <StatusDot color="var(--accent)" title="Changed" />
+                                        <StatusDot tone="accent" title="Changed" />
                                       </Show>
                                     </span>
                                     {fieldDisplayName(field)}
                                   </div>
                                 </td>
-                                <td class="mono tags-cell-current">
+                                <td
+                                  class={[
+                                    'py-2 px-3 border-b border-border align-top font-mono wrap-anywhere',
+                                    col2Width(),
+                                    changed() ? 'text-diff-removed' : 'text-fg-muted'
+                                  ]}
+                                >
                                   <TagsValueLines lines={current()} />
                                 </td>
                                 <Show when={!keepExistingTags()}>
-                                  <td class="tags-cell-proposed">
-                                    <div class="tags-proposed-wrap">
-                                      <div class="tags-proposed-main">
+                                  <td class="py-2 px-3 border-b border-border align-top">
+                                    <div class="flex items-start gap-1 min-w-0">
+                                      <div class="flex-1 min-w-0">
                                         <Show
                                           when={editing()}
                                           fallback={
                                             <span
-                                              class={['mono tags-proposed-value', { 'tags-proposed-changed': changed() }]}
+                                              class={[
+                                                'font-mono block min-h-[1.2em] cursor-text wrap-anywhere',
+                                                changed() && 'text-diff-added font-bold'
+                                              ]}
                                               role="button"
                                               tabindex={0}
                                               onClick={() => props.onStartEdit(field, trackIndex)}
@@ -454,7 +480,7 @@ export function TagsStep(props: {
                                           />
                                         </Show>
                                       </div>
-                                      <div class="tags-revert-slot">
+                                      <div class="w-7 shrink-0 flex justify-end">
                                         <Show when={changed() && !editing()}>
                                           <IconButton
                                             icon="refresh-cw"
@@ -481,31 +507,42 @@ export function TagsStep(props: {
         </Show>
       </Show>
 
-      <section class="filenames-section">
-        <div class="filenames-heading">
-          <div>
-            <h3>Filenames</h3>
-            <p>Current names stay visible. Turn on a rename option to edit them for this upload.</p>
-          </div>
+      <section class="flex flex-col gap-3.5 pt-2">
+        <div>
+          <h3 class="m-0 text-lg font-semibold text-fg">Filenames</h3>
+          <p class="m-0 text-fg-muted">
+            Current names stay visible. Turn on a rename option to edit them for this upload.
+          </p>
         </div>
 
-        <label class="filename-toggle-row">
+        <label class="flex items-center gap-3">
           <Toggle
             on={props.state.files.apply.renameReleaseFolder}
             disabled={busy() || locked()}
             onChange={(value) => void window.gravlax.upload.setRenameReleaseFolder(value)}
           />
-          <span><strong>Rename release folder</strong><small>{props.config.naming.releaseFolderTemplate}</small></span>
+          <span class="flex flex-col gap-0.5">
+            <strong>Rename release folder</strong>
+            <small class="text-fg-muted">{props.config.naming.releaseFolderTemplate}</small>
+          </span>
         </label>
 
         <div
-          class={['filename-edit-row', { 'filename-edit-row-readonly': !props.state.files.apply.renameReleaseFolder }]}
+          class={[
+            'grid items-center gap-2.5',
+            props.state.files.apply.renameReleaseFolder
+              ? 'grid-cols-[minmax(150px,1fr)_auto_minmax(180px,1fr)_32px]'
+              : 'grid-cols-[minmax(0,1fr)]'
+          ]}
         >
-          <span class="mono filename-current">{props.state.files.apply.currentFolderName}</span>
+          <span class="font-mono truncate text-fg-muted">
+            {props.state.files.apply.currentFolderName}
+          </span>
           <Show when={props.state.files.apply.renameReleaseFolder}>
             <span>→</span>
-            <input
-              class="mono filename-input"
+            <Input
+              density="compact"
+              mono
               disabled={busy() || locked()}
               value={props.state.files.apply.folderNameOverride ?? plan().folderName}
               onChange={(event) => void window.gravlax.upload.setFolderNameOverride(event.currentTarget.value)}
@@ -522,13 +559,18 @@ export function TagsStep(props: {
           </Show>
         </div>
 
-        <label class="filename-toggle-row">
+        <label class="flex items-center gap-3">
           <Toggle
             on={props.state.files.apply.renameTrackFiles}
             disabled={busy() || locked()}
             onChange={(value) => void window.gravlax.upload.setRenameTrackFiles(value)}
           />
-          <span><strong>Rename FLAC tracks</strong><small>{trackFileTemplateFor(props.config.naming, props.state.tags.proposed ?? {})}</small></span>
+          <span class="flex flex-col gap-0.5">
+            <strong>Rename FLAC tracks</strong>
+            <small class="text-fg-muted">
+              {trackFileTemplateFor(props.config.naming, props.state.tags.proposed ?? {})}
+            </small>
+          </span>
         </label>
 
         <Show when={
@@ -536,36 +578,37 @@ export function TagsStep(props: {
             ? (plan().folders?.length ?? 0) > 0
             : currentFolders().length > 0
         }>
-          <div class="filename-group-label">Folders</div>
+          <div class="mt-2 text-fg-secondary text-sm font-semibold">Folders</div>
           <Show
             when={props.state.files.apply.renameTrackFiles}
             fallback={
-              <div class="filename-list">
+              <div class="flex flex-col gap-2">
                 <For each={currentFolders()}>
                   {(folder) => (
-                    <div class="filename-edit-row filename-edit-row-readonly">
-                      <span class="mono filename-current">{folder.currentPath}</span>
+                    <div class="grid grid-cols-[minmax(0,1fr)] items-center gap-2.5">
+                      <span class="font-mono truncate text-fg-muted">{folder.currentPath}</span>
                     </div>
                   )}
                 </For>
               </div>
             }
           >
-            <div class="filename-list">
+            <div class="flex flex-col gap-2">
               <For each={plan().folders ?? []}>
               {(folder) => (
-                <div class="filename-entry">
-                  <div class="filename-edit-row">
-                    <span class="mono filename-current">{folder.currentPath}</span>
+                <div class="grid gap-1">
+                  <div class="grid grid-cols-[minmax(150px,1fr)_auto_minmax(180px,1fr)_32px] items-center gap-2.5">
+                    <span class="font-mono truncate text-fg-muted">{folder.currentPath}</span>
                     <span>→</span>
-                    <div class="filename-target">
+                    <div class="flex items-center min-w-0">
                       <Show when={folder.targetPath.slice(0, -folder.targetName.length)}>
-                        <span class="mono filename-directory">
+                        <span class="font-mono flex-none text-fg-muted">
                           {folder.targetPath.slice(0, -folder.targetName.length)}
                         </span>
                       </Show>
-                      <input
-                        class="mono filename-input"
+                      <Input
+                        density="compact"
+                        mono
                         disabled={busy() || locked()}
                         value={payloadState(folder.id)?.nameOverride ?? folder.targetName}
                         onChange={(event) => void window.gravlax.upload.setPayloadNameOverride(folder.id, event.currentTarget.value)}
@@ -582,7 +625,7 @@ export function TagsStep(props: {
                     />
                   </div>
                   <For each={pathErrors(folder.currentPath, folder.targetPath)}>
-                    {(error) => <div class="filename-row-error">{error}</div>}
+                    {(error) => <div class="pl-[calc(38%+12px)] text-error text-sm">{error}</div>}
                   </For>
                 </div>
               )}
@@ -592,29 +635,28 @@ export function TagsStep(props: {
         </Show>
 
         <Show when={plan().files.length > 0}>
-          <div class="filename-group-label">FLAC tracks</div>
-          <div class="filename-list">
+          <div class="mt-2 text-fg-secondary text-sm font-semibold">FLAC tracks</div>
+          <div class="flex flex-col gap-2">
             <For each={plan().files} keyed={false}>
               {(file) => {
                 const stateFile = () =>
                   props.state.files.apply.files.find((item) => item.id === file().id)
                 return (
-                  <div
-                    class={['filename-entry', {
-                      'filename-entry-readonly': !props.state.files.apply.renameTrackFiles
-                    }]}
-                  >
+                  <div class="grid gap-1">
                     <div
-                      class={['filename-edit-row', {
-                        'filename-edit-row-readonly': !props.state.files.apply.renameTrackFiles
-                      }]}
+                      class={[
+                        'grid items-center gap-2.5',
+                        props.state.files.apply.renameTrackFiles
+                          ? 'grid-cols-[minmax(150px,1fr)_auto_minmax(180px,1fr)_32px]'
+                          : 'grid-cols-[minmax(0,1fr)]'
+                      ]}
                     >
-                      <span class="mono filename-current">{file().currentPath}</span>
+                      <span class="font-mono truncate text-fg-muted">{file().currentPath}</span>
                       <Show when={props.state.files.apply.renameTrackFiles}>
                         <span>→</span>
-                        <div class="filename-target">
+                        <div class="flex items-center min-w-0">
                           <Show when={file().targetPath.slice(0, -file().targetFilename.length)}>
-                            <span class="mono filename-directory">
+                            <span class="font-mono flex-none text-fg-muted">
                               {file().targetPath.slice(0, -file().targetFilename.length)}
                             </span>
                           </Show>
@@ -641,7 +683,18 @@ export function TagsStep(props: {
                       </Show>
                     </div>
                     <For each={pathErrors(file().currentPath, file().targetPath)}>
-                      {(error) => <div class="filename-row-error">{error}</div>}
+                      {(error) => (
+                        <div
+                          class={[
+                            'text-error text-sm',
+                            props.state.files.apply.renameTrackFiles
+                              ? 'pl-[calc(38%+12px)]'
+                              : 'pl-0'
+                          ]}
+                        >
+                          {error}
+                        </div>
+                      )}
                     </For>
                   </div>
                 )
@@ -651,26 +704,25 @@ export function TagsStep(props: {
         </Show>
 
         <Show when={(plan().payloadFiles ?? []).some((file) => !file.track)}>
-          <div class="filename-group-label">Other files</div>
-          <div class="filename-list">
+          <div class="mt-2 text-fg-secondary text-sm font-semibold">Other files</div>
+          <div class="flex flex-col gap-2">
             <For each={(plan().payloadFiles ?? []).filter((file) => !file.track)}>
               {(file) => (
-                <div
-                  class={['filename-entry', {
-                    'filename-entry-readonly': !props.state.files.apply.renameTrackFiles
-                  }]}
-                >
+                <div class="grid gap-1">
                   <div
-                    class={['filename-edit-row', {
-                      'filename-edit-row-readonly': !props.state.files.apply.renameTrackFiles
-                    }]}
+                    class={[
+                      'grid items-center gap-2.5',
+                      props.state.files.apply.renameTrackFiles
+                        ? 'grid-cols-[minmax(150px,1fr)_auto_minmax(180px,1fr)_32px]'
+                        : 'grid-cols-[minmax(0,1fr)]'
+                    ]}
                   >
-                    <span class="mono filename-current">{file.currentPath}</span>
+                    <span class="font-mono truncate text-fg-muted">{file.currentPath}</span>
                     <Show when={props.state.files.apply.renameTrackFiles}>
                       <span>→</span>
-                      <div class="filename-target">
+                      <div class="flex items-center min-w-0">
                         <Show when={file.targetPath.slice(0, -file.targetName.length)}>
-                          <span class="mono filename-directory">
+                          <span class="font-mono flex-none text-fg-muted">
                             {file.targetPath.slice(0, -file.targetName.length)}
                           </span>
                         </Show>
@@ -679,8 +731,9 @@ export function TagsStep(props: {
                             payloadState(file.id)?.originalPath ?? file.currentPath
                           )}
                           fallback={
-                            <input
-                              class="mono filename-input"
+                            <Input
+                              density="compact"
+                              mono
                               disabled={busy() || locked()}
                               value={payloadState(file.id)?.nameOverride ?? file.targetName}
                               onChange={(event) => void window.gravlax.upload.setPayloadNameOverride(file.id, event.currentTarget.value)}
@@ -715,7 +768,18 @@ export function TagsStep(props: {
                     </Show>
                   </div>
                   <For each={pathErrors(file.currentPath, file.targetPath)}>
-                    {(error) => <div class="filename-row-error">{error}</div>}
+                    {(error) => (
+                      <div
+                        class={[
+                          'text-error text-sm',
+                          props.state.files.apply.renameTrackFiles
+                            ? 'pl-[calc(38%+12px)]'
+                            : 'pl-0'
+                        ]}
+                      >
+                        {error}
+                      </div>
+                    )}
                   </For>
                 </div>
               )}
@@ -751,16 +815,22 @@ function FixedExtensionInput(props: {
   label: string
 }) {
   return (
-    <label class="filename-fixed-extension-field">
-      <input
-        class="mono filename-input"
+    <label class="flex flex-1 items-stretch min-w-0 overflow-hidden bg-base border border-border rounded-sm focus-within:border-border-focus focus-within:ring-focus">
+      <Input
+        density="compact"
+        bare
+        mono
+        fullWidth={false}
+        class="field-sizing-content flex-[0_1_auto] w-auto pr-0 focus-visible:shadow-none"
         disabled={props.disabled}
         value={props.value}
         onChange={(event) => props.onChange(event.currentTarget.value)}
         onKeyDown={blurOnEnter}
         aria-label={props.label}
       />
-      <span class="mono filename-extension" aria-hidden="true">{props.extension}</span>
+      <span class="font-mono flex items-center py-1.5 pr-2.5 pl-0 text-fg-muted select-none" aria-hidden="true">
+        {props.extension}
+      </span>
     </label>
   )
 }
@@ -782,8 +852,8 @@ function filenameExtension(filename: string): string {
 
 function TagsValueLines(props: { lines: string[] }) {
   return (
-    <span class="tags-value-lines">
-      <For each={props.lines}>{(line) => <span class="tags-value-line">{line}</span>}</For>
+    <span class="flex flex-col items-start gap-0.5 min-w-0">
+      <For each={props.lines}>{(line) => <span class="block min-w-0 wrap-anywhere">{line}</span>}</For>
     </span>
   )
 }
@@ -807,8 +877,10 @@ function FieldEditor(props: {
             <Show
               when={fieldMultiline(props.field)}
               fallback={
-                <input
-                  class="mono tags-field-input"
+                <Input
+                  density="inline"
+                  mono
+                  surface="surface"
                   ref={props.focusFieldEditor}
                   value={props.editValue}
                   onInput={(event) => props.onEditValueChange(event.currentTarget.value)}
@@ -822,8 +894,10 @@ function FieldEditor(props: {
                 />
               }
             >
-              <textarea
-                class="mono tags-field-input"
+              <Textarea
+                density="inline"
+                mono
+                surface="surface"
                 ref={props.focusFieldEditor}
                 rows={Math.max(3, props.editValue.split('\n').length)}
                 value={props.editValue}
@@ -842,7 +916,6 @@ function FieldEditor(props: {
           <Select
             value={props.editValue}
             options={[...STANDARD_RELEASE_TYPES]}
-            class="tags-release-type-select"
             onChange={(value) => props.onCommitEdit(value)}
           />
         </Show>

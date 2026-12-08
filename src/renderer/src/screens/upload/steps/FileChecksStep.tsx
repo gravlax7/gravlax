@@ -39,8 +39,8 @@ function RepairProgress(props: { progress: RepairFlowProgress; sourceMedia: Sour
   const currentStage = () => repairStageIndex(props.progress.stage)
   return (
     <FileChecksResult tone="info" icon="activity">
-      <div class="file-checks-headline">Checking FLACs and repairing issues…</div>
-      <div class="file-checks-repair-stages" aria-label="Repair stages">
+      <div class="font-semibold">Checking FLACs and repairing issues…</div>
+      <div class="grid gap-[5px] my-0.5" aria-label="Repair stages">
         <For each={REPAIR_STAGES}>
           {(stage, index) => {
             const status = () =>
@@ -50,8 +50,26 @@ function RepairProgress(props: { progress: RepairFlowProgress; sourceMedia: Sour
                   ? 'current'
                   : 'upcoming'
             return (
-              <div class={`file-checks-repair-stage is-${status()}`}>
-                <span class="file-checks-repair-marker">
+              <div
+                class={[
+                  'flex items-center gap-2 text-sm',
+                  status() === 'done'
+                    ? 'text-success'
+                    : status() === 'current'
+                      ? 'text-fg font-semibold'
+                      : 'text-fg-muted'
+                ]}
+              >
+                <span
+                  class={[
+                    'inline-flex items-center justify-center size-5 flex-[0_0_20px] border rounded-full text-xs',
+                    status() === 'done'
+                      ? 'border-success'
+                      : status() === 'current'
+                        ? 'border-progress text-progress'
+                        : 'border-border-strong'
+                  ]}
+                >
                   <Show
                     when={status() === 'done'}
                     fallback={
@@ -69,12 +87,12 @@ function RepairProgress(props: { progress: RepairFlowProgress; sourceMedia: Sour
           }}
         </For>
       </div>
-      <div class="file-checks-sub">
+      <div class="text-sm text-fg-secondary">
         Stage {currentStage() + 1} of {REPAIR_STAGES.length}
         {props.progress.label ? ` — ${repairProgressLabel(props.progress.label)}` : ''}
       </div>
       <Show when={props.sourceMedia === 'CD'}>
-        <div class="file-checks-sub">Rip logs are checked at the same time.</div>
+        <div class="text-sm text-fg-secondary">Rip logs are checked at the same time.</div>
       </Show>
       <Show when={props.progress.total > 0}>
         <ProgressBar
@@ -99,10 +117,10 @@ export function FileChecksStep(props: { state: UploadFlowStateJSON }) {
   return (
     <Section>
       <Show when={media()}>
-        <Card class="file-checks-media">
-          <div class="file-checks-media-text">
-            <div class="file-checks-media-label">Source media</div>
-            <div class="file-checks-sub">
+        <Card class="flex items-center justify-between gap-4">
+          <div class="min-w-0">
+            <div class="text-sm font-medium text-fg-secondary mb-1">Source media</div>
+            <div class="text-sm text-fg-secondary">
               {media() === 'CD'
                 ? logCount() > 0
                   ? `Read as a CD rip from ${logCount()} log file${logCount() === 1 ? '' : 's'}. Rip logs go to the tracker's logchecker.`
@@ -124,13 +142,15 @@ export function FileChecksStep(props: { state: UploadFlowStateJSON }) {
             when={props.state.draft.sourcePath}
             fallback={
               <>
-                <div class="file-checks-headline">Waiting for a source folder</div>
-                <div class="file-checks-sub">Choose a release from the start menu to begin file checks.</div>
+                <div class="font-semibold">Waiting for a source folder</div>
+                <div class="text-sm text-fg-secondary">
+                  Choose a release from the start menu to begin file checks.
+                </div>
               </>
             }
           >
-            <div class="file-checks-headline">Preparing the working copy…</div>
-            <div class="file-checks-sub">
+            <div class="font-semibold">Preparing the working copy…</div>
+            <div class="text-sm text-fg-secondary">
               Copying the release, then reading it to work out WEB or CD.
             </div>
           </Show>
@@ -151,8 +171,8 @@ export function FileChecksStep(props: { state: UploadFlowStateJSON }) {
         !fileChecks().repair
       }>
         <FileChecksResult tone="info" icon="activity">
-          <div class="file-checks-headline">Checking files…</div>
-          <div class="file-checks-sub">
+          <div class="font-semibold">Checking files…</div>
+          <div class="text-sm text-fg-secondary">
             {task()?.progressTotal && task()!.progressTotal > 0
               ? `${task()!.progressCurrent}/${task()!.progressTotal}${task()!.progressLabel ? ` — ${task()!.progressLabel}` : ''}`
               : 'Scanning release files for issues…'}
@@ -169,9 +189,9 @@ export function FileChecksStep(props: { state: UploadFlowStateJSON }) {
 
       <Show when={status() === 'failed'}>
         <FileChecksResult tone="error" icon="alert-triangle">
-          <div class="file-checks-headline">File checks failed</div>
+          <div class="font-semibold">File checks failed</div>
           <Show when={fileChecks().error}>
-            {(message) => <div class="file-checks-sub">{message()}</div>}
+            {(message) => <div class="text-sm text-fg-secondary">{message()}</div>}
           </Show>
         </FileChecksResult>
       </Show>
@@ -187,18 +207,24 @@ export function FileChecksStep(props: { state: UploadFlowStateJSON }) {
       </Show>
 
       <Show when={detail()}>
-        <Card class="file-checks-log-card">
+        <Card class="flex flex-col gap-3">
           <button
             type="button"
-            class={`file-checks-log-toggle ${expanded() ? 'is-open' : ''}`}
+            class="inline-flex items-center self-start gap-1 p-0 border-0 bg-transparent text-fg-secondary text-sm font-medium transition-colors duration-120 ease-snappy hover:text-fg"
             aria-expanded={ariaBool(expanded())}
             onClick={() => setExpanded((v) => !v)}
           >
-            <Icon name="chevron-down" size={14} />
+            <Icon
+              name="chevron-down"
+              size={14}
+              class={['transition-transform duration-120 ease-snappy', expanded() && 'rotate-180']}
+            />
             {expanded() ? 'Hide log' : 'Show log'}
           </button>
           <Show when={expanded()}>
-            <pre class="file-checks-log mono">{detail()}</pre>
+            <pre class="m-0 p-3 bg-surface border border-border rounded-sm text-sm whitespace-pre-wrap overflow-auto max-h-60 font-mono">
+              {detail()}
+            </pre>
           </Show>
         </Card>
       </Show>

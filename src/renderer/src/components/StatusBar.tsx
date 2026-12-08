@@ -5,19 +5,26 @@ import { Icon, IconButton, type IconName } from '../ui'
 
 export type HealthOverall = {
   label: string
-  color: string
+  tone: 'muted' | 'success' | 'warning' | 'error'
   icon: IconName
+}
+
+const HEALTH_TONE_CLASS: Record<HealthOverall['tone'], string> = {
+  muted: 'text-fg-muted',
+  success: 'text-success',
+  warning: 'text-warning',
+  error: 'text-error'
 }
 
 export function summarizeHealth(result: HealthResult | null, loading: boolean): HealthOverall {
   if (loading || result?.rows.some((row) => row.status === 'checking')) {
-    return { label: 'Checking…', color: 'var(--fg-muted)', icon: 'activity' }
+    return { label: 'Checking…', tone: 'muted', icon: 'activity' }
   }
   if (!result) {
-    return { label: 'Health unknown', color: 'var(--fg-muted)', icon: 'activity' }
+    return { label: 'Health unknown', tone: 'muted', icon: 'activity' }
   }
   if (result.overview === 'Ready to upload.') {
-    return { label: 'Ready', color: 'var(--success)', icon: 'check' }
+    return { label: 'Ready', tone: 'success', icon: 'check' }
   }
   const hasHardFailure = result.rows.some((row) => {
     if (row.status === 'failing') return true
@@ -25,9 +32,9 @@ export function summarizeHealth(result: HealthResult | null, loading: boolean): 
     return false
   })
   if (hasHardFailure) {
-    return { label: 'Not ready', color: 'var(--error)', icon: 'alert-triangle' }
+    return { label: 'Not ready', tone: 'error', icon: 'alert-triangle' }
   }
-  return { label: 'Not ready', color: 'var(--warning)', icon: 'alert-triangle' }
+  return { label: 'Not ready', tone: 'warning', icon: 'alert-triangle' }
 }
 
 export function StatusBar(props: {
@@ -51,39 +58,14 @@ export function StatusBar(props: {
   }
 
   return (
-    <footer
-      class="app-no-drag status-bar"
-      style={{
-        'border-top': '1px solid var(--border)',
-        'background-color': 'var(--bg-surface)',
-        padding: '4px 10px',
-        display: 'flex',
-        gap: '12px',
-        'font-size': 'var(--text-sm)',
-        color: 'var(--fg-secondary)',
-        'align-items': 'center',
-        'min-height': '32px'
-      }}
-    >
+    <footer class="app-no-drag border-t border-border bg-surface py-1 px-2.5 flex gap-3 text-sm text-fg-secondary items-center min-h-8">
       <button
         type="button"
-        class="status-bar-item"
         onClick={props.onOpenHealth}
         title={props.health.label}
-        style={{
-          display: 'inline-flex',
-          'align-items': 'center',
-          gap: '6px',
-          background: 'transparent',
-          border: '1px solid transparent',
-          'border-radius': 'var(--radius-sm)',
-          padding: '2px 6px',
-          color: 'var(--fg-secondary)',
-          cursor: 'pointer',
-          'font-size': 'var(--text-sm)'
-        }}
+        class="inline-flex items-center gap-1.5 bg-transparent border border-transparent rounded-sm py-0.5 px-1.5 text-fg-secondary text-sm transition-colors duration-120 ease-snappy hover:bg-hover hover:text-fg"
       >
-        <span style={{ display: 'flex', color: props.health.color }}>
+        <span class={['flex', HEALTH_TONE_CLASS[props.health.tone]]}>
           <Icon name={props.health.icon} size={14} />
         </span>
         <span>{props.health.label}</span>
@@ -91,20 +73,13 @@ export function StatusBar(props: {
 
       <span
         title="Successful source and transcode uploads"
-        style={{ color: 'var(--fg-secondary)', 'white-space': 'nowrap' }}
+        class="text-fg-secondary whitespace-nowrap"
       >
         Uploads: {new Intl.NumberFormat().format(props.uploadCount)}
       </span>
 
       <span
-        style={{
-          flex: 1,
-          'min-width': 0,
-          overflow: 'hidden',
-          'text-overflow': 'ellipsis',
-          'white-space': 'nowrap',
-          color: 'var(--fg-muted)'
-        }}
+        class="flex-1 min-w-0 truncate text-fg-muted"
         title={stepLabel() ?? undefined}
       >
         {stepLabel() ?? ''}

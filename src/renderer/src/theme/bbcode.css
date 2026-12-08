@@ -1,0 +1,123 @@
+/* Tracker-rendered BBCode HTML preview. Kept outside utility classes because
+ * innerHTML markup uses arbitrary HTML tags and legacy .size1..10 / .quoteheader classes. */
+@layer components {
+  .bbcode-preview {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-hover);
+    color: var(--fg-primary);
+    line-height: 1.45;
+    word-break: break-word;
+    overflow-wrap: anywhere;
+  }
+
+  .bbcode-preview a {
+    color: var(--accent);
+    text-decoration: underline;
+  }
+
+  .bbcode-preview p {
+    margin: 0.4em 0;
+  }
+
+  .bbcode-preview details {
+    margin: 0.4em 0;
+  }
+
+  .bbcode-preview summary {
+    cursor: pointer;
+    color: var(--fg-muted);
+  }
+
+  .bbcode-preview blockquote {
+    margin: 0.5em 0 0.5em 1em;
+    padding-left: 0.8em;
+    border-left: 2px solid var(--border-strong);
+    color: var(--fg-muted);
+  }
+
+  .bbcode-preview code {
+    display: inline;
+    padding: 0.05em 0.25em;
+    background: var(--bg-raised);
+    font: inherit;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+
+  .bbcode-preview pre {
+    margin: 0.5em 0;
+    padding: 8px;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: var(--bg-raised);
+    font: inherit;
+    white-space: pre-wrap;
+  }
+
+  .bbcode-preview code > pre {
+    display: inline;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    white-space: inherit;
+  }
+
+  .bbcode-preview ul {
+    margin: 0.4em 0;
+    padding-left: 1.8em;
+    list-style: disc;
+  }
+
+  .bbcode-preview ol {
+    margin: 0.4em 0;
+    padding-left: 1.8em;
+    list-style: decimal;
+  }
+
+  .bbcode-preview table {
+    max-width: 100%;
+    border-collapse: collapse;
+  }
+
+  .bbcode-preview th,
+  .bbcode-preview td {
+    padding: 0.3em 0.5em;
+    border: 1px solid var(--border);
+  }
+
+  .bbcode-preview img {
+    display: block;
+    max-width: 100%;
+    height: auto;
+    margin: 0.5em 0;
+  }
+
+  .bbcode-preview .size1 { font-size: 0.75em; }
+  .bbcode-preview .size2 { font-size: 1em; }
+  .bbcode-preview .size3 { font-size: 1.25em; }
+  .bbcode-preview .size4 { font-size: 1.5em; }
+  .bbcode-preview .size5 { font-size: 1.75em; }
+  .bbcode-preview .size6 { font-size: 2em; }
+  .bbcode-preview .size7 { font-size: 2.25em; }
+  .bbcode-preview .size8 { font-size: 2.5em; }
+  .bbcode-preview .size9 { font-size: 2.75em; }
+  .bbcode-preview .size10 { font-size: 3em; }
+
+  .bbcode-preview .quoteheader {
+    color: var(--fg-muted);
+  }
+
+  .bbcode-preview hr {
+    border: 0;
+    border-top: 1px solid var(--border);
+    margin: 0.6em 0;
+  }
+}

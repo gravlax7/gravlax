@@ -1,7 +1,7 @@
 import { Show, createEffect, createSignal, untrack } from 'solid-js'
 import type { TorrentClientConfig, ValidationIssue } from '@shared/types/config'
 import { blurOnEnter } from '../keybinds'
-import { Divider, SegmentedControl } from '../ui'
+import { Divider, Input, SegmentedControl } from '../ui'
 import {
   ConnectionTestAction,
   Field,
@@ -65,8 +65,8 @@ export function TorrentClientPanel(props: {
   }
 
   return (
-    <div class="tc-settings">
-      <div class="tc-header-bar">
+    <div class="flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-4 flex-wrap">
         <ToggleField
           on={props.config.enabled}
           label="Enable qBittorrent"
@@ -91,20 +91,22 @@ export function TorrentClientPanel(props: {
       <Divider />
 
       <div
-        class="tc-settings-body"
+        class="flex flex-col gap-5 transition-opacity duration-160 ease-snappy data-[inactive=true]:not-focus-within:opacity-55"
         data-inactive={
           !props.config.enabled && props.issues.length === 0 && !hasTestActivity()
             ? 'true'
             : undefined
         }
       >
-        <section class="tc-section">
-          <h3 class="tc-section-title">Connection</h3>
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Connection</h3>
 
           <Field label="WebUI URL" for="tc-url" issue={issueFor('url')}>
-            <input
+            <Input
               id="tc-url"
-              class={['mono', { 'tc-input-invalid': Boolean(issueFor('url')) }]}
+              surface="surface"
+              mono
+              invalid={Boolean(issueFor('url'))}
               type="text"
               placeholder="http://127.0.0.1:8080"
               value={props.config.url}
@@ -123,8 +125,8 @@ export function TorrentClientPanel(props: {
 
         <Divider />
 
-        <section class="tc-section">
-          <h3 class="tc-section-title">Authentication</h3>
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Authentication</h3>
 
           <div>
             <SegmentedControl
@@ -141,11 +143,13 @@ export function TorrentClientPanel(props: {
             when={props.config.useApiKey}
             fallback={
               <>
-                <div class="tc-grid-pair">
+                <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3 items-start">
                   <Field label="Username" for="tc-username" issue={issueFor('username')}>
-                    <input
+                    <Input
                       id="tc-username"
-                      class={['mono', { 'tc-input-invalid': Boolean(issueFor('username')) }]}
+                      surface="surface"
+                      mono
+                      invalid={Boolean(issueFor('username'))}
                       type="text"
                       value={props.config.username}
                       onInput={(e) => patch({ username: e.currentTarget.value })}
@@ -179,18 +183,17 @@ export function TorrentClientPanel(props: {
                 />
 
                 <Show when={basicAuthOpen()}>
-                  <div class="tc-grid-pair">
+                  <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3 items-start">
                     <Field
                       label="Basic auth username"
                       for="tc-basic-user"
                       issue={issueFor('basicAuthUsername')}
                     >
-                      <input
+                      <Input
                         id="tc-basic-user"
-                        class={[
-                          'mono',
-                          { 'tc-input-invalid': Boolean(issueFor('basicAuthUsername')) }
-                        ]}
+                        surface="surface"
+                        mono
+                        invalid={Boolean(issueFor('basicAuthUsername'))}
                         type="text"
                         value={props.config.basicAuthUsername}
                         onInput={(e) => {
@@ -245,8 +248,8 @@ export function TorrentClientPanel(props: {
 
         <Divider />
 
-        <section class="tc-section">
-          <h3 class="tc-section-title">Torrents</h3>
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Torrents</h3>
 
           <div>
             <SegmentedControl
@@ -262,7 +265,7 @@ export function TorrentClientPanel(props: {
           <Show
             when={props.config.useAutoTMM}
             fallback={
-              <div class="tc-grid-placement">
+              <div class="grid grid-cols-1 @lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-3 items-start">
                 <Field
                   label="Save path"
                   for="tc-save-path"
@@ -273,9 +276,11 @@ export function TorrentClientPanel(props: {
                       : 'Path to the release folder as qBittorrent sees it.'
                   }
                 >
-                  <input
+                  <Input
                     id="tc-save-path"
-                    class={['mono', { 'tc-input-invalid': Boolean(issueFor('savePath')) }]}
+                    surface="surface"
+                    mono
+                    invalid={Boolean(issueFor('savePath'))}
                     type="text"
                     placeholder={savePathPlaceholder()}
                     value={props.config.savePath}
@@ -285,9 +290,11 @@ export function TorrentClientPanel(props: {
                 </Field>
 
                 <Field label="Category" for="tc-category-opt" issue={issueFor('category')}>
-                  <input
+                  <Input
                     id="tc-category-opt"
-                    class={['mono', { 'tc-input-invalid': Boolean(issueFor('category')) }]}
+                    surface="surface"
+                    mono
+                    invalid={Boolean(issueFor('category'))}
                     type="text"
                     placeholder="Optional"
                     value={props.config.category}
@@ -305,9 +312,11 @@ export function TorrentClientPanel(props: {
               issue={issueFor('category')}
               hint="qBittorrent uses this category's save path."
             >
-              <input
+              <Input
                 id="tc-category-req"
-                class={['mono', { 'tc-input-invalid': Boolean(issueFor('category')) }]}
+                surface="surface"
+                mono
+                invalid={Boolean(issueFor('category'))}
                 type="text"
                 placeholder="music"
                 value={props.config.category}

@@ -23,10 +23,9 @@ import {
 } from '@shared/upload/templates'
 import { ImageHostIcon } from '../components/ImageHostIcon'
 import { ProviderIcon } from '../components/ProviderIcon'
-import { Select } from '../components/Select'
 import { TrackerIcon } from '../components/TrackerIcon'
 import { blurOnEnter } from '../keybinds'
-import { Button, Divider, HelpTip, SegmentedControl } from '../ui'
+import { Button, Divider, HelpTip, Input, SegmentedControl, Select } from '../ui'
 import {
   ConnectionTestAction,
   Field,
@@ -68,8 +67,8 @@ export function SeedboxPanel(props: {
     ])
 
   return (
-    <div class="tc-settings">
-      <div class="tc-header-bar">
+    <div class="flex flex-col gap-5">
+      <div class="flex items-center justify-between gap-4 flex-wrap">
         <ToggleField
           on={props.config.enabled}
           label="Enable seedbox"
@@ -87,21 +86,23 @@ export function SeedboxPanel(props: {
       <Divider />
 
       <div
-        class="tc-settings-body"
+        class="flex flex-col gap-5 transition-opacity duration-160 ease-snappy data-[inactive=true]:not-focus-within:opacity-55"
         data-inactive={
           !props.config.enabled && props.issues.length === 0 && !hasTestActivity()
             ? 'true'
             : undefined
         }
       >
-        <section class="tc-section">
-          <h3 class="tc-section-title">Connection</h3>
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Connection</h3>
 
-          <div class="tc-grid-host-port">
+          <div class="grid grid-cols-1 @lg:grid-cols-[minmax(0,1fr)_120px] gap-3 items-start">
             <Field label="SFTP host" for="sb-host" issue={issueFor('host')}>
-              <input
+              <Input
                 id="sb-host"
-                class={['mono', { 'tc-input-invalid': Boolean(issueFor('host')) }]}
+                surface="surface"
+                mono
+                invalid={Boolean(issueFor('host'))}
                 type="text"
                 placeholder="seedbox.example.com"
                 value={props.config.host}
@@ -111,9 +112,11 @@ export function SeedboxPanel(props: {
             </Field>
 
             <Field label="Port" for="sb-port" issue={issueFor('port')}>
-              <input
+              <Input
                 id="sb-port"
-                class={['mono', { 'tc-input-invalid': Boolean(issueFor('port')) }]}
+                surface="surface"
+                mono
+                invalid={Boolean(issueFor('port'))}
                 type="number"
                 value={props.config.port}
                 onInput={(e) => patch({ port: Number(e.currentTarget.value) })}
@@ -128,9 +131,11 @@ export function SeedboxPanel(props: {
             issue={issueFor('remotePath')}
             hint="Destination folder on the seedbox. Also used as the torrent save path unless overridden in Torrent Client."
           >
-            <input
+            <Input
               id="sb-remote-path"
-              class={['mono', { 'tc-input-invalid': Boolean(issueFor('remotePath')) }]}
+              surface="surface"
+              mono
+              invalid={Boolean(issueFor('remotePath'))}
               type="text"
               placeholder="/home/user/torrents"
               value={props.config.remotePath}
@@ -142,14 +147,16 @@ export function SeedboxPanel(props: {
 
         <Divider />
 
-        <section class="tc-section">
-          <h3 class="tc-section-title">Authentication</h3>
+        <section class="flex flex-col gap-4">
+          <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Authentication</h3>
 
-          <div class="tc-grid-pair">
+          <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3 items-start">
             <Field label="Username" for="sb-user" issue={issueFor('username')}>
-              <input
+              <Input
                 id="sb-user"
-                class={['mono', { 'tc-input-invalid': Boolean(issueFor('username')) }]}
+                surface="surface"
+                mono
+                invalid={Boolean(issueFor('username'))}
                 type="text"
                 value={props.config.username}
                 onInput={(e) => patch({ username: e.currentTarget.value })}
@@ -176,11 +183,13 @@ export function SeedboxPanel(props: {
             issue={issueFor('privateKeyPath')}
             hint="Optional SSH private key, used instead of or alongside a password."
           >
-            <div style={{ display: 'flex', gap: '8px' }}>
-              <input
+            <div class="flex gap-2">
+              <Input
                 id="sb-key"
-                class={['mono', { 'tc-input-invalid': Boolean(issueFor('privateKeyPath')) }]}
-                style={{ flex: 1 }}
+                surface="surface"
+                mono
+                invalid={Boolean(issueFor('privateKeyPath'))}
+                class="flex-1"
                 type="text"
                 placeholder="Optional"
                 value={props.config.privateKeyPath}
@@ -221,7 +230,7 @@ export function TrackersPanel(props: {
   }
 
   return (
-    <div class="tc-settings">
+    <div class="flex flex-col gap-5">
       <For each={UPLOAD_TRACKER_IDS}>
         {(id, index) => (
           <>
@@ -252,11 +261,18 @@ function TrackerHostInput(props: {
   onChange: (value: string) => void
 }) {
   return (
-    <div class={['settings-host-field', { 'tc-input-invalid': props.invalid }]}>
-      <span class="mono">https://</span>
+    <div
+      class={[
+        'flex items-stretch h-8 border rounded-sm bg-surface overflow-hidden transition-colors duration-120 ease-snappy focus-within:border-border-focus focus-within:ring-focus',
+        props.invalid ? 'border-error/65' : 'border-border'
+      ]}
+    >
+      <span class="flex items-center py-1.5 pl-2.5 text-fg-muted select-none font-mono">
+        https://
+      </span>
       <input
         id={props.id}
-        class="mono"
+        class="flex-1 min-w-0 h-full bg-transparent border-0 rounded-none pr-2.5 pl-0 text-fg placeholder:text-fg-muted font-mono focus:outline-none focus-visible:shadow-none"
         placeholder={props.placeholder}
         value={props.value}
         onInput={(e) => props.onChange(e.currentTarget.value)}
@@ -297,8 +313,8 @@ function TrackerSectionBlock(props: {
     (props.tracker.apiKey.trim() !== '' || props.tracker.sessionCookie.trim() !== '')
 
   return (
-    <section id={`settings-tracker-${props.id}`} class="tc-section">
-      <div class="tc-header-bar">
+    <section id={`settings-tracker-${props.id}`} class="flex flex-col gap-4">
+      <div class="flex items-center justify-between gap-4 flex-wrap">
         <ToggleField
           on={props.tracker.enabled}
           heading
@@ -318,14 +334,14 @@ function TrackerSectionBlock(props: {
       </div>
 
       <div
-        class="tc-settings-body"
+        class="flex flex-col gap-5 transition-opacity duration-160 ease-snappy data-[inactive=true]:not-focus-within:opacity-55"
         data-inactive={
           !props.tracker.enabled && props.issues.length === 0 && !hasTestActivity()
             ? 'true'
             : undefined
         }
       >
-        <div class="tc-grid-pair">
+        <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3 items-start">
           <Field label="Site host" for={`tracker-${props.id}-site`} issue={issueFor('siteUrl')}>
             <TrackerHostInput
               id={`tracker-${props.id}-site`}
@@ -352,7 +368,7 @@ function TrackerSectionBlock(props: {
           </Field>
         </div>
 
-        <div class="tc-grid-pair">
+        <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3 items-start">
           <Field label="API key" for={`tracker-${props.id}-apikey`} issue={issueFor('apiKey')}>
             <SensitiveInput
               id={`tracker-${props.id}-apikey`}
@@ -385,10 +401,11 @@ function TrackerSectionBlock(props: {
 
         <Field label="Cover image host" compact issue={issueFor('coverImageHost')}>
           <Select
+            surface="surface"
             value={props.tracker.coverImageHost}
             options={props.coverOptions}
             labelFor={imageHostDisplayName}
-            style={{ width: '100%' }}
+            class="w-full"
             onChange={(coverImageHost) => props.onChange({ coverImageHost })}
           />
         </Field>
@@ -425,7 +442,7 @@ export function ImageHostsPanel(props: {
   }
 
   return (
-    <div class="tc-settings">
+    <div class="flex flex-col gap-5">
       <For each={IMAGE_HOST_ENTRIES}>
         {(entry, index) => {
           const apiKey = (): string =>
@@ -439,8 +456,8 @@ export function ImageHostsPanel(props: {
               <Show when={index() > 0}>
                 <Divider />
               </Show>
-              <section class="tc-section">
-                <div class="tc-header-bar">
+              <section class="flex flex-col gap-4">
+                <div class="flex items-center justify-between gap-4 flex-wrap">
                   <ToggleField
                     on={enabled()}
                     icon={<ImageHostIcon imageHostId={entry.id} size={18} />}
@@ -501,8 +518,8 @@ export function MetadataProvidersPanel(props: {
     props.issues.find((i) => i.field === 'requestTimeoutSeconds')
 
   return (
-    <div class="tc-settings">
-      <section class="tc-section">
+    <div class="flex flex-col gap-5">
+      <section class="flex flex-col gap-4">
         <ToggleField
           on={props.config.musicBrainz.enabled}
           icon={<ProviderIcon provider="musicBrainz" size={16} />}
@@ -526,7 +543,7 @@ export function MetadataProvidersPanel(props: {
           onChange={(enabled) => props.onChange({ ...props.config, bandcamp: { enabled } })}
         />
 
-        <div class="tc-field" style={{ gap: 'var(--space-3)' }}>
+        <div class="flex flex-col gap-3 min-w-0">
           <ToggleField
             on={props.config.discogs.enabled}
             icon={<ProviderIcon provider="discogs" size={16} />}
@@ -568,12 +585,16 @@ export function MetadataProvidersPanel(props: {
 
       <Divider />
 
-      <section class="tc-section">
+      <section class="flex flex-col gap-4">
         <Field label="Request timeout" for="meta-timeout" issue={timeoutIssue()}>
-          <div class="tc-inline-unit">
-            <input
+          <div class="inline-flex items-center gap-2">
+            <Input
               id="meta-timeout"
-              class={['mono', { 'tc-input-invalid': Boolean(timeoutIssue()) }]}
+              surface="surface"
+              mono
+              fullWidth={false}
+              invalid={Boolean(timeoutIssue())}
+              class="w-24"
               type="number"
               min="1"
               value={props.config.requestTimeoutSeconds}
@@ -585,7 +606,7 @@ export function MetadataProvidersPanel(props: {
               }
               onKeyDown={blurOnEnter}
             />
-            <span>seconds</span>
+            <span class="text-fg-secondary text-sm">seconds</span>
           </div>
         </Field>
       </section>
@@ -606,8 +627,8 @@ export function SpectralsPanel(props: {
     props.issues.find((i) => i.field === field)
 
   return (
-    <div class="tc-settings">
-      <section class="tc-section">
+    <div class="flex flex-col gap-5">
+      <section class="flex flex-col gap-4">
         <Field
           label="Image host"
           compact
@@ -615,10 +636,11 @@ export function SpectralsPanel(props: {
           hint="Host used to upload generated spectral PNGs."
         >
           <Select
+            surface="surface"
             value={spectral().imageHost}
             options={hostOptions()}
             labelFor={imageHostDisplayName}
-            style={{ width: '100%' }}
+            class="w-full"
             onChange={(imageHost) => props.onChange({ ...spectral(), imageHost })}
           />
         </Field>
@@ -626,8 +648,8 @@ export function SpectralsPanel(props: {
 
       <Divider />
 
-      <section class="tc-section">
-        <h3 class="tc-section-title">Default track selection</h3>
+      <section class="flex flex-col gap-4">
+        <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Default track selection</h3>
 
         <Field label="Standard releases" issue={issueFor('defaultSpectralIds')}>
           <div>
@@ -670,9 +692,9 @@ export function TemplatesPanel(props: {
     props.issues.find((i) => i.field === field)
 
   return (
-    <div class="tc-settings">
-      <section class="tc-section">
-        <h3 class="tc-section-title">Release description</h3>
+    <div class="flex flex-col gap-5">
+      <section class="flex flex-col gap-4">
+        <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Release description</h3>
 
         <Field
           label="Album description template"
@@ -680,10 +702,11 @@ export function TemplatesPanel(props: {
           issue={issueFor('albumDescriptionTemplateId')}
         >
           <Select
+            surface="surface"
             value={props.config.albumDescriptionTemplateId}
             options={listDescriptionTemplateIds()}
             labelFor={descriptionTemplateName}
-            style={{ width: '100%' }}
+            class="w-full"
             onChange={(albumDescriptionTemplateId) => patch({ albumDescriptionTemplateId })}
           />
         </Field>
@@ -691,8 +714,8 @@ export function TemplatesPanel(props: {
 
       <Divider />
 
-      <section class="tc-section">
-        <h3 class="tc-section-title">Folder & file naming</h3>
+      <section class="flex flex-col gap-4">
+        <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Folder & file naming</h3>
 
         <Field
           label="Release folder template"
@@ -700,9 +723,11 @@ export function TemplatesPanel(props: {
           issue={issueFor('releaseFolderTemplate')}
           hint="Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Double braces ({{ and }}) render literal braces."
         >
-          <input
+          <Input
             id="tpl-release-folder"
-            class={['mono', { 'tc-input-invalid': Boolean(issueFor('releaseFolderTemplate')) }]}
+            surface="surface"
+            mono
+            invalid={Boolean(issueFor('releaseFolderTemplate'))}
             type="text"
             value={props.config.releaseFolderTemplate}
             onInput={(e) => patch({ releaseFolderTemplate: e.currentTarget.value })}
@@ -716,9 +741,11 @@ export function TemplatesPanel(props: {
           issue={issueFor('trackFileTemplate')}
           hint="Fields: {trackNumber}, {discNumber}, {title}, {artist}."
         >
-          <input
+          <Input
             id="tpl-track-file"
-            class={['mono', { 'tc-input-invalid': Boolean(issueFor('trackFileTemplate')) }]}
+            surface="surface"
+            mono
+            invalid={Boolean(issueFor('trackFileTemplate'))}
             type="text"
             value={props.config.trackFileTemplate}
             onInput={(e) => patch({ trackFileTemplate: e.currentTarget.value })}
@@ -747,12 +774,11 @@ export function TemplatesPanel(props: {
             issue={issueFor('variousArtistsTrackFileTemplate')}
             hint="Fields: {trackNumber}, {discNumber}, {title}, {artist}."
           >
-            <input
+            <Input
               id="tpl-va-track"
-              class={[
-                'mono',
-                { 'tc-input-invalid': Boolean(issueFor('variousArtistsTrackFileTemplate')) }
-              ]}
+              surface="surface"
+              mono
+              invalid={Boolean(issueFor('variousArtistsTrackFileTemplate'))}
               type="text"
               value={props.config.variousArtistsTrackFileTemplate}
               onInput={(e) => patch({ variousArtistsTrackFileTemplate: e.currentTarget.value })}
@@ -768,9 +794,11 @@ export function TemplatesPanel(props: {
           issue={issueFor('multiDiscFolderTemplate')}
           hint="Fields: {discNumber}, {discTotal}."
         >
-          <input
+          <Input
             id="tpl-multidisc"
-            class={['mono', { 'tc-input-invalid': Boolean(issueFor('multiDiscFolderTemplate')) }]}
+            surface="surface"
+            mono
+            invalid={Boolean(issueFor('multiDiscFolderTemplate'))}
             type="text"
             value={props.config.multiDiscFolderTemplate}
             onInput={(e) => patch({ multiDiscFolderTemplate: e.currentTarget.value })}
