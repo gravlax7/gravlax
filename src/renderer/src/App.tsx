@@ -445,6 +445,7 @@ export default function App() {
                   healthLoading={healthLoading()}
                   onExit={openUploadMenu}
                   onOpenTrackerSettings={openTrackerSettings}
+                  onNotify={showToast}
                 />
               </Show>
               <Show when={uploadView().kind === 'uploaded'}>

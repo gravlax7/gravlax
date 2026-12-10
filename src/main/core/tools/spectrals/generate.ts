@@ -3,7 +3,7 @@ import { dirname, join } from 'node:path'
 import { discoverFLACFiles, type FlacFile } from '@main/core/tools/flacFiles'
 import { automaticToolResolver, type ToolId, type ToolResolver } from '@main/core/tools/binaries'
 import { readFLACStreamInfo } from '@main/core/tools/flacLayout'
-import { runCommand } from '@main/core/tools/runCommand'
+import { runCommand, type RunCommandOptions } from '@main/core/tools/runCommand'
 import { processFiles } from '@main/core/tools/transcode/processFiles'
 
 export interface SpectralSummary {
@@ -17,7 +17,12 @@ export interface SpectralProgress {
   currentTrack: string
 }
 
-type CommandRunner = (name: ToolId, args: string[], signal?: AbortSignal) => Promise<Buffer>
+type CommandRunner = (
+  name: ToolId,
+  args: string[],
+  signal?: AbortSignal,
+  options?: RunCommandOptions
+) => Promise<Buffer>
 type DurationReader = (path: string) => Promise<number>
 
 export interface GenerateSpectralsOptions {
@@ -47,8 +52,8 @@ export async function generateSpectrals(
   }
 
   const tools = options.tools ?? automaticToolResolver
-  const run = options.run ?? ((name: ToolId, args: string[], signal?: AbortSignal) =>
-    runCommand(name, args, signal, undefined, tools))
+  const run = options.run ?? ((name: ToolId, args: string[], signal?: AbortSignal, runOptions?: RunCommandOptions) =>
+    runCommand(name, args, signal, undefined, tools, runOptions))
   const readDuration = options.readDuration ?? (async (path: string) =>
     (await readFLACStreamInfo(path)).durationSeconds)
 
@@ -88,11 +93,17 @@ async function generateFile(
   signal?: AbortSignal
 ): Promise<[string, string]> {
   const zoomStart = await zoomStartpoint(readDuration, file.absolutePath)
-  const fullOutputPath = join(outputPath, `${String(index + 1).padStart(2, '0')} Full.png`)
-  const zoomOutputPath = join(outputPath, `${String(index + 1).padStart(2, '0')} Zoom.png`)
+  const id = String(index + 1).padStart(2, '0')
+  const fullName = `${id} Full.png`
+  const zoomName = `${id} Zoom.png`
+  const fullOutputPath = join(outputPath, fullName)
+  const zoomOutputPath = join(outputPath, zoomName)
+  // Windows sox uses ANSI argv/fopen, so keep non-ASCII paths out of its arguments.
   const args = [
     '--multi-threaded',
-    file.absolutePath,
+    '-t',
+    'flac',
+    '-',
     '--buffer',
     '128000',
     '-n',
@@ -108,7 +119,7 @@ async function generateFile(
     '-w',
     'Kaiser',
     '-o',
-    fullOutputPath,
+    fullName,
     'remix',
     '1',
     'spectrogram',
@@ -125,10 +136,10 @@ async function generateFile(
     '-d',
     '0:02',
     '-o',
-    zoomOutputPath
+    zoomName
   ]
   try {
-    await run('sox', args, signal)
+    await run('sox', args, signal, { cwd: outputPath, inputFile: file.absolutePath })
     return [fullOutputPath, zoomOutputPath]
   } catch (err) {
     throw new Error(`generate spectrals for "${file.relativePath}": ${String(err)}`)

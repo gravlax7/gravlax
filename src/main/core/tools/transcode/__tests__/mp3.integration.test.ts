@@ -145,6 +145,38 @@ describe('transcode integration', () => {
     }
   }, 120_000)
 
+  it('handles Japanese folder and track filenames in downconvert and MP3 transcode', async () => {
+    const hasSox = await binaryAvailable('sox')
+    const hasFlac = await binaryAvailable('flac')
+    const hasLame = await binaryAvailable('lame')
+    if (!hasSox || !hasFlac || !hasLame) return
+
+    const root = await mkdtemp(join(tmpdir(), 'gravlax-unicode-transcode-'))
+    try {
+      const album = join(root, 'アーティスト - アルバム [WEB 24bit FLAC]')
+      await mkdir(album, { recursive: true })
+      const source = join(album, '01 曲名.flac')
+      await writeSyntheticFlac(source, { bitsPerSample: 24, sampleRate: 96_000 })
+
+      const downconverted = await convertFolder(album, {
+        bitDepth: 16,
+        sampleRate: 48_000,
+        concurrency: 1
+      })
+      const flacOut = join(downconverted.outputPath, '01 曲名.flac')
+      await access(flacOut)
+      expect(await readFLACStreamInfo(flacOut)).toMatchObject({
+        bitsPerSample: 16,
+        sampleRate: 48_000
+      })
+
+      const mp3 = await transcodeFolder(album, 'V0', { concurrency: 1 })
+      await access(join(mp3.outputPath, '01 曲名.mp3'))
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  }, 120_000)
+
 })
 
 describe('transcode output reuse', () => {
