@@ -1,4 +1,4 @@
-import { For, Show, createSignal } from 'solid-js'
+import { For, Show, createMemo, createSignal } from 'solid-js'
 import type {
   Config,
   ImageHostsConfig,
@@ -17,6 +17,7 @@ import {
 } from '@shared/config/imageHosts'
 import { normalizeTrackerHost } from '@shared/config/network'
 import { SPECTRAL_SELECTION_OPTIONS } from '@shared/upload/spectralIds'
+import { previewReleaseFolderTemplate } from '@shared/upload/naming'
 import {
   descriptionTemplateName,
   listDescriptionTemplateIds
@@ -25,7 +26,7 @@ import { ImageHostIcon } from '../components/ImageHostIcon'
 import { ProviderIcon } from '../components/ProviderIcon'
 import { TrackerIcon } from '../components/TrackerIcon'
 import { blurOnEnter } from '../keybinds'
-import { Button, Divider, HelpTip, Input, SegmentedControl, Select } from '../ui'
+import { Button, Callout, Divider, HelpTip, Input, SegmentedControl, Select } from '../ui'
 import {
   ConnectionTestAction,
   Field,
@@ -691,6 +692,18 @@ export function TemplatesPanel(props: {
   const issueFor = (field: string): ValidationIssue | undefined =>
     props.issues.find((i) => i.field === field)
 
+  const folderPreview = createMemo(() =>
+    previewReleaseFolderTemplate(props.config.releaseFolderTemplate)
+  )
+
+  const folderIssue = (): ValidationIssue | undefined => {
+    const existing = issueFor('releaseFolderTemplate')
+    if (existing) return existing
+    if (props.config.releaseFolderTemplate === '') return undefined
+    const message = folderPreview().errors[0]
+    return message ? { section: 'naming', field: 'releaseFolderTemplate', message } : undefined
+  }
+
   return (
     <div class="flex flex-col gap-5">
       <section class="flex flex-col gap-4">
@@ -720,20 +733,47 @@ export function TemplatesPanel(props: {
         <Field
           label="Release folder template"
           for="tpl-release-folder"
-          issue={issueFor('releaseFolderTemplate')}
-          hint="Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Double braces ({{ and }}) render literal braces."
+          issue={folderIssue()}
+          hint="Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Double braces ({{ and }}) render literal braces, so wrap a field in triple braces (for example {{{catNoOrUpc}}} or {{{label}, {catNoOrUpc}}})."
         >
           <Input
             id="tpl-release-folder"
             surface="surface"
             mono
-            invalid={Boolean(issueFor('releaseFolderTemplate'))}
+            invalid={Boolean(folderIssue())}
             type="text"
             value={props.config.releaseFolderTemplate}
             onInput={(e) => patch({ releaseFolderTemplate: e.currentTarget.value })}
             onKeyDown={blurOnEnter}
           />
         </Field>
+
+        <Show when={folderPreview().warnings.length > 0}>
+          <Callout tone="warning" class="py-2 px-3 text-sm">
+            <div class="flex flex-col gap-0.5">
+              <For each={folderPreview().warnings}>{(warning) => <div>{warning}</div>}</For>
+            </div>
+          </Callout>
+        </Show>
+
+        <Show
+          when={
+            props.config.releaseFolderTemplate.trim() !== '' &&
+            folderPreview().errors.length === 0
+          }
+        >
+          <div class="flex flex-col gap-1.5 py-2.5 px-3 border border-border rounded-md bg-surface">
+            <div class="text-xs font-medium text-fg-muted">Preview</div>
+            <div class="grid grid-cols-[84px_minmax(0,1fr)] gap-x-3 gap-y-1 text-sm">
+              <span class="text-fg-secondary">16-bit FLAC</span>
+              <span class="font-mono text-fg wrap-anywhere">{folderPreview().flac16}</span>
+              <span class="text-fg-secondary">24-bit FLAC</span>
+              <span class="font-mono text-fg wrap-anywhere">{folderPreview().flac24}</span>
+              <span class="text-fg-secondary">MP3 V0</span>
+              <span class="font-mono text-fg wrap-anywhere">{folderPreview().mp3V0}</span>
+            </div>
+          </div>
+        </Show>
 
         <Field
           label="Track file template"

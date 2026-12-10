@@ -1,7 +1,11 @@
 import { For, Show, createMemo, deep, snapshot } from 'solid-js'
 import type { Artist, Track, UploadFlowStateJSON } from '@shared/types'
 import type { Config } from '@shared/types/config'
-import { buildFilesRenamePlan, trackFileTemplateFor } from '@shared/upload/naming'
+import {
+  buildFilesRenamePlan,
+  effectiveSourceEncoding,
+  trackFileTemplateFor
+} from '@shared/upload/naming'
 import {
   FIELD_ARTISTS,
   FIELD_ORDER,
@@ -77,7 +81,10 @@ export function TagsStep(props: {
     files: deep(props.state.files),
     naming: props.config.naming,
     sourceMedia: props.state.draft.sourceMedia,
-    encoding: props.state.transcode.inspection?.encoding,
+    encoding: effectiveSourceEncoding(
+      props.state.transcode.inspection?.encoding,
+      props.state.fileChecks?.audio?.highestBitDepth
+    ),
     writeTags: !keepExistingTags()
   }))
   const locked = (): boolean =>

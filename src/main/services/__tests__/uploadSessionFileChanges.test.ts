@@ -165,6 +165,17 @@ describe('UploadSessionFileChanges folder renames', () => {
     expect(startTranscodeInspection).toHaveBeenCalledOnce()
   })
 
+  it('passes 24bit Lossless encoding from fileChecks before transcode inspection runs', async () => {
+    const { service, getState } = setup()
+    getState().fileChecks.audio.highestBitDepth = 24
+    getState().transcode.inspection = undefined
+
+    await expect(service.applyTagsAndNames(true)).resolves.toEqual({ ok: true })
+    expect(mocks.buildFilesRenamePlan).toHaveBeenCalledWith(
+      expect.objectContaining({ encoding: '24bit Lossless' })
+    )
+  })
+
   it('shows the applying phase while tags are written', async () => {
     const { service, getState } = setup()
     let finishApply: ((value: unknown) => void) | undefined

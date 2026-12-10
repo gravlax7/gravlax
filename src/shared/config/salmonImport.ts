@@ -503,9 +503,13 @@ const TEMPLATE_TOKENS: Record<string, string> = {
   disctotal: 'discTotal',
   albumartist: 'albumArtist',
   groupyear: 'groupYear',
+  group_year: 'groupYear',
   editiontitle: 'editionTitle',
+  edition_title: 'editionTitle',
   releasetype: 'releaseType',
-  catno: 'catNo'
+  rls_type: 'releaseType',
+  catno: 'catNo',
+  catnoorupc: 'catNoOrUpc'
 }
 
 export function rewriteTemplateTokens(template: string): string {

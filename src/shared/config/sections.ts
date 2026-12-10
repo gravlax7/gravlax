@@ -236,7 +236,7 @@ export function sections(): SectionMetadata[] {
           type: 'enum',
           options: []
         },
-        { name: 'releaseFolderTemplate', label: 'Release folder template', description: 'Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Use {{ and }} for literal braces, for example {{{label}, {catNoOrUpc}}}.', type: 'string' },
+        { name: 'releaseFolderTemplate', label: 'Release folder template', description: 'Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Double braces ({{ and }}) render literal braces, so wrap a field in triple braces (for example {{{catNoOrUpc}}} or {{{label}, {catNoOrUpc}}}).', type: 'string' },
         { name: 'trackFileTemplate', label: 'Track file template', description: 'Used when the album has a single main artist. Fields: {trackNumber}, {discNumber}, {title}, {artist}', type: 'string' },
         {
           name: 'useVariousArtistsTrackFileTemplate',

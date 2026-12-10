@@ -291,6 +291,9 @@ describe('buildSalmonImportPlan — naming templates', () => {
     expect(rewriteTemplateTokens('{albumartist} [{catno}] {releasetype}')).toBe(
       '{albumArtist} [{catNo}] {releaseType}'
     )
+    expect(rewriteTemplateTokens('{group_year} {edition_title} {rls_type} {catnoorupc}')).toBe(
+      '{groupYear} {editionTitle} {releaseType} {catNoOrUpc}'
+    )
   })
 
   it('imports rewritten templates as approximate rows', () => {
