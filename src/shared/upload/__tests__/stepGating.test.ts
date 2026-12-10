@@ -223,6 +223,80 @@ describe('highestReachableStep', () => {
     expect(stepHasError(0, state)).toBe(true)
   })
 
+  it('does not gate later steps on failed spectrals when not reporting a lossy master', () => {
+    const draft = {
+      sourcePath: '/a',
+      workspacePath: '/w',
+      sourceMedia: 'WEB' as const,
+      lossyMaster: false,
+      lossyComment: '',
+      spectralIds: [],
+      spectralIdsAuto: true
+    }
+    const state = baseState({
+      currentStep: 2,
+      draft,
+      metadata: { selected: { provider: 'manual' } },
+      background: {
+        sourcePath: '/a',
+        sourceMedia: 'WEB',
+        tasks: [
+          {
+            id: 'spectrals',
+            step: 'spectrals',
+            title: 'Spectrals',
+            status: 'failed',
+            detail: 'sox failed: Invalid argument',
+            progressCurrent: 0,
+            progressTotal: 0,
+            progressLabel: ''
+          }
+        ]
+      }
+    })
+    expect(stepHasError(1, state)).toBe(true)
+    expect(highestReachableStep(state)).toBe(3)
+    expect(canNavigateToStep(3, state)).toBe(true)
+  })
+
+  it('still blocks leaving spectrals when spectrals failed and lossy master is selected', () => {
+    const draft = {
+      sourcePath: '/a',
+      workspacePath: '/w',
+      sourceMedia: 'WEB' as const,
+      lossyMaster: true,
+      lossyComment: '',
+      spectralIds: [],
+      spectralIdsAuto: true
+    }
+    const state = baseState({
+      currentStep: 1,
+      draft,
+      background: {
+        sourcePath: '/a',
+        sourceMedia: 'WEB',
+        tasks: [
+          {
+            id: 'spectrals',
+            step: 'spectrals',
+            title: 'Spectrals',
+            status: 'failed',
+            detail: 'sox failed',
+            progressCurrent: 0,
+            progressTotal: 0,
+            progressLabel: ''
+          }
+        ]
+      }
+    })
+    expect(highestReachableStep(state)).toBe(1)
+    expect(canNavigateToStep(2, state)).toBe(false)
+    expect(evaluateStepNavigation(state, 2)).toEqual({
+      ok: false,
+      error: lossySpectralRequired('WEB')
+    })
+  })
+
   it('unlocks seed only after upload is done', () => {
     const draft = {
       sourcePath: '/a',

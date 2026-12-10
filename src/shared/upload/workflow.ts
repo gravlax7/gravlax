@@ -42,12 +42,13 @@ export function highestReachableStep(state: UploadFlowStateJSON): number {
   // A failed file checks does not gate: a tracker logchecker outage says
   // nothing about the release and can be retried from its own step.
 
+  if (lossyMasterMissingSpectral(state.draft)) return Math.max(highest, index('spectrals'))
   const spectrals = taskById(state.background.tasks, 'spectrals')
-  if (spectrals?.status === 'failed') return Math.max(highest, index('spectrals'))
   if (spectrals?.status === 'succeeded') {
-    if (lossyMasterMissingSpectral(state.draft)) return Math.max(highest, index('spectrals'))
     highest = Math.max(highest, index('metadata'))
   }
+  // A failed spectrals task does not gate: spectrals are optional and can be
+  // retried from their own step.
 
   const metadata = taskById(state.background.tasks, 'metadata')
   if (metadata?.status === 'succeeded' || state.metadata.selected) {

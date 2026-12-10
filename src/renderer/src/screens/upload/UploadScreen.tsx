@@ -4,6 +4,7 @@ import type {
   Artist,
   HealthResult,
   MetadataSelection,
+  NotifyPayload,
   UploadFlowStateJSON,
   UploadTrackerId
 } from '@shared/types'
@@ -38,6 +39,7 @@ import {
   canNavigateToStep,
   isTranscodeBusy
 } from '@shared/upload/stepGating'
+import { evaluateStepNavigation } from '@shared/upload/workflow'
 import { Button, ContentFrame, Icon, Modal, ProgressBar, Spinner } from '../../ui'
 import { basename } from './pathUtil'
 import { Lightbox } from './Lightbox'
@@ -71,6 +73,7 @@ export function UploadScreen(props: {
   healthLoading: boolean
   onExit: () => void
   onOpenTrackerSettings: (id: UploadTrackerId) => void
+  onNotify?: (payload: NotifyPayload) => void
 }) {
   const [spectrals, setSpectrals] = createSignal<
     Array<{ full: string; zoom: string; index: number; filename: string }>
@@ -168,9 +171,16 @@ export function UploadScreen(props: {
   )
 
   const navigateToStep = (index: number): void => {
-    if (!canNavigateToStep(index, props.stateEvent)) return
+    const navigation = evaluateStepNavigation(props.stateEvent, index)
+    if (!navigation.ok) {
+      props.onNotify?.({ level: 'error', message: navigation.error })
+      return
+    }
     void window.gravlax.upload.setCurrentStep(index).then((result) => {
-      if (!result.ok && result.needsConfirmation) setPendingWriteStep(index)
+      if (!result.ok) {
+        if (result.needsConfirmation) setPendingWriteStep(index)
+        else if (result.error) props.onNotify?.({ level: 'error', message: result.error })
+      }
     })
   }
 
@@ -611,7 +621,11 @@ export function UploadScreen(props: {
               loading={stepId() === 'tags' && (props.state.files.apply.phase === 'applying' || props.state.files.apply.phase === 'restoring')}
               disabled={
                 (stepId() === 'seed' && props.state.seed.phase !== 'done') ||
-                (stepId() === 'file-checks' && !canNavigateToStep(stepIndex() + 1, props.stateEvent)) ||
+                (stepId() !== 'seed' &&
+                  !canNavigateToStep(
+                    adjacentStepIndex(props.state, 1, props.config.workflow.skipTranscode),
+                    props.stateEvent
+                  )) ||
                 (stepId() === 'spectrals' && lossyMasterMissingSpectral(props.state.draft)) ||
                 (stepId() === 'metadata' && !props.state.metadata.selected) ||
                 (stepId() === 'transcode' && props.state.transcode?.phase === 'inspecting') ||

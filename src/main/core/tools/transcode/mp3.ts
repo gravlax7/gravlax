@@ -1,5 +1,6 @@
 import { spawn } from 'node:child_process'
-import { mkdir, rm } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { Bitrate } from '@shared/types'
 import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binaries'
@@ -134,63 +135,78 @@ async function flacToMp3(
   signal: AbortSignal | undefined,
   tools: ToolResolver
 ): Promise<void> {
-  await mkdir(dirname(mp3Path), { recursive: true })
+  const mp3Dir = dirname(mp3Path)
+  await mkdir(mp3Dir, { recursive: true })
 
   const { flacExecutable, lameExecutable } = await resolveMp3Executables(tools)
+  // Windows lame builds use ANSI argv/fopen; a temp file keeps output seekable for VBR headers.
+  const tempName = `.gravlax-lame-${randomUUID()}.mp3`
+  const tempPath = join(mp3Dir, tempName)
 
-  await new Promise<void>((resolve, reject) => {
-    const flac = spawn(flacExecutable, ['-Vdsc', '-o', '-', flacPath], {
-      stdio: ['ignore', 'pipe', 'pipe'],
-      signal
-    })
-    const lame = spawn(
-      lameExecutable,
-      [...LAME_COMMAND_MAP[bitrate], '--quiet', '--add-id3v2', '--ignore-tag-errors', '-', mp3Path],
-      { stdio: ['pipe', 'ignore', 'pipe'], signal }
-    )
+  try {
+    await new Promise<void>((resolve, reject) => {
+      const flac = spawn(flacExecutable, ['-Vdsc', '-o', '-', flacPath], {
+        stdio: ['ignore', 'pipe', 'pipe'],
+        signal
+      })
+      const lame = spawn(
+        lameExecutable,
+        [...LAME_COMMAND_MAP[bitrate], '--quiet', '--add-id3v2', '--ignore-tag-errors', '-', tempName],
+        { stdio: ['pipe', 'ignore', 'pipe'], cwd: mp3Dir, signal }
+      )
 
-    let flacErr = ''
-    let lameErr = ''
-    flac.stderr.on('data', (chunk: Buffer) => {
-      flacErr += chunk.toString('utf8')
-    })
-    lame.stderr.on('data', (chunk: Buffer) => {
-      lameErr += chunk.toString('utf8')
-    })
+      let flacErr = ''
+      let lameErr = ''
+      flac.stderr.on('data', (chunk: Buffer) => {
+        flacErr += chunk.toString('utf8')
+      })
+      lame.stderr.on('data', (chunk: Buffer) => {
+        lameErr += chunk.toString('utf8')
+      })
 
-    flac.stdout.pipe(lame.stdin)
+      lame.stdin.on('error', (err: NodeJS.ErrnoException) => {
+        if (err.code === 'EPIPE') return
+        flac.kill()
+        reject(err)
+      })
+      flac.stdout.pipe(lame.stdin)
 
-    flac.on('error', reject)
-    lame.on('error', (err) => {
-      flac.kill()
-      reject(err)
-    })
+      flac.on('error', reject)
+      lame.on('error', (err) => {
+        flac.kill()
+        reject(err)
+      })
 
-    let flacCode: number | null = null
-    let lameCode: number | null = null
-    const maybeDone = (): void => {
-      if (flacCode === null || lameCode === null) return
-      if (flacCode !== 0) {
-        reject(new Error(flacErr.trim() || `FLAC decoding failed with code ${flacCode}`))
-        return
+      let flacCode: number | null = null
+      let lameCode: number | null = null
+      const maybeDone = (): void => {
+        if (flacCode === null || lameCode === null) return
+        if (flacCode !== 0) {
+          reject(new Error(flacErr.trim() || `FLAC decoding failed with code ${flacCode}`))
+          return
+        }
+        if (lameCode !== 0) {
+          reject(new Error(lameErr.trim() || 'LAME encoding failed'))
+          return
+        }
+        resolve()
       }
-      if (lameCode !== 0) {
-        reject(new Error(lameErr.trim() || 'LAME encoding failed'))
-        return
-      }
-      resolve()
-    }
 
-    flac.on('close', (code) => {
-      flacCode = code ?? 1
-      if (!lame.stdin.destroyed) lame.stdin.end()
-      maybeDone()
+      flac.on('close', (code) => {
+        flacCode = code ?? 1
+        if (!lame.stdin.destroyed) lame.stdin.end()
+        maybeDone()
+      })
+      lame.on('close', (code) => {
+        lameCode = code ?? 1
+        maybeDone()
+      })
     })
-    lame.on('close', (code) => {
-      lameCode = code ?? 1
-      maybeDone()
-    })
-  })
+    await rename(tempPath, mp3Path)
+  } catch (err) {
+    await rm(tempPath, { force: true }).catch(() => undefined)
+    throw err
+  }
 }
 
 export async function resolveMp3Executables(

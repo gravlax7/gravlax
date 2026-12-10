@@ -1,8 +1,9 @@
-import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { access, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { basename, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { generateSpectrals } from '../generate'
+import { binaryAvailable, writeSyntheticFlac } from '../../__tests__/helpers/audioFixture'
+import { generateSpectrals, listSpectralPairs } from '../generate'
 
 const roots: string[] = []
 
@@ -38,13 +39,12 @@ describe('generateSpectrals', () => {
 
     await generateSpectrals(workspacePath, {
       readDuration: async () => 10,
-      run: async (_name, args) => {
-        if (args[0] === '--i') return Buffer.from('10')
-        const input = basename(args[1]!)
+      run: async (_name, args, _signal, options) => {
+        const input = basename(options?.inputFile ?? '')
         const delay = input === '01.flac' ? 30 : input === '02.flac' ? 20 : 10
         outputs.set(
           input,
-          args.flatMap((arg, index) => (arg === '-o' ? [basename(args[index + 1]!)] : []))
+          args.flatMap((arg, index) => (arg === '-o' ? [args[index + 1]!] : []))
         )
         await new Promise((resolve) => setTimeout(resolve, delay))
         completed.push(input)
@@ -57,6 +57,55 @@ describe('generateSpectrals', () => {
     expect(outputs.get('02.flac')).toEqual(['02 Full.png', '02 Zoom.png'])
     expect(outputs.get('03.flac')).toEqual(['03 Full.png', '03 Zoom.png'])
   })
+
+  it('passes only ASCII arguments to sox and streams non-ASCII input paths via stdin', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'gravlax-spectral-unicode-'))
+    roots.push(root)
+    const workspacePath = join(root, 'アーティスト - アルバム')
+    await mkdir(workspacePath)
+    const trackPath = join(workspacePath, '01 曲名.flac')
+    await writeFile(trackPath, '')
+
+    let seenArgs: string[] = []
+    let seenCwd: string | undefined
+    let seenInputFile: string | undefined
+
+    await generateSpectrals(workspacePath, {
+      readDuration: async () => 12,
+      run: async (_name, args, _signal, options) => {
+        seenArgs = args
+        seenCwd = options?.cwd
+        seenInputFile = options?.inputFile
+        return Buffer.alloc(0)
+      }
+    })
+
+    expect(seenArgs.every((arg) => /^[\x20-\x7e]+$/.test(arg))).toBe(true)
+    expect(seenArgs).toContain('-t')
+    expect(seenArgs).toContain('flac')
+    expect(seenArgs).toContain('-')
+    expect(seenCwd).toBe(join(root, 'Spectrals'))
+    expect(seenInputFile).toBe(trackPath)
+  })
+
+  it('generates spectrals for FLAC files with Japanese filenames when sox and flac are available', async () => {
+    if (!(await binaryAvailable('sox')) || !(await binaryAvailable('flac'))) return
+
+    const root = await mkdtemp(join(tmpdir(), 'gravlax-spectral-jp-'))
+    roots.push(root)
+    const workspacePath = join(root, 'アーティスト - アルバム')
+    await mkdir(workspacePath)
+    await writeSyntheticFlac(join(workspacePath, '01 曲名.flac'))
+
+    const summary = await generateSpectrals(workspacePath, { concurrency: 1 })
+    expect(summary.trackCount).toBe(1)
+
+    const pairs = await listSpectralPairs(workspacePath)
+    expect(pairs).toHaveLength(1)
+    expect(pairs[0]!.filename).toBe('01 曲名.flac')
+    await access(pairs[0]!.full)
+    await access(pairs[0]!.zoom)
+  }, 60_000)
 })
 
 async function workspace(trackCount = 1): Promise<string> {

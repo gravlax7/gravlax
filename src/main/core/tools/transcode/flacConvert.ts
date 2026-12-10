@@ -1,8 +1,9 @@
-import { spawn } from 'node:child_process'
-import { mkdir, rm } from 'node:fs/promises'
+import { randomUUID } from 'node:crypto'
+import { mkdir, rename, rm } from 'node:fs/promises'
 import { dirname, join } from 'node:path'
 import type { BitDepth } from '@shared/types'
 import { automaticToolResolver, type ToolResolver } from '@main/core/tools/binaries'
+import { runCommand } from '@main/core/tools/runCommand'
 import {
   generateAudioDetails,
   SOURCE_TORRENT_PLACEHOLDER,
@@ -173,28 +174,19 @@ async function runSox(
   tools: ToolResolver
 ): Promise<void> {
   const rateArgs = targetRate ? ['rate', '-v', '-L', String(targetRate)] : []
-  const args = [src, ...SOX_DEPTH_ARGS[bitDepth], dst, ...rateArgs, 'dither']
+  const dstDir = dirname(dst)
+  const tempName = `.gravlax-sox-${randomUUID()}.flac`
+  const tempPath = join(dstDir, tempName)
+  // Windows sox uses ANSI argv/fopen; a temp file keeps output seekable for FLAC STREAMINFO/MD5.
+  const args = ['-t', 'flac', '-', ...SOX_DEPTH_ARGS[bitDepth], tempName, ...rateArgs, 'dither']
 
-  const executable = await tools.require('sox')
-  await new Promise<void>((resolve, reject) => {
-    const child = spawn(executable, args, { signal })
-    let stderr = ''
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-    })
-    child.on('error', reject)
-    child.on('close', (code) => {
-      if (code === 0) {
-        resolve()
-        return
-      }
-      reject(
-        new Error(
-          stderr.trim() || `sox conversion failed for ${src} with code ${code ?? 'unknown'}`
-        )
-      )
-    })
-  })
+  try {
+    await runCommand('sox', args, signal, undefined, tools, { cwd: dstDir, inputFile: src })
+    await rename(tempPath, dst)
+  } catch (err) {
+    await rm(tempPath, { force: true }).catch(() => undefined)
+    throw err
+  }
 }
 
 async function flacFolderMatchesSource(items: readonly SourceItem[]): Promise<boolean> {
