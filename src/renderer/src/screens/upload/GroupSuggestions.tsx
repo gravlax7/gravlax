@@ -61,6 +61,7 @@ function TrackerGroupPanel(props: {
   trackerId: UploadTrackerId
   state: UploadFlowStateJSON
   results: TrackerGroupSuggestion[]
+  queryStrings?: string[]
   status: string | undefined
   divided?: boolean
 }) {
@@ -184,6 +185,11 @@ function TrackerGroupPanel(props: {
           <Badge tone="info">New group</Badge>
         </Show>
       </div>
+      <Show when={(props.queryStrings?.length ?? 0) > 0}>
+        <div class="text-sm text-fg-muted wrap-anywhere font-mono">
+          Matches for: {props.queryStrings!.join(' · ')}
+        </div>
+      </Show>
 
       <button
         type="button"
@@ -347,8 +353,23 @@ export function GroupSuggestions(props: {
     )
   })
 
+  const hasPerTrackerQueries = createMemo(() => {
+    const byTracker = groupSearch()?.queriesByTracker
+    const trackers = destinationTrackers()
+    if (!byTracker || trackers.length <= 1) return false
+    const lists = trackers.map((id) => (byTracker[id] ?? []).join('\0'))
+    return new Set(lists).size > 1
+  })
+
   const queryLabel = createMemo(() => {
-    const strings = groupSearch()?.queryStrings ?? []
+    if (hasPerTrackerQueries()) return ''
+    const trackers = destinationTrackers()
+    const firstTracker = trackers[0]
+    const byTracker = groupSearch()?.queriesByTracker
+    const strings =
+      trackers.length === 1 && firstTracker && byTracker?.[firstTracker]
+        ? byTracker[firstTracker]
+        : (groupSearch()?.queryStrings ?? [])
     if (strings.length === 0) return ''
     return strings.join(' · ')
   })
@@ -419,6 +440,9 @@ export function GroupSuggestions(props: {
             trackerId={trackerId}
             state={props.state}
             results={resultsFor(trackerId)}
+            queryStrings={
+              hasPerTrackerQueries() ? (groupSearch()?.queriesByTracker?.[trackerId] ?? []) : undefined
+            }
             status={groupSearch()?.status}
             divided={index() > 0}
           />

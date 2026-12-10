@@ -558,6 +558,7 @@ export interface TrackerGroupDetail {
 export interface TrackerGroupSearchSnapshot {
   status: TrackerGroupSearchStatus
   queryStrings: string[]
+  queriesByTracker?: Partial<Record<UploadTrackerId, string[]>>
   trackerIds: UploadTrackerId[]
   fingerprint?: string
   results: TrackerGroupSuggestion[]

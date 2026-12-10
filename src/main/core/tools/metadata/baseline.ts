@@ -1,8 +1,20 @@
 import { extractAlbumRelease } from '@main/core/tags/extract'
 import type { MetadataBaseline } from '@shared/types'
-import { buildQueryStrings, cleanReleaseTitle } from '@shared/upload/dupeSearch'
+import { buildQueryStrings } from '@shared/upload/dupeSearch'
 
-export { buildQueryStrings, cleanReleaseTitle }
+export { buildQueryStrings }
+
+const trailingReleaseMarkerPattern =
+  /(?:\s*[-–—]\s*(?:EP|Single)|\s*[([](?:EP|Single)[)\]])\s*$/i
+
+export function cleanReleaseTitle(title: string): string {
+  return title
+    .trim()
+    .replace(trailingReleaseMarkerPattern, '')
+    .split(/\s+/)
+    .filter(Boolean)
+    .join(' ')
+}
 
 export async function extractSearchBaseline(workspacePath: string): Promise<MetadataBaseline> {
   const release = await extractAlbumRelease(workspacePath)
@@ -19,7 +31,7 @@ export async function extractSearchBaseline(workspacePath: string): Promise<Meta
 
   const various = artists.some((a) => /various/i.test(a))
   const queryArtists = various || artists.length > 3 ? [] : artists
-  const queryStrings = buildQueryStrings(queryArtists.length === 0 && various ? [] : queryArtists, title)
+  const queryStrings = buildQueryStrings(queryArtists, cleanReleaseTitle(title) || title)
   if (queryStrings.length === 0) {
     throw new Error(
       'metadata search requires usable album tags, but no searchable artist/title baseline could be derived'
