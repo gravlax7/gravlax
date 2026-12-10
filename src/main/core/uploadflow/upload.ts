@@ -76,9 +76,16 @@ function copyGroupSearch(
   groupSearch: TrackerGroupSearchSnapshot | undefined
 ): TrackerGroupSearchSnapshot {
   if (!groupSearch) return emptyGroupSearch()
+  const queriesByTracker: Partial<Record<UploadTrackerId, string[]>> = {}
+  if (groupSearch.queriesByTracker) {
+    for (const [id, queries] of Object.entries(groupSearch.queriesByTracker)) {
+      if (queries) queriesByTracker[id as UploadTrackerId] = [...queries]
+    }
+  }
   return {
     ...groupSearch,
     queryStrings: [...(groupSearch.queryStrings ?? [])],
+    ...(groupSearch.queriesByTracker ? { queriesByTracker } : {}),
     trackerIds: [...(groupSearch.trackerIds ?? [])],
     results: (groupSearch.results ?? []).map((result) => ({
       ...result,

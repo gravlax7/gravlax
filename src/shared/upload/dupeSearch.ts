@@ -2,82 +2,50 @@ import type { UploadArtist } from '@shared/types'
 import { uniqueStringsStable } from '@shared/tags/editor'
 import { isNamedMainArtist } from './artists'
 
-const titleCleanupPattern = /\s*(?:- )?(?:EP|Single)\b/gi
-const featCleanupPattern = /\s*\(?feat(?:\.|uring)? [^)]*\)?/gi
-const editionParenPattern =
-  /[([{][^)\]}]*?(?:Edition|Version|Deluxe|Original|Reissue|Remaster|Vol|Mix|Edit)[^)\]}]*?[)\]}]/gi
-const remixesParenPattern = /[([{][^)\]}]*Remixes[^)\]}]*?[)\]}]/gi
-const remixParenPattern = /[([{][^)\]}]*Remix[^)\]}]*?[)\]}]/gi
-const volAbbrevPattern = /vol[^u]\S*/i
+const trackerSeparatorPattern = /[/\-\\,]+/g
 
-export function cleanReleaseTitle(title: string): string {
-  title = title.trim()
-  title = title.replace(featCleanupPattern, '')
-  title = title.replace(titleCleanupPattern, '')
-  title = title.replace(/^[-()[\] ]+|[-()[\] ]+$/g, '').trim()
-  return title.split(/\s+/).filter(Boolean).join(' ')
+function stripTrailingWordDot(token: string): string {
+  const match = /^([^.]+?)\.+([)\]}]*)$/.exec(token)
+  if (!match) return token
+  const stem = match[1] ?? ''
+  const closing = match[2] ?? ''
+  const alnumCount = (stem.match(/[\p{L}\p{N}]/gu) ?? []).length
+  if (alnumCount < 2) return token
+  return `${stem}${closing}`
+}
+
+export function cleanTrackerQuery(value: string): string {
+  return value
+    .normalize('NFC')
+    .replace(trackerSeparatorPattern, ' ')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(stripTrailingWordDot)
+    .join(' ')
 }
 
 export function buildQueryStrings(artists: string[], title: string): string[] {
-  let cleanTitle = cleanReleaseTitle(title)
-  if (!cleanTitle) cleanTitle = title.trim()
-  if (!cleanTitle) return []
+  const trimmedTitle = title.trim()
+  if (!trimmedTitle) return []
 
-  if (artists.length === 0) {
-    return [cleanTitle]
+  const cleanArtists = uniqueStringsStable(artists)
+  if (cleanArtists.length === 0 || cleanArtists.length > 3) {
+    return [trimmedTitle]
   }
-  if (artists.length === 1) {
-    return [`${artists[0]} ${cleanTitle}`.trim()]
-  }
-  if (artists.length <= 3) {
-    const queries: string[] = []
-    for (const artist of artists) {
-      const trimmed = artist.trim()
-      if (!trimmed) continue
-      queries.push(`${trimmed} ${cleanTitle}`.trim())
-    }
-    return uniqueStringsStable(queries)
-  }
-  return [cleanTitle]
+  return cleanArtists.map((artist) => `${artist} ${trimmedTitle}`)
 }
 
-export function normalizeAccents(value: string): string {
-  return value.normalize('NFKD').replace(/\p{M}/gu, '')
+export function stripLatinAccents(value: string): string {
+  return value
+    .normalize('NFC')
+    .replace(/\p{Script=Latin}\p{M}*/gu, (segment) =>
+      segment.normalize('NFD').replace(/\p{M}/gu, '')
+    )
+    .normalize('NFC')
 }
 
-export function sanitizeAlbumForDupeCheck(album: string | undefined | null): string {
-  if (!album) return ''
-  let next = album.replace(featCleanupPattern, '')
-  next = next.replace(remixesParenPattern, 'remixes')
-  next = next.replace(remixParenPattern, 'remix')
-  next = next.replace(editionParenPattern, '')
-  return next.trim()
-}
-
-export function filterUnnecessarySearchstrs(searchstrs: string[]): string[] {
-  const pastWordSets: Set<string>[] = []
-  const next: string[] = []
-  for (const stri of [...searchstrs].sort((a, b) => a.length - b.length)) {
-    const wordSet = new Set(stri.split(/\s+/).filter(Boolean))
-    let redundant = false
-    for (const prev of pastWordSets) {
-      let contained = true
-      for (const word of prev) {
-        if (!wordSet.has(word)) {
-          contained = false
-          break
-        }
-      }
-      if (contained) {
-        redundant = true
-        break
-      }
-    }
-    if (redundant) continue
-    next.push(stri)
-    pastWordSets.push(wordSet)
-  }
-  return next
+export function normalizeTitleForMatch(value: string): string {
+  return stripLatinAccents(cleanTrackerQuery(value)).toLowerCase()
 }
 
 export function mainArtistNames(artists: UploadArtist[] | undefined): string[] {
@@ -90,47 +58,40 @@ export function mainArtistNames(artists: UploadArtist[] | undefined): string[] {
 export function buildDupeSearchStrings(input: {
   artists?: UploadArtist[]
   title?: string
-  catalogueNumber?: string
 }): string[] {
-  const album = sanitizeAlbumForDupeCheck(input.title)
+  const title = cleanTrackerQuery(input.title ?? '')
+  if (!title) return []
+
   const artists = mainArtistNames(input.artists)
-  const catno = (input.catalogueNumber ?? '').trim()
-  const searchstrs: string[] = []
+    .map(cleanTrackerQuery)
+    .filter(Boolean)
 
-  const pushForAlbum = (albumTitle: string): void => {
-    for (const q of buildQueryStrings(artists, albumTitle)) {
-      searchstrs.push(normalizeAccents(q))
-    }
-  }
+  return buildQueryStrings(artists, title)
+}
 
-  pushForAlbum(album)
-
-  if (album && volAbbrevPattern.test(album)) {
-    pushForAlbum(album.replace(/vol[^ ]+/gi, 'volume'))
+export function buildAccentFallbackQueries(queryStrings: string[]): string[] {
+  const seen = new Set(queryStrings.map((query) => query.toLowerCase()))
+  const fallbacks: string[] = []
+  for (const query of queryStrings) {
+    const stripped = stripLatinAccents(query).trim()
+    if (!stripped) continue
+    const key = stripped.toLowerCase()
+    if (seen.has(key)) continue
+    seen.add(key)
+    fallbacks.push(stripped)
   }
-  if (album && album.toLowerCase().includes('untitled')) {
-    pushForAlbum(catno || '')
-  }
-  if (album && album.includes('/')) {
-    pushForAlbum(album.split('/')[0] ?? album)
-  } else if (catno && album && album.toLowerCase().includes(catno.toLowerCase())) {
-    pushForAlbum('untitled')
-  }
-
-  return filterUnnecessarySearchstrs(uniqueStringsStable(searchstrs.filter((s) => s.trim())))
+  return fallbacks
 }
 
 export function groupSearchFingerprint(input: {
   artists?: UploadArtist[]
   title?: string
-  catalogueNumber?: string
   trackerIds: string[]
 }): string {
   const artists = mainArtistNames(input.artists).join('\0')
   const title = (input.title ?? '').trim()
-  const catno = (input.catalogueNumber ?? '').trim()
   const trackers = [...input.trackerIds].sort().join(',')
-  return `${artists}\n${title}\n${catno}\n${trackers}`
+  return `${artists}\n${title}\n${trackers}`.normalize('NFC')
 }
 
 export function parseTorrentPageRef(raw: string): { groupId?: number; torrentId?: number } | null {

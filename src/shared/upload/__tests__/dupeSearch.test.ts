@@ -1,39 +1,49 @@
 import { describe, expect, it } from 'vitest'
 import {
+  buildAccentFallbackQueries,
   buildDupeSearchStrings,
   buildQueryStrings,
-  cleanReleaseTitle,
-  filterUnnecessarySearchstrs,
+  cleanTrackerQuery,
   groupSearchFingerprint,
-  normalizeAccents,
+  normalizeTitleForMatch,
   parseTorrentPageRef,
-  sanitizeAlbumForDupeCheck
+  stripLatinAccents
 } from '../dupeSearch'
 
-describe('cleanReleaseTitle', () => {
-  it('strips feat and EP/Single markers', () => {
-    expect(cleanReleaseTitle('Song (feat. Guest) - EP')).toBe('Song')
-  })
-})
-
 describe('buildQueryStrings', () => {
-  it('uses title only for VA / many artists', () => {
+  it('uses title only for empty, VA, or >3 artists', () => {
     expect(buildQueryStrings([], 'Album')).toEqual(['Album'])
+    expect(buildQueryStrings(['A', 'B', 'C', 'D'], 'Album')).toEqual(['Album'])
   })
 
   it('joins single artist and title', () => {
     expect(buildQueryStrings(['Artist'], 'Album')).toEqual(['Artist Album'])
   })
 
-  it('builds one string per artist for 2–3 mains', () => {
-    expect(buildQueryStrings(['A', 'B'], 'Album')).toEqual(['A Album', 'B Album'])
+  it('builds one deduped string per artist for 2–3 mains, ignoring blank entries', () => {
+    expect(buildQueryStrings(['A', 'B', 'a', '  '], 'Album')).toEqual(['A Album', 'B Album'])
+  })
+
+  it('returns empty array for blank titles', () => {
+    expect(buildQueryStrings(['Artist'], '   ')).toEqual([])
   })
 })
 
-describe('sanitizeAlbumForDupeCheck', () => {
-  it('strips edition parentheticals and normalizes remix markers', () => {
-    expect(sanitizeAlbumForDupeCheck('Album (Deluxe Edition)')).toBe('Album')
-    expect(sanitizeAlbumForDupeCheck('Album (Club Remix)')).toBe('Album remix')
+describe('cleanTrackerQuery', () => {
+  it('normalizes to NFC and turns tracker separators into spaces', () => {
+    expect(cleanTrackerQuery('Yame\u0302 / Bantu-Mixtape, Vol. 1\\Deluxe')).toBe(
+      'Yamê Bantu Mixtape Vol 1 Deluxe'
+    )
+  })
+
+  it('strips trailing dots on words while keeping acronyms, initials, versions, and ellipses', () => {
+    expect(cleanTrackerQuery('Bantu Mixtape, Vol. 1')).toBe('Bantu Mixtape Vol 1')
+    expect(cleanTrackerQuery('Dr. Dre')).toBe('Dr Dre')
+    expect(cleanTrackerQuery('Wait...')).toBe('Wait')
+    expect(cleanTrackerQuery('Album (Vol.)')).toBe('Album (Vol)')
+    expect(cleanTrackerQuery('R.E.M. U.S.A. F.K.A.')).toBe('R.E.M. U.S.A. F.K.A.')
+    expect(cleanTrackerQuery('J. Cole')).toBe('J. Cole')
+    expect(cleanTrackerQuery('Hits Vol.2 2.0 ...')).toBe('Hits Vol.2 2.0 ...')
   })
 })
 
@@ -47,58 +57,112 @@ describe('buildDupeSearchStrings', () => {
     ).toEqual(['Artist Album'])
   })
 
-  it('expands vol abbreviation to volume', () => {
-    const strings = buildDupeSearchStrings({
-      artists: [{ name: 'Artist', importance: 1 }],
-      title: 'Hits Vol.2'
-    })
-    expect(strings.some((s) => /volume/i.test(s))).toBe(true)
+  it('preserves words and markers without regex mangling', () => {
+    expect(
+      buildDupeSearchStrings({
+        artists: [{ name: 'Artist', importance: 1 }],
+        title: 'Deep Single Ladies (Deluxe Edition) (feat. Guest)'
+      })
+    ).toEqual(['Artist Deep Single Ladies (Deluxe Edition) (feat Guest)'])
+
+    expect(
+      buildDupeSearchStrings({
+        artists: [{ name: 'Artist', importance: 1 }],
+        title: 'A-Side / B-Side'
+      })
+    ).toEqual(['Artist A Side B Side'])
   })
 
-  it('searches catno for untitled albums', () => {
-    const strings = buildDupeSearchStrings({
-      artists: [{ name: 'Artist', importance: 1 }],
-      title: 'Untitled',
-      catalogueNumber: 'CAT001'
-    })
-    expect(strings).toContain('Artist CAT001')
-  })
-
-  it('searches first segment of slash titles', () => {
-    const strings = buildDupeSearchStrings({
-      artists: [{ name: 'Artist', importance: 1 }],
-      title: 'A-Side / B-Side'
-    })
-    expect(strings.some((s) => s.includes('A-Side') && !s.includes('B-Side'))).toBe(true)
-  })
-
-  it('searches untitled when catno is embedded in title', () => {
-    const strings = buildDupeSearchStrings({
-      artists: [{ name: 'Artist', importance: 1 }],
-      title: 'Release CAT001',
-      catalogueNumber: 'CAT001'
-    })
-    expect(strings).toContain('Artist untitled')
-  })
-
-  it('normalizes accents', () => {
+  it('preserves NFC accents in primary search strings', () => {
     const strings = buildDupeSearchStrings({
       artists: [{ name: 'Beyoncé', importance: 1 }],
       title: 'Album'
     })
-    expect(strings[0]).toBe('Beyonce Album')
+    expect(strings).toEqual(['Beyoncé Album'])
+  })
+
+  it('cleans separators, trailing dots, and NFD input while building fallback queries', () => {
+    const primary = buildDupeSearchStrings({
+      artists: [{ name: 'Yame\u0302', importance: 1 }],
+      title: 'Bantu Mixtape, Vol. 1'
+    })
+    expect(primary).toEqual(['Yamê Bantu Mixtape Vol 1'])
+    expect(buildAccentFallbackQueries(primary)).toEqual(['Yame Bantu Mixtape Vol 1'])
+  })
+
+  it('returns empty query list for punctuation-only titles with or without artists', () => {
+    expect(
+      buildDupeSearchStrings({
+        artists: [],
+        title: '--- / ,,,'
+      })
+    ).toEqual([])
+    expect(
+      buildDupeSearchStrings({
+        artists: [{ name: 'Artist', importance: 1 }],
+        title: '--- / ,,,'
+      })
+    ).toEqual([])
+  })
+
+  it('drops artists for Various Artists or more than 3 main artists', () => {
+    expect(
+      buildDupeSearchStrings({
+        artists: [{ name: 'Various Artists', importance: 1 }],
+        title: 'Compilation'
+      })
+    ).toEqual(['Compilation'])
+
+    expect(
+      buildDupeSearchStrings({
+        artists: [
+          { name: 'A', importance: 1 },
+          { name: 'B', importance: 1 },
+          { name: 'C', importance: 1 },
+          { name: 'D', importance: 1 }
+        ],
+        title: 'Collab'
+      })
+    ).toEqual(['Collab'])
   })
 })
 
-describe('filterUnnecessarySearchstrs', () => {
-  it('drops strings whose words are already covered by a shorter query', () => {
-    expect(filterUnnecessarySearchstrs(['a b', 'a b c', 'x'])).toEqual(['x', 'a b'])
+describe('normalizeTitleForMatch', () => {
+  it('normalizes accents, separators, and trailing word dots for title comparison', () => {
+    expect(normalizeTitleForMatch('Bantu Mixtape, Vol. 1')).toBe('bantu mixtape vol 1')
+    expect(normalizeTitleForMatch('Bantu Mixtape Vol 1')).toBe('bantu mixtape vol 1')
+    expect(normalizeTitleForMatch('Café, Vol. 1')).toBe('cafe vol 1')
+    expect(normalizeTitleForMatch('Bantu Mixtape, Vol. 2')).not.toBe(
+      normalizeTitleForMatch('Bantu Mixtape, Vol. 1')
+    )
   })
 })
 
-describe('normalizeAccents', () => {
-  it('strips combining marks', () => {
-    expect(normalizeAccents('café')).toBe('cafe')
+describe('stripLatinAccents', () => {
+  it('strips Latin diacritics including stacked marks and NFD input', () => {
+    expect(stripLatinAccents('café')).toBe('cafe')
+    expect(stripLatinAccents('Yame\u0302')).toBe('Yame')
+    expect(stripLatinAccents('Việt Nam')).toBe('Viet Nam')
+    expect(stripLatinAccents('Tôkyô ガール')).toBe('Tokyo ガール')
+  })
+
+  it('preserves non-Latin scripts as NFC without corrupting combining characters', () => {
+    expect(stripLatinAccents('ガばパ')).toBe('ガばパ')
+    expect(stripLatinAccents('한글')).toBe('한글')
+    expect(stripLatinAccents('Чайковский ёжик')).toBe('Чайковский ёжик')
+    expect(stripLatinAccents('אביב גפן')).toBe('אביב גפן')
+  })
+})
+
+describe('buildAccentFallbackQueries', () => {
+  it('returns empty array for ASCII or non-Latin queries', () => {
+    expect(buildAccentFallbackQueries(['Artist Album'])).toEqual([])
+    expect(buildAccentFallbackQueries(['ガばパ 한글 Чайковский ёжик'])).toEqual([])
+  })
+
+  it('skips variants already present in primary queries and keeps only changed entries', () => {
+    expect(buildAccentFallbackQueries(['Yamê Album', 'Yame Album'])).toEqual([])
+    expect(buildAccentFallbackQueries(['Yamê Album', 'Stromae Album'])).toEqual(['Yame Album'])
   })
 })
 
@@ -124,6 +188,22 @@ describe('groupSearchFingerprint', () => {
       })
     ).not.toBe(base)
   })
+
+  it('normalizes NFD and NFC forms to the same fingerprint', () => {
+    expect(
+      groupSearchFingerprint({
+        artists: [{ name: 'Yame\u0302', importance: 1 }],
+        title: 'Cafe\u0301',
+        trackerIds: ['orpheus']
+      })
+    ).toBe(
+      groupSearchFingerprint({
+        artists: [{ name: 'Yamê', importance: 1 }],
+        title: 'Café',
+        trackerIds: ['orpheus']
+      })
+    )
+  })
 })
 
 describe('parseTorrentPageRef', () => {
@@ -132,8 +212,10 @@ describe('parseTorrentPageRef', () => {
   })
 
   it('parses group and torrent urls', () => {
-    expect(parseTorrentPageRef('https://redacted.ch/torrents.php?id=99')).toEqual({ groupId: 99 })
-    expect(parseTorrentPageRef('https://redacted.ch/torrents.php?torrentid=7')).toEqual({
+    expect(parseTorrentPageRef('https://tracker.example/torrents.php?id=99')).toEqual({
+      groupId: 99
+    })
+    expect(parseTorrentPageRef('https://tracker.example/torrents.php?torrentid=7')).toEqual({
       torrentId: 7
     })
   })

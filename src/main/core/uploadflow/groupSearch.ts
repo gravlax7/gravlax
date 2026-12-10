@@ -10,8 +10,10 @@ import type {
   UploadTrackerId
 } from '@shared/types'
 import {
+  buildAccentFallbackQueries,
   buildDupeSearchStrings,
-  groupSearchFingerprint
+  groupSearchFingerprint,
+  normalizeTitleForMatch
 } from '@shared/upload/dupeSearch'
 import { enabledTrackerOptions } from '@shared/config/trackers'
 import { createEnabledTrackers, type Tracker } from '@main/core/tools/trackers'
@@ -40,6 +42,8 @@ export function resolveGroupSearchTrackerIds(
 export interface GroupSearchRequest {
   trackerIds: UploadTrackerId[]
   queryStrings: string[]
+  fallbackQueryStrings: string[]
+  normalizedTitle: string
   fingerprint: string
 }
 
@@ -51,17 +55,18 @@ export interface GroupSearchRequest {
  */
 export function groupSearchRequest(upload: UploadSnapshot, cfg: Config): GroupSearchRequest {
   const trackerIds = resolveGroupSearchTrackerIds(upload, cfg)
+  const queryStrings = buildDupeSearchStrings({
+    artists: upload.artists as UploadArtist[] | undefined,
+    title: upload.title
+  })
   return {
     trackerIds,
-    queryStrings: buildDupeSearchStrings({
-      artists: upload.artists as UploadArtist[] | undefined,
-      title: upload.title,
-      catalogueNumber: upload.remasterCatalogueNumber
-    }),
+    queryStrings,
+    fallbackQueryStrings: buildAccentFallbackQueries(queryStrings),
+    normalizedTitle: normalizeTitleForMatch(upload.title ?? ''),
     fingerprint: groupSearchFingerprint({
       artists: upload.artists,
       title: upload.title,
-      catalogueNumber: upload.remasterCatalogueNumber,
       trackerIds
     })
   }
@@ -188,12 +193,12 @@ export async function searchTrackerGroups(
   signal?: AbortSignal,
   beforeRequest?: (id: UploadTrackerId) => void
 ): Promise<TrackerGroupSearchSnapshot> {
-  const { trackerIds, queryStrings, fingerprint } = request
+  const { trackerIds, queryStrings, fallbackQueryStrings, normalizedTitle, fingerprint } = request
 
   if (trackerIds.length === 0) {
     return {
       status: 'done',
-      queryStrings,
+      queryStrings: [],
       trackerIds,
       fingerprint,
       results: [],
@@ -216,11 +221,24 @@ export async function searchTrackerGroups(
     trackerIds.includes(t.id)
   )
   const byKey = new Map<string, TrackerGroupSuggestion>()
+  const usedQueries = new Set<string>()
+  const queriesByTracker: Partial<Record<UploadTrackerId, string[]>> = {}
 
   try {
     for (const tracker of trackers) {
       if (signal?.aborted) throw abortError()
-      const suggestions = await browseTrackerGroups(tracker, queryStrings, signal)
+      const suggestions = await browseTrackerGroups(
+        tracker,
+        queryStrings,
+        fallbackQueryStrings,
+        normalizedTitle,
+        signal,
+        (query) => {
+          usedQueries.add(query)
+          const trackerQueries = (queriesByTracker[tracker.id] ??= [])
+          if (!trackerQueries.includes(query)) trackerQueries.push(query)
+        }
+      )
       for (const suggestion of suggestions) {
         byKey.set(suggestionKey(suggestion), suggestion)
       }
@@ -228,7 +246,8 @@ export async function searchTrackerGroups(
 
     return {
       status: 'done',
-      queryStrings,
+      queryStrings: [...usedQueries],
+      queriesByTracker,
       trackerIds,
       fingerprint,
       results: [...byKey.values()],
@@ -238,7 +257,8 @@ export async function searchTrackerGroups(
     if ((err as Error).name === 'AbortError') throw err
     return {
       status: 'failed',
-      queryStrings,
+      queryStrings: [...usedQueries],
+      queriesByTracker,
       trackerIds,
       fingerprint,
       results: [...byKey.values()],
@@ -251,17 +271,33 @@ export async function searchTrackerGroups(
 async function browseTrackerGroups(
   tracker: Tracker,
   queryStrings: string[],
-  signal?: AbortSignal
+  fallbackQueryStrings: string[],
+  normalizedTitle: string,
+  signal?: AbortSignal,
+  onQuery?: (query: string) => void
 ): Promise<TrackerGroupSuggestion[]> {
   const client = tracker.client
   const byKey = new Map<string, TrackerGroupSuggestion>()
 
-  for (const searchstr of queryStrings) {
-    if (signal?.aborted) throw abortError()
-    const raw = await client.browse({ searchstr }, signal)
-    for (const suggestion of mapBrowseResults(tracker.id, client.siteUrl, raw)) {
-      byKey.set(suggestionKey(suggestion), suggestion)
+  const runBatch = async (queries: string[]): Promise<void> => {
+    for (const searchstr of queries) {
+      if (signal?.aborted) throw abortError()
+      onQuery?.(searchstr)
+      const raw = await client.browse({ searchstr }, signal)
+      for (const suggestion of mapBrowseResults(tracker.id, client.siteUrl, raw)) {
+        byKey.set(suggestionKey(suggestion), suggestion)
+      }
     }
+  }
+
+  await runBatch(queryStrings)
+  const hasExactTitleMatch =
+    normalizedTitle.length > 0 &&
+    [...byKey.values()].some(
+      (suggestion) => normalizeTitleForMatch(suggestion.groupName) === normalizedTitle
+    )
+  if (!hasExactTitleMatch && fallbackQueryStrings.length > 0) {
+    await runBatch(fallbackQueryStrings)
   }
 
   return [...byKey.values()]
