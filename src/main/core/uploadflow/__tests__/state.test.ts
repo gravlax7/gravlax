@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest'
 import {
   backgroundWork,
   markBackgroundTaskCompleted,
+  markBackgroundTaskProgress,
+  markBackgroundTaskRunning,
+  resetBackgroundTask,
   emptyFileChecks,
   setFileChecks,
   lossyComment,
@@ -149,6 +152,27 @@ describe('uploadflow', () => {
     expect(byID('file-checks')?.status).toBe('queued')
     expect(byID('file-checks')?.detail).toBe('')
     expect(byID('metadata')?.status).toBe('succeeded')
+  })
+
+  it('updates task title and clears stale progress when starting a task, and restores default title on reset', () => {
+    let state = selectSourcePath(newState(), '/tmp/release')
+    const transcodeTask = () => backgroundWork(state).tasks.find((t) => t.id === 'transcode')
+
+    expect(transcodeTask()?.title).toBe('Inspecting transcode options')
+
+    state = markBackgroundTaskRunning(state, 'transcode', 'Transcoding formats')
+    state = markBackgroundTaskProgress(state, 'transcode', 2, 4, 'MP3 320: track 2')
+    expect(transcodeTask()?.title).toBe('Transcoding formats')
+    expect(transcodeTask()?.progressCurrent).toBe(2)
+
+    state = markBackgroundTaskRunning(state, 'transcode', 'Transcoding formats')
+    expect(transcodeTask()?.progressCurrent).toBe(0)
+    expect(transcodeTask()?.progressTotal).toBe(0)
+    expect(transcodeTask()?.progressLabel).toBe('')
+
+    state = resetBackgroundTask(state, 'transcode')
+    expect(transcodeTask()?.status).toBe('queued')
+    expect(transcodeTask()?.title).toBe('Inspecting transcode options')
   })
 
   it('setSourceMedia is no-op without source path', () => {

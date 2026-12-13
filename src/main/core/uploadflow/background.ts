@@ -8,6 +8,13 @@ import type {
   TaskSnapshot
 } from '@shared/types'
 
+const DEFAULT_TASK_TITLE: Record<BackgroundTaskID, string> = {
+  spectrals: 'Generating spectrals',
+  metadata: 'Fetching metadata tags',
+  transcode: 'Inspecting transcode options',
+  'file-checks': 'Analyze release contents'
+}
+
 // Everything here reads the audio files and nothing else, so it can start the
 // moment there is a folder. None of it cares whether the release is WEB or CD.
 export function newBackgroundWork(sourcePath: string): BackgroundWork {
@@ -18,9 +25,9 @@ export function newBackgroundWork(sourcePath: string): BackgroundWork {
     sourcePath,
     sourceMedia: '',
     tasks: [
-      queuedTask('spectrals', 'spectrals', 'Generating spectrals'),
-      queuedTask('metadata', 'metadata', 'Fetching metadata tags'),
-      queuedTask('transcode', 'transcode', 'Inspecting transcode options')
+      queuedTask('spectrals', 'spectrals'),
+      queuedTask('metadata', 'metadata'),
+      queuedTask('transcode', 'transcode')
     ]
   }
 }
@@ -34,10 +41,14 @@ export function withSourceMedia(w: BackgroundWork, media: SourceMedia): Backgrou
     return w
   }
   const next: BackgroundWork = { ...w, sourceMedia: media, tasks: w.tasks.map((t) => ({ ...t })) }
-  return withTask(next, queuedTask('file-checks', 'file-checks', 'Analyze release contents'))
+  return withTask(next, queuedTask('file-checks', 'file-checks'))
 }
 
-function queuedTask(id: BackgroundTaskID, step: StepID, title: string): BackgroundTask {
+function queuedTask(
+  id: BackgroundTaskID,
+  step: StepID,
+  title: string = DEFAULT_TASK_TITLE[id]
+): BackgroundTask {
   return {
     id,
     step,
@@ -96,12 +107,21 @@ export function withTaskStatus(
   w: BackgroundWork,
   id: BackgroundTaskID,
   status: BackgroundTaskStatus,
-  detail: string
+  detail: string,
+  title?: string
 ): BackgroundWork {
   const tasks = w.tasks.map((t) => ({ ...t }))
   for (let i = 0; i < tasks.length; i++) {
     if (tasks[i]!.id !== id) continue
-    tasks[i] = { ...tasks[i]!, status, detail }
+    tasks[i] = {
+      ...tasks[i]!,
+      status,
+      detail,
+      ...(title !== undefined ? { title } : {}),
+      ...(status === 'running'
+        ? { progressCurrent: 0, progressTotal: 0, progressLabel: '' }
+        : {})
+    }
     return { ...w, tasks }
   }
   return w
@@ -134,6 +154,7 @@ export function resetTask(w: BackgroundWork, id: BackgroundTaskID): BackgroundWo
     if (tasks[i]!.id !== id) continue
     tasks[i] = {
       ...tasks[i]!,
+      title: DEFAULT_TASK_TITLE[id],
       status: 'queued',
       detail: '',
       progressCurrent: 0,
@@ -183,8 +204,12 @@ function count(w: BackgroundWork, status: BackgroundTaskStatus): number {
   return w.tasks.filter((t) => t.status === status).length
 }
 
-export function markBackgroundTaskRunning(s: import('./state').State, id: BackgroundTaskID): import('./state').State {
-  return { ...s, background: withTaskStatus(s.background, id, 'running', '') }
+export function markBackgroundTaskRunning(
+  s: import('./state').State,
+  id: BackgroundTaskID,
+  title?: string
+): import('./state').State {
+  return { ...s, background: withTaskStatus(s.background, id, 'running', '', title) }
 }
 
 export function markBackgroundTaskCompleted(

@@ -1084,8 +1084,10 @@ export class UploadSession {
     }))
     this.apply(
       markBackgroundTaskRunning(
-        setTranscodeJobs(setTranscodePhase(this.state, 'running'), jobs)
-      , 'transcode')
+        setTranscodeJobs(setTranscodePhase(this.state, 'running'), jobs),
+        'transcode',
+        'Transcoding formats'
+      )
     )
 
     await this.transcode.run(
@@ -1325,7 +1327,11 @@ export class UploadSession {
     const workspacePath = this.state.draft.workspacePath
     const mqaPaths = this.state.fileChecks.mqa.mqaPaths
     this.apply(
-      markBackgroundTaskRunning(setTranscodePhase(this.state, 'inspecting'), 'transcode')
+      markBackgroundTaskRunning(
+        setTranscodePhase(this.state, 'inspecting'),
+        'transcode',
+        'Inspecting transcode options'
+      )
     )
 
     void this.transcode.run(
