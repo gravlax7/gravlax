@@ -16,7 +16,10 @@ export function substituteSpectralBbcode(description: string, bbcode: string): s
     }
     out += description.slice(pos, at)
     const after = at + SPECTRAL_PLACEHOLDER_BODY.length
-    if (description[after] === '\n') {
+    if (description[after] === '\r' && description[after + 1] === '\n') {
+      out += bbcode
+      pos = after + 2
+    } else if (description[after] === '\n') {
       out += bbcode
       pos = after + 1
     } else {

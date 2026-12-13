@@ -51,11 +51,14 @@ export function parseTemplate(src: string, fields?: TemplateFields): { nodes: Te
   const top = (): Frame => stack[stack.length - 1]!
   const loopItems = (): Map<string, string> =>
     new Map(stack.flatMap((f) => (f.kind === 'for' ? [[f.node.item, f.node.list] as const] : [])))
+  const listFields = (list: string): readonly string[] =>
+    fields && Object.hasOwn(fields.lists, list) ? fields.lists[list]! : []
+
   const checkPath = (path: string, start: number, end: number, isPrint: boolean): void => {
     if (!fields) return
     const parts = path.split('.')
     const items = loopItems()
-    const itemFields = [...items.values()].flatMap((l) => fields.lists[l] ?? [])
+    const itemFields = [...items.values()].flatMap((l) => listFields(l))
     if (parts.length > 2) {
       errors.push({ start, end, message: unknownMessage(path, [...fields.names, ...itemFields]) })
       return
@@ -64,13 +67,13 @@ export function parseTemplate(src: string, fields?: TemplateFields): { nodes: Te
       const [head = '', field = ''] = parts
       const list = items.get(head)
       if (list !== undefined) {
-        const allowed = fields.lists[list] ?? []
+        const allowed = listFields(list)
         if (!allowed.includes(field)) {
           errors.push({ start, end, message: unknownMessage(path, allowed.map((f) => `${head}.${f}`)) })
         }
         return
       }
-      const loopDotted = [...items.entries()].flatMap(([k, l]) => (fields.lists[l] ?? []).map((f) => `${k}.${f}`))
+      const loopDotted = [...items.entries()].flatMap(([k, l]) => listFields(l).map((f) => `${k}.${f}`))
       errors.push({ start, end, message: unknownMessage(path, [...fields.names, ...itemFields, ...loopDotted]) })
       return
     }
@@ -79,7 +82,7 @@ export function parseTemplate(src: string, fields?: TemplateFields): { nodes: Te
     const list = items.get(head)
     if (list !== undefined) {
       if (isPrint) {
-        const sample = (fields.lists[list] ?? [])[0] ?? 'title'
+        const sample = listFields(list)[0] ?? 'title'
         errors.push({
           start,
           end,
@@ -150,7 +153,7 @@ export function parseTemplate(src: string, fields?: TemplateFields): { nodes: Te
       stack.push({ kind: 'if', node, nodes: node.then, elseSeen: false })
     } else if (forMatch) {
       const [, item, list] = forMatch as unknown as [string, string, string]
-      if (fields && !(list in fields.lists)) {
+      if (fields && !Object.hasOwn(fields.lists, list)) {
         errors.push({ start: open, end, message: unknownMessage(list, Object.keys(fields.lists)) })
       }
       const node = { type: 'for' as const, item, list, body: [], start: open, end }

@@ -41,6 +41,7 @@ export function checkTemplateSamples<TSample extends { id: string; name: string 
   samples: readonly TSample[]
   buildContext: (sample: TSample) => TemplateContext
   extraProblems?: (text: string, sample: TSample) => TemplateProblem[]
+  formatText?: (text: string, sample: TSample) => string
 }): TemplateCheck {
   const { nodes, errors } = parseTemplate(options.template, options.schema)
   return {
@@ -70,7 +71,8 @@ export function checkTemplateSamples<TSample extends { id: string; name: string 
         })
       }
 
-      return { id: sample.id, name: sample.name, text, problems: dedupe(problems) }
+      const output = options.formatText ? options.formatText(text, sample) : text
+      return { id: sample.id, name: sample.name, text: output, problems: dedupe(problems) }
     })
   }
 }

@@ -86,7 +86,8 @@ function baseConfig(overrides: Partial<Config> = {}): Config {
     descriptions: {
       albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}',
       releaseTemplate: '{{ spectrals }}',
-      transcodeTemplate: '{{ transcode_process }}'
+      transcodeTemplate: '{{ transcode_process }}',
+      includeFooter: true
     },
     spectral: {
       imageHost: '',

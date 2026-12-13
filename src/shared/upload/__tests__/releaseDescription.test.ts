@@ -38,7 +38,7 @@ describe('renderReleaseDescription', () => {
     )
     expect(mixed).toContain('[b]Mixed audio properties[/b]')
     expect(mixed).toContain('Paper Walls (feat. [artist]Theo Marsh[/artist]) [i](3:21)[/i] [16 bit / 44.1 kHz]')
-    expect(mixed).toContain('Neon Rain [Dub] [i](6:41)[/i] [24 bit / 96.0 kHz]')
+    expect(mixed).toContain('Neon Rain [Dub] [i](6:41)[/i] [24 bit / 96.0 kHz]\n\n[b]More info:[/b]')
 
     const lossy = renderReleaseDescription(
       DEFAULT_RELEASE_TEMPLATE,
@@ -73,9 +73,23 @@ describe('renderReleaseDescription', () => {
     const sparse = RELEASE_DESCRIPTION_SAMPLES.find((s) => s.id === 'cd-bare')!.input
     const multiDisc = renderReleaseDescription(
       '{% for track in tracks %}{% if disc_start %}Disc {{ disc }}: {% endif %}{{ number }}. {{ title }}\n{% endfor %}',
-      sparse
+      sparse,
+      { includeFooter: false }
     )
     expect(multiDisc).toBe('Disc 1: 01. Opening\nDisc 2: 01. Closing')
+  })
+
+  it('appends the gravlax footer unless disabled or already present', () => {
+    const input = RELEASE_DESCRIPTION_SAMPLES.find((s) => s.id === 'web-16')!.input
+    expect(renderReleaseDescription('{{ spectrals }}', input)).toBe(
+      `${SPECTRAL_PLACEHOLDER_BODY}\n[hr]Uploaded with [b]gravlax[/b] v0.7.3`
+    )
+    expect(renderReleaseDescription('{{ spectrals }}', input, { includeFooter: false })).toBe(
+      SPECTRAL_PLACEHOLDER_BODY
+    )
+    expect(
+      renderReleaseDescription('{{ spectrals }}\nMade with Gravlax {{ version }}', input)
+    ).toBe(`${SPECTRAL_PLACEHOLDER_BODY}\nMade with Gravlax 0.7.3`)
   })
 })
 
@@ -140,7 +154,7 @@ describe('renderTranscodeDescription & checkTranscodeTemplate', () => {
 
     const mixed = check.samples.find((s) => s.id === 'flac-16-mixed')!.text
     expect(mixed).toContain('[b]Mixed audio properties[/b]')
-    expect(mixed).toContain('Neon Rain [Dub] [i](6:41)[/i] [16 bit / 48.0 kHz]')
+    expect(mixed).toContain(`Neon Rain [Dub] [i](6:41)[/i] [16 bit / 48.0 kHz]\n\n[b]Source:[/b] ${SOURCE_TORRENT_PLACEHOLDER}`)
   })
 
   it('exposes encoding, bitrate, and FLAC track details in custom templates', () => {
@@ -158,7 +172,8 @@ describe('renderTranscodeDescription & checkTranscodeTemplate', () => {
 
     const rendered = renderTranscodeDescription(
       '{{ format }} ({{ encoding }}){% if bitrate %} {{ bitrate }}{% endif %} | {{ source_torrent }}',
-      TRANSCODE_DESCRIPTION_SAMPLES.find((s) => s.id === 'flac-16-48')!.input
+      TRANSCODE_DESCRIPTION_SAMPLES.find((s) => s.id === 'flac-16-48')!.input,
+      { includeFooter: false }
     )
     expect(rendered).toBe(`FLAC (Lossless) | ${SOURCE_TORRENT_PLACEHOLDER}`)
   })

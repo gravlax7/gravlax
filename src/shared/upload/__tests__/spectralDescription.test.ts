@@ -35,4 +35,12 @@ describe('spectralDescriptionPreview', () => {
       `${bbcode}Middle\n\n${bbcode.trimEnd()}`
     )
   })
+
+  it('consumes CRLF after the spectral placeholder', () => {
+    const crlf = `${SPECTRAL_PLACEHOLDER_BODY}\r\nRelease details`
+    expect(substituteSpectralBbcode(crlf, '')).toBe('Release details')
+    expect(substituteSpectralBbcode(crlf, '[hide=Spectrals]x[/hide]\n')).toBe(
+      '[hide=Spectrals]x[/hide]\nRelease details'
+    )
+  })
 })

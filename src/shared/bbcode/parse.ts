@@ -108,7 +108,14 @@ function findClose(src: string, name: string, from: number, to: number, raw: boo
   ANY_TAG.lastIndex = from
   for (let match = ANY_TAG.exec(src); match && match.index < to; match = ANY_TAG.exec(src)) {
     if (match.index + match[0].length > to) break
-    if (match[2]!.toLowerCase() !== name) continue
+    const tag = match[2]!.toLowerCase()
+    if (!raw && !match[1] && RAW_TAGS.has(tag)) {
+      const innerClose = findClose(src, tag, match.index + match[0].length, to, true)
+      if (!innerClose) return null
+      ANY_TAG.lastIndex = innerClose.end
+      continue
+    }
+    if (tag !== name) continue
     if (match[1] && match[0].length === name.length + 3) {
       depth -= 1
       if (depth === 0) return { start: match.index, end: match.index + match[0].length }

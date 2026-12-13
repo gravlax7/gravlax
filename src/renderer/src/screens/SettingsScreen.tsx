@@ -508,6 +508,7 @@ export function SettingsScreen(props: {
             if (!current) return
             const next = await window.gravlax.config.resetSection(current.id)
             setDraft(next)
+            setIssues((prev) => prev.filter((issue) => issue.section !== current.id))
             setDirty(true)
           }}
         />

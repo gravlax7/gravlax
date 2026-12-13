@@ -233,7 +233,8 @@ export function normalizeDescriptions(
   return {
     albumTemplate: typeof obj.albumTemplate === 'string' ? obj.albumTemplate : (legacy ?? base.albumTemplate),
     releaseTemplate: typeof obj.releaseTemplate === 'string' ? obj.releaseTemplate : base.releaseTemplate,
-    transcodeTemplate: typeof obj.transcodeTemplate === 'string' ? obj.transcodeTemplate : base.transcodeTemplate
+    transcodeTemplate: typeof obj.transcodeTemplate === 'string' ? obj.transcodeTemplate : base.transcodeTemplate,
+    includeFooter: typeof obj.includeFooter === 'boolean' ? obj.includeFooter : base.includeFooter
   }
 }
 

@@ -1,4 +1,5 @@
 import { For, Show, createMemo, createSignal } from 'solid-js'
+import type { JSX } from '@solidjs/web'
 import type {
   Config,
   ImageHostsConfig,
@@ -676,11 +677,99 @@ export function SpectralsPanel(props: {
   )
 }
 
+const RELEASE_FOLDER_FIELDS = [
+  'artists',
+  'albumArtist',
+  'title',
+  'year',
+  'editionTitle',
+  'label',
+  'catNo',
+  'catNoOrUpc',
+  'source',
+  'format',
+  'hiRes'
+] as const
+
+const TRACK_FILE_FIELDS = ['trackNumber', 'discNumber', 'title', 'artist'] as const
+const MULTI_DISC_FIELDS = ['discNumber', 'discTotal'] as const
+
+function InlineCode(props: { children: string }) {
+  return (
+    <code class="font-mono text-xs text-fg-secondary bg-surface border border-border rounded-sm px-1 py-0.5">
+      {props.children}
+    </code>
+  )
+}
+
+function insertTokenIntoInput(
+  input: HTMLInputElement | undefined,
+  current: string,
+  token: string,
+  onChange: (next: string) => void
+): void {
+  if (!input) {
+    onChange(`${current}${token}`)
+    return
+  }
+  const focused = document.activeElement === input
+  const start = focused && input.selectionStart !== null ? input.selectionStart : input.value.length
+  const end = focused && input.selectionEnd !== null ? input.selectionEnd : start
+  input.focus()
+  input.setSelectionRange(start, end)
+  if (!document.execCommand('insertText', false, token)) {
+    input.setRangeText(token, start, end, 'end')
+  }
+  onChange(input.value)
+}
+
+function TemplateFieldsHint(props: {
+  fields: readonly string[]
+  onInsert: (token: string) => void
+  note?: JSX.Element
+}) {
+  return (
+    <div class="flex flex-col gap-1.5 pt-0.5">
+      <div class="flex flex-wrap items-center gap-1">
+        <span class="mr-0.5">Fields:</span>
+        <For each={props.fields}>
+          {(field) => {
+            const token = `{${field}}`
+            const title =
+              field === 'hiRes'
+                ? 'Insert {hiRes} (24-bit only, e.g. 24-96; empty on 16-bit)'
+                : `Insert ${token}`
+            return (
+              <button
+                type="button"
+                title={title}
+                class="font-mono text-xs text-accent bg-surface border border-border rounded-sm px-1.5 py-0.5 transition-colors duration-120 ease-snappy hover:bg-hover hover:border-border-strong"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => props.onInsert(token)}
+              >
+                {token}
+              </button>
+            )
+          }}
+        </For>
+      </div>
+      <Show when={props.note}>
+        {(note) => <div class="leading-[1.5]">{note()}</div>}
+      </Show>
+    </div>
+  )
+}
+
 export function FileNamingPanel(props: {
   config: NamingConfig
   issues: ValidationIssue[]
   onChange: (next: NamingConfig) => void
 }) {
+  let releaseFolderInput: HTMLInputElement | undefined
+  let trackFileInput: HTMLInputElement | undefined
+  let vaTrackInput: HTMLInputElement | undefined
+  let multiDiscInput: HTMLInputElement | undefined
+
   const patch = (changes: Partial<NamingConfig>): void => {
     props.onChange({ ...props.config, ...changes })
   }
@@ -707,9 +796,30 @@ export function FileNamingPanel(props: {
           label="Release folder template"
           for="tpl-release-folder"
           issue={folderIssue()}
-          hint="Fields: {artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}. Double braces ({{ and }}) render literal braces, so wrap a field in triple braces (for example {{{catNoOrUpc}}} or {{{label}, {catNoOrUpc}}})."
+          hint={
+            <TemplateFieldsHint
+              fields={RELEASE_FOLDER_FIELDS}
+              onInsert={(token) =>
+                insertTokenIntoInput(
+                  releaseFolderInput,
+                  props.config.releaseFolderTemplate,
+                  token,
+                  (releaseFolderTemplate) => patch({ releaseFolderTemplate })
+                )
+              }
+              note={
+                <>
+                  Literal braces use double braces (<InlineCode>{'{{'}</InlineCode> and{' '}
+                  <InlineCode>{'}}'}</InlineCode>), so wrap a field in triple braces, e.g.{' '}
+                  <InlineCode>{'{{{catNoOrUpc}}}'}</InlineCode> or{' '}
+                  <InlineCode>{'{{{label}, {catNoOrUpc}}}'}</InlineCode>.
+                </>
+              }
+            />
+          }
         >
           <Input
+            ref={(el) => (releaseFolderInput = el)}
             id="tpl-release-folder"
             surface="surface"
             mono
@@ -752,9 +862,22 @@ export function FileNamingPanel(props: {
           label="Track file template"
           for="tpl-track-file"
           issue={issueFor('trackFileTemplate')}
-          hint="Fields: {trackNumber}, {discNumber}, {title}, {artist}."
+          hint={
+            <TemplateFieldsHint
+              fields={TRACK_FILE_FIELDS}
+              onInsert={(token) =>
+                insertTokenIntoInput(
+                  trackFileInput,
+                  props.config.trackFileTemplate,
+                  token,
+                  (trackFileTemplate) => patch({ trackFileTemplate })
+                )
+              }
+            />
+          }
         >
           <Input
+            ref={(el) => (trackFileInput = el)}
             id="tpl-track-file"
             surface="surface"
             mono
@@ -785,9 +908,23 @@ export function FileNamingPanel(props: {
             label="Various Artists track file template"
             for="tpl-va-track"
             issue={issueFor('variousArtistsTrackFileTemplate')}
-            hint="Fields: {trackNumber}, {discNumber}, {title}, {artist}."
+            hint={
+              <TemplateFieldsHint
+                fields={TRACK_FILE_FIELDS}
+                onInsert={(token) =>
+                  insertTokenIntoInput(
+                    vaTrackInput,
+                    props.config.variousArtistsTrackFileTemplate,
+                    token,
+                    (variousArtistsTrackFileTemplate) =>
+                      patch({ variousArtistsTrackFileTemplate })
+                  )
+                }
+              />
+            }
           >
             <Input
+              ref={(el) => (vaTrackInput = el)}
               id="tpl-va-track"
               surface="surface"
               mono
@@ -805,9 +942,22 @@ export function FileNamingPanel(props: {
           for="tpl-multidisc"
           compact
           issue={issueFor('multiDiscFolderTemplate')}
-          hint="Fields: {discNumber}, {discTotal}."
+          hint={
+            <TemplateFieldsHint
+              fields={MULTI_DISC_FIELDS}
+              onInsert={(token) =>
+                insertTokenIntoInput(
+                  multiDiscInput,
+                  props.config.multiDiscFolderTemplate,
+                  token,
+                  (multiDiscFolderTemplate) => patch({ multiDiscFolderTemplate })
+                )
+              }
+            />
+          }
         >
           <Input
+            ref={(el) => (multiDiscInput = el)}
             id="tpl-multidisc"
             surface="surface"
             mono

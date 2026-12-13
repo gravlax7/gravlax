@@ -191,6 +191,7 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
       if (field === 'albumTemplate') return cfg.descriptions.albumTemplate
       if (field === 'releaseTemplate') return cfg.descriptions.releaseTemplate
       if (field === 'transcodeTemplate') return cfg.descriptions.transcodeTemplate
+      if (field === 'includeFooter') return String(cfg.descriptions.includeFooter)
       break
     case 'spectral': {
       const c = cfg.spectral
@@ -404,6 +405,9 @@ export function setFieldBool(cfg: Config, section: SectionID, field: string, val
       break
     case 'naming':
       if (field === 'useVariousArtistsTrackFileTemplate') next.naming.useVariousArtistsTrackFileTemplate = value
+      break
+    case 'descriptions':
+      if (field === 'includeFooter') next.descriptions.includeFooter = value
       break
     case 'workflow':
       if (field === 'confirmBeforeWrites') next.workflow.confirmBeforeWrites = value

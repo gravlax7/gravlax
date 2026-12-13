@@ -95,7 +95,7 @@ export function lintBbcode(src: string): BbcodeIssue[] {
 
 function checkTag(tag: BbTag, issues: BbcodeIssue[]): void {
   const at = { start: tag.start, end: tag.openEnd }
-  if (tag.unclosed && tag.name !== 'n') {
+  if (tag.unclosed) {
     issues.push({
       severity: 'error',
       code: 'unclosed',

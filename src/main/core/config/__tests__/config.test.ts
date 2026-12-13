@@ -199,14 +199,16 @@ describe('config', () => {
     expect(custom.descriptions).toEqual({
       albumTemplate: 'mine',
       releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
-      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: true
     })
 
-    const partial = mergeLoadedConfig({ descriptions: { releaseTemplate: 'rel' } })
+    const partial = mergeLoadedConfig({ descriptions: { releaseTemplate: 'rel', includeFooter: false } })
     expect(partial.descriptions).toEqual({
       albumTemplate: DEFAULT_ALBUM_TEMPLATE,
       releaseTemplate: 'rel',
-      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: false
     })
   })
 
@@ -239,7 +241,8 @@ describe('config', () => {
     expect(resetSection(cfg, 'descriptions').descriptions).toEqual({
       albumTemplate: DEFAULT_ALBUM_TEMPLATE,
       releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
-      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: true
     })
   })
 

@@ -115,4 +115,10 @@ describe('renderBbcode', () => {
       '<a href="https://a.com" target="_blank" rel="noreferrer noopener">see https://b.com</a>'
     )
   })
+
+  it('skips raw tags when finding closing tags and preserves unclosed invalid img tags', () => {
+    expect(codes('[b][plain][/b][/plain]x[/b]')).toEqual([])
+    expect(renderBbcode('[b][plain][/b][/plain]x[/b]')).toBe('<strong>[/b]x</strong>')
+    expect(renderBbcode('[img]not-an-image')).toBe('[img]not-an-image')
+  })
 })

@@ -297,8 +297,17 @@ describe('multi-format upload report', () => {
       state.tags.proposed = { title: 'Album', year: '2022', catNo: 'CAT-9' }
       const custom = await buildUploadSnapshot(state, customCfg, { version: '9.8.7' })
       expect(custom.formats![0]!.releaseDesc).toContain('Release custom 2022 [b]CAT-9[/b]')
-      expect(custom.formats![1]!.releaseDesc).toBe(`TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))`)
-      expect(custom.formats![2]!.releaseDesc).toBe(`TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)`)
+      expect(custom.formats![1]!.releaseDesc).toBe(
+        `TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`
+      )
+      expect(custom.formats![2]!.releaseDesc).toBe(
+        `TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`
+      )
+
+      customCfg.descriptions.includeFooter = false
+      const noFooter = await buildUploadSnapshot(state, customCfg, { version: '9.8.7' })
+      expect(noFooter.formats![1]!.releaseDesc).toBe(`TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))`)
+      expect(noFooter.formats![2]!.releaseDesc).toBe(`TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)`)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

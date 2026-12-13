@@ -67,6 +67,7 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
     albumTemplate: cfg.descriptions.albumTemplate,
     releaseTemplate: cfg.descriptions.releaseTemplate,
     transcodeTemplate: cfg.descriptions.transcodeTemplate,
+    includeFooter: cfg.descriptions.includeFooter,
     useUpcAsCatNo: cfg.workflow.useUpcAsCatNo,
     proposed: {
       artists: proposed.artists,
@@ -158,7 +159,8 @@ export async function buildUploadSnapshot(
   const hybrid = inspection?.hybrid ?? false
   const sourceReleaseDesc = generateReleaseDescription(
     releaseDescriptionInput(s, proposed, trackInputs, options.version),
-    cfg.descriptions.releaseTemplate
+    cfg.descriptions.releaseTemplate,
+    { includeFooter: cfg.descriptions.includeFooter }
   )
 
   const logfileNames =
@@ -203,7 +205,8 @@ export async function buildUploadSnapshot(
         releaseDesc: generateTranscodeDescription(
           option.bitrate as Bitrate,
           options.version,
-          cfg.descriptions.transcodeTemplate
+          cfg.descriptions.transcodeTemplate,
+          { includeFooter: cfg.descriptions.includeFooter }
         ),
         logfileNames: []
       })
@@ -231,7 +234,8 @@ export async function buildUploadSnapshot(
           targetDepth,
           options.version,
           convertedTracks,
-          cfg.descriptions.transcodeTemplate
+          cfg.descriptions.transcodeTemplate,
+          { includeFooter: cfg.descriptions.includeFooter }
         ),
         logfileNames: []
       })

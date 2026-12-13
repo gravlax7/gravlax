@@ -64,7 +64,7 @@ function renderTag(tag: BbTag, inLink: boolean): string {
       const url = (tag.attr ?? tag.raw ?? '').trim()
       return VALID_IMAGE_URL.test(url) && /^https:\/\//i.test(url)
         ? `<img src="${escapeAttr(url)}" alt="" loading="lazy" referrerpolicy="no-referrer">`
-        : escapeText(tag.attr !== undefined ? `[img=${url}]` : `[img]${url}[/img]`)
+        : `${openRaw}${inner}${closeRaw}`
     }
     case 'quote': {
       const name = attr.split('|')[0]?.trim()

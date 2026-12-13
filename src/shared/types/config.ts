@@ -165,6 +165,7 @@ export interface DescriptionsConfig {
   albumTemplate: string
   releaseTemplate: string
   transcodeTemplate: string
+  includeFooter: boolean
 }
 
 export interface SpectralConfig {

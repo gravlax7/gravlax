@@ -60,6 +60,16 @@ describe('generateConversionDescription', () => {
       [],
       '{{ format }} {{ bit_depth }}/{{ sample_rate }} <- {{ source_torrent }}'
     )
-    expect(desc).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(desc).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`)
+
+    const withoutFooter = generateConversionDescription(
+      48000,
+      16,
+      '9.8.7',
+      [],
+      '{{ format }} {{ bit_depth }}/{{ sample_rate }} <- {{ source_torrent }}',
+      { includeFooter: false }
+    )
+    expect(withoutFooter).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}`)
   })
 })

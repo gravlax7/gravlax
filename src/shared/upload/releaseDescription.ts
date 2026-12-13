@@ -109,7 +109,23 @@ export function formatAudioDetails(
         : ''
     lines.push(`${formatTrackTitle(track)} [i](${formatDuration(track.durationSeconds)})[/i]${properties}`)
   }
+  if ((input.tracks ?? []).length > 0) lines.push('')
   return lines.join('\n')
+}
+
+export function gravlaxFooter(version?: string): string {
+  const v = (version ?? '').trim()
+  return v ? `[hr]Uploaded with [b]gravlax[/b] v${v}` : '[hr]Uploaded with [b]gravlax[/b]'
+}
+
+function appendGravlaxFooter(
+  text: string,
+  version: string | undefined,
+  includeFooter: boolean
+): string {
+  if (!includeFooter || /\bgravlax\b/i.test(text)) return text
+  const footer = gravlaxFooter(version)
+  return text ? `${text}\n${footer}` : footer
 }
 
 export const DEFAULT_RELEASE_TEMPLATE = `{{ spectrals }}
@@ -126,8 +142,7 @@ Reported as {{ lossy_report }}.
 {% endif %}
 {% if other_links %}
 [b]More info:[/b] {{ other_links }}
-{% endif %}
-[hr]Uploaded with [b]gravlax[/b] v{{ version }}`
+{% endif %}`
 
 export const RELEASE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'spectrals', description: 'Placeholder replaced by hosted spectrals on submit.' },
@@ -212,20 +227,28 @@ export function buildReleaseDescriptionContext(input: ReleaseTemplateInput): Tem
   }
 }
 
-export function renderReleaseDescription(template: string, input: ReleaseTemplateInput): string {
+export function renderReleaseDescription(
+  template: string,
+  input: ReleaseTemplateInput,
+  options?: { includeFooter?: boolean }
+): string {
   const { nodes } = parseTemplate(template)
-  return renderTemplate(nodes, buildReleaseDescriptionContext(input)).text.trimEnd()
+  const text = renderTemplate(nodes, buildReleaseDescriptionContext(input)).text.trimEnd()
+  return appendGravlaxFooter(text, input.version, options?.includeFooter ?? true)
 }
 
 export function checkReleaseTemplate(
   template: string,
-  samples: readonly ReleaseDescriptionSample[]
+  samples: readonly ReleaseDescriptionSample[],
+  options?: { includeFooter?: boolean }
 ): TemplateCheck {
+  const includeFooter = options?.includeFooter ?? true
   return checkTemplateSamples({
     template,
     schema: RELEASE_TEMPLATE_SCHEMA,
     samples,
     buildContext: (sample) => buildReleaseDescriptionContext(sample.input),
+    formatText: (text, sample) => appendGravlaxFooter(text, sample.input.version, includeFooter),
     extraProblems: (text) =>
       text.includes(SPECTRAL_PLACEHOLDER_BODY)
         ? []
@@ -246,8 +269,7 @@ export const DEFAULT_TRANSCODE_TEMPLATE = `{% if audio_details %}
 {{ audio_details }}
 {% endif %}
 [b]Source:[/b] {{ source_torrent }}
-[b]Transcode process:[/b] {{ transcode_process }}
-[hr]Uploaded with [b]gravlax[/b] v{{ version }}`
+[b]Transcode process:[/b] {{ transcode_process }}`
 
 export const TRANSCODE_TEMPLATE_FIELDS: TemplateField[] = [
   { name: 'source_torrent', description: 'Placeholder replaced by the source FLAC torrent URL on submit.' },
@@ -299,21 +321,26 @@ export function buildTranscodeDescriptionContext(input: TranscodeTemplateInput):
 
 export function renderTranscodeDescription(
   template: string,
-  input: TranscodeTemplateInput
+  input: TranscodeTemplateInput,
+  options?: { includeFooter?: boolean }
 ): string {
   const { nodes } = parseTemplate(template)
-  return renderTemplate(nodes, buildTranscodeDescriptionContext(input)).text.trimEnd()
+  const text = renderTemplate(nodes, buildTranscodeDescriptionContext(input)).text.trimEnd()
+  return appendGravlaxFooter(text, input.version, options?.includeFooter ?? true)
 }
 
 export function checkTranscodeTemplate(
   template: string,
-  samples: readonly TranscodeDescriptionSample[]
+  samples: readonly TranscodeDescriptionSample[],
+  options?: { includeFooter?: boolean }
 ): TemplateCheck {
+  const includeFooter = options?.includeFooter ?? true
   return checkTemplateSamples({
     template,
     schema: TRANSCODE_TEMPLATE_SCHEMA,
     samples,
     buildContext: (sample) => buildTranscodeDescriptionContext(sample.input),
+    formatText: (text, sample) => appendGravlaxFooter(text, sample.input.version, includeFooter),
     extraProblems: (text) =>
       text.includes(SOURCE_TORRENT_PLACEHOLDER)
         ? []
@@ -494,7 +521,8 @@ export function buildReleaseTemplateAiPrompt(currentTemplate: string): string {
     fields: RELEASE_TEMPLATE_FIELDS,
     validationRules: [
       '- Keep {{ spectrals }} in the output so hosted spectral images are inserted at submit time. Do not wrap it in another [hide=…] tag (it already outputs a [hide=Spectrals] block).',
-      '- Wrap optional fields (such as audio_details, bit_depth, sample_rate, mixed_audio, lossy_report, source_url, other_links, year, edition_title, label, catalog, comment, duration, disc_start) in {% if … %}.'
+      '- Wrap optional fields (such as audio_details, bit_depth, sample_rate, mixed_audio, lossy_report, source_url, other_links, year, edition_title, label, catalog, comment, duration, disc_start) in {% if … %}.',
+      '- Do not add an "Uploaded with gravlax" footer unless asked; Gravlax appends it automatically when enabled.'
     ],
     currentTemplate
   })
@@ -508,7 +536,8 @@ export function buildTranscodeTemplateAiPrompt(currentTemplate: string): string 
     fields: TRANSCODE_TEMPLATE_FIELDS,
     validationRules: [
       '- Keep {{ source_torrent }} in the output so the uploaded FLAC torrent URL is inserted at submit time. Print it directly (not inside [url=…]), because the placeholder text before submit is italicized.',
-      '- Wrap optional fields (such as audio_details, bitrate, bit_depth, sample_rate, mixed_audio, duration) in {% if … %}; MP3 transcodes leave audio_details and tracks empty.'
+      '- Wrap optional fields (such as audio_details, bitrate, bit_depth, sample_rate, mixed_audio, duration) in {% if … %}; MP3 transcodes leave audio_details and tracks empty.',
+      '- Do not add an "Uploaded with gravlax" footer unless asked; Gravlax appends it automatically when enabled.'
     ],
     currentTemplate
   })

@@ -351,7 +351,7 @@ export function DescriptionTemplateHelp(props: {
       <Show when={open()}>
         <Switch>
           <Match when={tab() === 'fields'}>
-            <div class="flex flex-col py-1" role="list">
+            <div class="flex flex-col py-1">
               <div
                 class="grid grid-cols-[160px_minmax(0,1.4fr)_minmax(0,1fr)] gap-4 items-center min-h-7 px-4 text-fg-muted text-xs"
                 aria-hidden="true"
@@ -360,7 +360,9 @@ export function DescriptionTemplateHelp(props: {
                 <span>Meaning</span>
                 <span>On {props.sampleName}</span>
               </div>
-              <For each={primaryFields()}>{renderFieldRow}</For>
+              <div class="flex flex-col" role="list">
+                <For each={primaryFields()}>{renderFieldRow}</For>
+              </div>
               <Show when={trackFields().length > 0}>
                 <div class="flex items-baseline gap-2 mt-2 pt-3 px-4 pb-1 border-t border-border text-fg-secondary text-xs font-semibold tracking-[0.04em] uppercase">
                   <span>Track</span>
@@ -370,7 +372,9 @@ export function DescriptionTemplateHelp(props: {
                       : 'inside {% for track in tracks %}'}
                   </span>
                 </div>
-                <For each={trackFields()}>{renderFieldRow}</For>
+                <div class="flex flex-col" role="list">
+                  <For each={trackFields()}>{renderFieldRow}</For>
+                </div>
               </Show>
             </div>
           </Match>

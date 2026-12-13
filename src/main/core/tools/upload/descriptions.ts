@@ -3,7 +3,6 @@ import {
   renderReleaseDescription,
   type ReleaseTemplateInput
 } from '@shared/upload/releaseDescription'
-import { SPECTRAL_PLACEHOLDER } from '@shared/upload/spectralDescription'
 
 export { SPECTRAL_PLACEHOLDER, substituteSpectralBbcode } from '@shared/upload/spectralDescription'
 export {
@@ -13,15 +12,6 @@ export {
 } from '@shared/upload/releaseDescription'
 
 export type ReleaseDescInput = ReleaseTemplateInput
-
-/**
- * Stands in for the spectral BBCode until submit, when the images are actually
- * hosted. `substituteSpectralBbcode` swaps it for the real thing, so this exact
- * string has to survive round-tripping through the release description field.
- */
-export function spectralsPlaceholderBbcode(): string {
-  return SPECTRAL_PLACEHOLDER
-}
 
 export interface SpectralBbcodeEntry {
   filename: string
@@ -52,7 +42,8 @@ export function wrapTranscodeLossyComment(sourceUrl: string, comment: string): s
 
 export function generateReleaseDescription(
   input: ReleaseDescInput,
-  template: string = DEFAULT_RELEASE_TEMPLATE
+  template: string = DEFAULT_RELEASE_TEMPLATE,
+  options?: { includeFooter?: boolean }
 ): string {
-  return renderReleaseDescription(template, input)
+  return renderReleaseDescription(template, input, options)
 }

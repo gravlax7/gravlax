@@ -102,16 +102,21 @@ export async function transcodeFolder(
 export function generateTranscodeDescription(
   bitrate: Bitrate,
   version: string,
-  template: string = DEFAULT_TRANSCODE_TEMPLATE
+  template: string = DEFAULT_TRANSCODE_TEMPLATE,
+  options?: { includeFooter?: boolean }
 ): string {
   const lameCommand = LAME_COMMAND_MAP[bitrate].join(' ')
-  return renderTranscodeDescription(template, {
-    format: 'MP3',
-    encoding: trackerEncoding(bitrate),
-    bitrate,
-    transcodeProcess: `[code]flac -Vdsc -- input.flac | lame -S ${lameCommand} --ignore-tag-errors - output.mp3[/code]`,
-    version
-  })
+  return renderTranscodeDescription(
+    template,
+    {
+      format: 'MP3',
+      encoding: trackerEncoding(bitrate),
+      bitrate,
+      transcodeProcess: `[code]flac -Vdsc -- input.flac | lame -S ${lameCommand} --ignore-tag-errors - output.mp3[/code]`,
+      version
+    },
+    options
+  )
 }
 
 async function collectTranscodeItems(path: string, newPath: string): Promise<TranscodeItem[]> {

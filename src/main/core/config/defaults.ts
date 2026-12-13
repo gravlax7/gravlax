@@ -72,7 +72,8 @@ export function defaultConfig(): Config {
     descriptions: {
       albumTemplate: DEFAULT_ALBUM_TEMPLATE,
       releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
-      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: true
     },
     spectral: {
       imageHost: '',

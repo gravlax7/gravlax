@@ -253,7 +253,8 @@ const configInput: z.ZodType<Config> = z.object({
   descriptions: z.object({
     albumTemplate: z.string(),
     releaseTemplate: z.string(),
-    transcodeTemplate: z.string()
+    transcodeTemplate: z.string(),
+    includeFooter: z.boolean()
   }),
   spectral: z.object({
     imageHost: z.string(),

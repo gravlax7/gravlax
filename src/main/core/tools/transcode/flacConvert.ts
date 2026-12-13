@@ -117,7 +117,8 @@ export function generateConversionDescription(
   bitDepth: BitDepth = 16,
   version: string,
   tracks: TrackDescInput[] = [],
-  template: string = DEFAULT_TRANSCODE_TEMPLATE
+  template: string = DEFAULT_TRANSCODE_TEMPLATE,
+  options?: { includeFooter?: boolean }
 ): string {
   const depthArgs = SOX_DEPTH_ARGS[bitDepth].join(' ')
   const rates = tracks.map((track) => track.sampleRate ?? 0).filter((rate) => rate > 0)
@@ -129,16 +130,20 @@ export function generateConversionDescription(
   const transcodeProcess = sampleRate === null
     ? `SoX processes 24-bit tracks with ${depthArgs} and dither. For those tracks, it resamples rates in the 44.1 kHz family to 44.1 kHz and rates in the 48 kHz family to 48 kHz. Other rates stay unchanged. Existing 16-bit FLAC tracks are copied unchanged.`
     : `[code]sox input.flac ${depthArgs} output.flac rate -v -L ${sampleRate} dither[/code]`
-  return renderTranscodeDescription(template, {
-    format: 'FLAC',
-    encoding: highestDepth === 24 ? '24bit Lossless' : 'Lossless',
-    bitDepth: highestDepth,
-    sampleRate: highestRate,
-    hybrid,
-    tracks,
-    transcodeProcess,
-    version
-  })
+  return renderTranscodeDescription(
+    template,
+    {
+      format: 'FLAC',
+      encoding: highestDepth === 24 ? '24bit Lossless' : 'Lossless',
+      bitDepth: highestDepth,
+      sampleRate: highestRate,
+      hybrid,
+      tracks,
+      transcodeProcess,
+      version
+    },
+    options
+  )
 }
 
 async function collectConvertItems(

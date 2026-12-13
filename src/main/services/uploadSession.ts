@@ -295,15 +295,16 @@ export class UploadSession {
 
   /** The open upload as description template samples, once it has tags. */
   async descriptionSample(): Promise<CurrentDescriptionSamples | null> {
-    const release = this.state.tags.proposed ?? this.state.tags.current
-    if (!this.state.draft.workspacePath || !release?.tracks?.length) return null
-    const { tracks, metadata } = await albumDescriptionInput(this.state, release)
+    const state = this.state
+    const release = state.tags.proposed ?? state.tags.current
+    if (!state.draft.workspacePath || !release?.tracks?.length) return null
+    const { tracks, metadata } = await albumDescriptionInput(state, release)
     return {
       album: { id: 'current', name: 'Current upload', tracks, metadata },
       release: {
         id: 'current',
         name: 'Current upload',
-        input: releaseDescriptionInput(this.state, release, tracks, this.deps.appVersion)
+        input: releaseDescriptionInput(state, release, tracks, this.deps.appVersion)
       }
     }
   }
@@ -737,6 +738,7 @@ export class UploadSession {
           next.transcode.inspection?.encoding,
           next.fileChecks?.audio?.highestBitDepth
         ),
+        audio: next.fileChecks?.audio,
         writeTags: !isKeepExistingSelection(next.metadata.selected)
       })
       next = {

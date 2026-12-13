@@ -173,5 +173,6 @@ describe('renderTemplate', () => {
   it('ignores prototype properties when resolving fields', () => {
     expect(render('{{ constructor }}|{{ toString }}', { album: 'Demo' })).toBe('|')
     expect(render('{% for t in tracks %}{{ t.constructor }}{% endfor %}', { tracks: [{ title: 'A' }] })).toBe('')
+    expect(parseTemplate('{% for x in toString %}{{ x.a }}{% endfor %}', FIELDS).errors.length).toBeGreaterThan(0)
   })
 })

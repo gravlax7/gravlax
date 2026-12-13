@@ -59,7 +59,10 @@ export function TemplateEditor(props: {
     selEnd = selStart
   ): void => {
     input.focus()
-    input.setRangeText(text, start, end, 'end')
+    input.setSelectionRange(start, end)
+    if (!document.execCommand('insertText', false, text)) {
+      input.setRangeText(text, start, end, 'end')
+    }
     input.setSelectionRange(selStart, selEnd)
     props.onInput(input.value)
     sync()

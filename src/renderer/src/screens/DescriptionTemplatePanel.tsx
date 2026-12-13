@@ -20,7 +20,7 @@ import {
   type DescriptionTemplateKind
 } from '@shared/upload/releaseDescription'
 import type { SampleCheck, TemplateCheck, TemplateProblem } from '@shared/upload/templateCheck'
-import { Button, Icon, ariaBool } from '../ui'
+import { Button, Icon, Toggle, ariaBool } from '../ui'
 import { TemplateEditor, type TemplateEditorApi } from '../components/TemplateEditor'
 import { DescriptionTemplateHelp } from './DescriptionTemplateHelp'
 
@@ -31,7 +31,7 @@ const TEMPLATE_KINDS: Array<{
   label: string
   editorLabel: string
   hint: string
-  field: keyof DescriptionsConfig
+  field: 'albumTemplate' | 'releaseTemplate' | 'transcodeTemplate'
   defaultValue: string
 }> = [
   {
@@ -147,10 +147,21 @@ export function DescriptionTemplatePanel(props: {
   const albumSamples = createMemo(() => [...(current() ? [current()!.album] : []), ...DESCRIPTION_SAMPLES])
   const releaseSamples = createMemo(() => [...(current() ? [current()!.release] : []), ...RELEASE_DESCRIPTION_SAMPLES])
 
+  const albumTemplate = createMemo(() => checked().albumTemplate)
+  const releaseTemplate = createMemo(() => checked().releaseTemplate)
+  const transcodeTemplate = createMemo(() => checked().transcodeTemplate)
+  const includeFooter = createMemo(() => checked().includeFooter)
+
   const checks = {
-    album: createMemo(() => checkAlbumTemplate(checked().albumTemplate, albumSamples())),
-    release: createMemo(() => checkReleaseTemplate(checked().releaseTemplate, releaseSamples())),
-    transcode: createMemo(() => checkTranscodeTemplate(checked().transcodeTemplate, TRANSCODE_DESCRIPTION_SAMPLES))
+    album: createMemo(() => checkAlbumTemplate(albumTemplate(), albumSamples())),
+    release: createMemo(() =>
+      checkReleaseTemplate(releaseTemplate(), releaseSamples(), { includeFooter: includeFooter() })
+    ),
+    transcode: createMemo(() =>
+      checkTranscodeTemplate(transcodeTemplate(), TRANSCODE_DESCRIPTION_SAMPLES, {
+        includeFooter: includeFooter()
+      })
+    )
   }
 
   const check = (): TemplateCheck => checks[kind()]()
@@ -242,6 +253,7 @@ export function DescriptionTemplatePanel(props: {
                   {item.label}
                   <Show when={dotStatus() !== 'ok'}>
                     <span
+                      role="img"
                       class={['size-[7px] rounded-full bg-current', statusColor(dotStatus())]}
                       aria-label={`has ${dotStatus()}s`}
                     />
@@ -325,6 +337,7 @@ export function DescriptionTemplatePanel(props: {
                   {sample.name}
                   <Show when={sampleStatus(sample) !== 'ok'}>
                     <span
+                      role="img"
                       class={['size-[7px] rounded-full bg-current', statusColor(sampleStatus(sample))]}
                       aria-label={`has ${sampleStatus(sample)}s`}
                     />
@@ -351,6 +364,20 @@ export function DescriptionTemplatePanel(props: {
         onInsert={(text) => editor?.insert(text)}
         onWrap={(before, after, options) => editor?.wrap(before, after, options)}
       />
+
+      <div class="flex items-center justify-between gap-4 px-4 py-3 border border-border rounded-md bg-raised">
+        <div class="flex flex-col gap-0.5 min-w-0">
+          <span class="text-sm font-medium text-fg">Include &ldquo;Uploaded with gravlax&rdquo; footer</span>
+          <span class="text-xs text-fg-secondary">
+            Appends the Gravlax version line to release and transcode descriptions. Helps spot new uploads and catch bugs.
+          </span>
+        </div>
+        <Toggle
+          on={props.value.includeFooter}
+          onChange={(on) => props.onChange({ ...props.value, includeFooter: on })}
+          label="Include Uploaded with gravlax footer"
+        />
+      </div>
     </div>
   )
 }

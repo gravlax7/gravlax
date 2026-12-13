@@ -6,6 +6,8 @@ import {
   isMultiDisc,
   nextRenameFlagsForPathLimits,
   previewReleaseFolderTemplate,
+  projectDownconvertFolderName,
+  projectMp3FolderName,
   releaseFolderTemplateWarnings,
   validateReleaseFolderTemplate,
   validateTrackFileTemplate,
@@ -168,7 +170,7 @@ describe('buildFilesRenamePlan', () => {
     expect(
       buildFolderPlan(
         { artists: [{ name: 'A' }], title: 'Album', groupYear: '2018-09-21', tracks: [{ title: 'Song' }] },
-        '{artists} - {title} ({groupYear})'
+        '{artists} - {title} ({year})'
       ).folderName
     ).toBe('A - Album (2018)')
   })
@@ -327,15 +329,15 @@ describe('buildFilesRenamePlan', () => {
     expect(plan.errors).toEqual([])
   })
 
-  it('renders raw UPC and prefers CatNo in the fallback field', () => {
+  it('prefers CatNo and falls back to UPC in catNoOrUpc', () => {
     const release = { title: 'Album', label: 'Label', catNo: 'CAT-001', upc: '123456789' }
 
-    expect(buildFolderPlan(release, '{title} [{upc}]').folderName).toBe(
-      'Album [123456789]'
-    )
     expect(
       buildFolderPlan(release, '{title} {{{label}, {catNoOrUpc}}}').folderName
     ).toBe('Album {Label, CAT-001}')
+    expect(
+      buildFolderPlan({ title: 'Album', upc: '123456789' }, '{title} [{catNoOrUpc}]').folderName
+    ).toBe('Album [123456789]')
   })
 
   it('plans sidecars and one editable folder path with their tracks', () => {
@@ -585,19 +587,16 @@ describe('buildFilesRenamePlan', () => {
     expect(plan.errors).toEqual([])
   })
 
-  it('renders all 14 folder template fields', () => {
+  it('renders all standard folder template fields', () => {
     const plan = buildFilesRenamePlan({
       release: {
         artists: [{ name: 'Boards of Canada', role: 'main' }],
         albumArtist: 'BoC',
         title: 'Geogaddi',
         year: '2013-10-21',
-        groupYear: '2002-02-18',
         editionTitle: 'Reissue',
         label: 'Warp',
-        catNo: 'WARPLP101R',
-        upc: '0801061010119',
-        releaseType: 'Album'
+        catNo: 'WARPLP101R'
       },
       files: {
         original: {},
@@ -614,14 +613,14 @@ describe('buildFilesRenamePlan', () => {
       naming: {
         ...naming,
         releaseFolderTemplate:
-          '{artists}, {albumArtist}, {title}, {year}, {groupYear}, {editionTitle}, {label}, {catNo}, {upc}, {catNoOrUpc}, {source}, {format}, {encoding}, {releaseType}'
+          '{artists}, {albumArtist}, {title}, {year}, {editionTitle}, {label}, {catNo}, {catNoOrUpc}, {source}, {format}'
       },
       sourceMedia: 'WEB',
       encoding: '24bit Lossless'
     })
 
     expect(plan.folderName).toBe(
-      'Boards of Canada, BoC, Geogaddi, 2013, 2002, Reissue, Warp, WARPLP101R, 0801061010119, WARPLP101R, WEB, 24bit FLAC, 24bit Lossless, Album'
+      'Boards of Canada, BoC, Geogaddi, 2013, Reissue, Warp, WARPLP101R, WARPLP101R, WEB, 24bit FLAC'
     )
     expect(plan.errors).toEqual([])
   })
@@ -640,6 +639,35 @@ describe('buildFilesRenamePlan', () => {
         '{title} ({editionTitle} - ) [{editionTitle} / ]'
       ).folderName
     ).toBe('Album')
+  })
+  it('keeps legacy folder template fields supported', () => {
+    const template = '{groupYear} {upc} {encoding} {releaseType}'
+    expect(validateReleaseFolderTemplate(template)).toEqual([])
+    const plan = buildFilesRenamePlan({
+      release: {
+        title: 'Geogaddi',
+        groupYear: '2002',
+        upc: '0801061010126',
+        releaseType: 'Album'
+      },
+      files: {
+        original: {},
+        apply: {
+          phase: 'idle',
+          onDiskModified: false,
+          stripEmbeddedCoverArt: true,
+          renameReleaseFolder: true,
+          renameTrackFiles: true,
+          currentFolderName: 'old',
+          files: []
+        }
+      },
+      naming: { ...naming, releaseFolderTemplate: template },
+      sourceMedia: 'WEB',
+      encoding: '24bit Lossless'
+    })
+    expect(plan.errors).toEqual([])
+    expect(plan.folderName).toBe('2002 0801061010126 24bit Lossless Album')
   })
 })
 
@@ -663,6 +691,56 @@ describe('previewReleaseFolderTemplate', () => {
       errors: [],
       warnings: []
     })
+  })
+
+  it('renders {hiRes} on 24-bit only and keeps {format} as FLAC when {hiRes} is used', () => {
+    expect(
+      previewReleaseFolderTemplate('{artists} - {title} ({year}) [{source}-{format}] [{hiRes}]')
+    ).toEqual({
+      flac16: 'Boards of Canada - Geogaddi (2013) [WEB-FLAC]',
+      flac24: 'Boards of Canada - Geogaddi (2013) [WEB-FLAC] [24-96]',
+      mp3V0: 'Boards of Canada - Geogaddi (2013) [WEB-MP3 V0]',
+      errors: [],
+      warnings: []
+    })
+
+    const base = {
+      release: { artists: [{ name: 'Artist' }], title: 'Album', year: '2024' },
+      files: {
+        original: {},
+        apply: {
+          phase: 'idle' as const,
+          onDiskModified: false,
+          stripEmbeddedCoverArt: true,
+          renameReleaseFolder: true,
+          renameTrackFiles: true,
+          currentFolderName: 'old',
+          files: []
+        }
+      },
+      naming: {
+        ...naming,
+        releaseFolderTemplate: '{artists} - {title} ({year}) [{source}-{format}] [{hiRes}]'
+      },
+      sourceMedia: 'WEB' as const,
+      encoding: '24bit Lossless' as const
+    }
+
+    expect(
+      buildFilesRenamePlan({
+        ...base,
+        audio: { highestBitDepth: 24, highestSampleRate: 44100, mixedSampleRate: false }
+      }).folderName
+    ).toBe('Artist - Album (2024) [WEB-FLAC] [24-44.1]')
+
+    const mixed = buildFilesRenamePlan({
+      ...base,
+      audio: { highestBitDepth: 24, highestSampleRate: 96000, mixedSampleRate: true }
+    }).folderName
+    expect(mixed).toBe('Artist - Album (2024) [WEB-FLAC] [24bit]')
+    expect(projectDownconvertFolderName(mixed, 16, null)).toBe('Artist - Album (2024) [WEB-FLAC]')
+    expect(projectDownconvertFolderName(mixed, 24, 48)).toBe('Artist - Album (2024) [WEB-FLAC] [24-48]')
+    expect(projectMp3FolderName(mixed, 'V0')).toBe('Artist - Album (2024) [WEB-MP3 V0]')
   })
 
   it('includes double-brace warnings alongside rendered previews', () => {

@@ -5,7 +5,6 @@ import {
   generateReleaseDescription,
   generateSourceLinks,
   makeSpectralBbcode,
-  spectralsPlaceholderBbcode,
   substituteSourceTorrentUrl,
   substituteSpectralBbcode,
   wrapTranscodeLossyComment
@@ -20,7 +19,7 @@ describe('generateReleaseDescription', () => {
       metadataUrls: ['https://musicbrainz.org/release/abc', 'https://www.discogs.com/release/1'],
       version: '0.1.0'
     })
-    expect(desc.startsWith(spectralsPlaceholderBbcode())).toBe(true)
+    expect(desc.startsWith(SPECTRAL_PLACEHOLDER)).toBe(true)
     expect(desc).toContain('[b]16 bit [color=#2E86C1]44.1[/color] kHz[/b]')
     expect(desc).toContain('[b]More info:[/b] [url=https://www.discogs.com/release/1]Discogs[/url]')
     expect(desc).toContain('[b]More info:[/b] [url=https://musicbrainz.org/release/abc]MusicBrainz[/url]')
@@ -79,7 +78,9 @@ describe('generateReleaseDescription', () => {
       },
       '{{ spectrals }}\n{{ year }} | {{ edition_title }} | {{ label }} | {{ catalog }} | {{ comment }}'
     )
-    expect(desc).toBe(`${SPECTRAL_PLACEHOLDER}2022 | Deluxe | Northlight | NL-1 | 24-bit WEB`)
+    expect(desc).toBe(
+      `${SPECTRAL_PLACEHOLDER}2022 | Deluxe | Northlight | NL-1 | 24-bit WEB\n[hr]Uploaded with [b]gravlax[/b] v0.7.3`
+    )
   })
 })
 
