@@ -50,6 +50,7 @@ export async function convertFolder(
   options: {
     bitDepth?: BitDepth
     sampleRate?: number | null
+    outputFolderName?: string
     essentialOnly?: boolean
     concurrency?: number
     signal?: AbortSignal
@@ -59,7 +60,9 @@ export async function convertFolder(
 ): Promise<ConvertFolderResult> {
   const bitDepth = options.bitDepth ?? 16
   const sampleRate = options.sampleRate ?? null
-  const newPath = buildDownconvertOutputPath(path, bitDepth, sampleRate)
+  const newPath = options.outputFolderName
+    ? join(dirname(path), options.outputFolderName)
+    : buildDownconvertOutputPath(path, bitDepth, sampleRate)
 
   const { items, sources } = await collectConvertItems(path, newPath, sampleRate)
   const convertSrcs = new Set(items.map((item) => item.src))

@@ -88,6 +88,18 @@ describe('IPC argument contract', () => {
     expect(() => parseIpcArguments('upload:setRenameTrackFiles', ['false'])).toThrow()
   })
 
+  it('validates transcode folder name overrides', () => {
+    expect(parseIpcArguments('upload:setTranscodeFolderNameOverride', ['transcode-V0', 'Custom V0'])).toEqual([
+      'transcode-V0',
+      'Custom V0'
+    ])
+    expect(parseIpcArguments('upload:setTranscodeFolderNameOverride', ['transcode-V0', undefined])).toEqual([
+      'transcode-V0',
+      undefined
+    ])
+    expect(() => parseIpcArguments('upload:setTranscodeFolderNameOverride', ['', 'Custom'])).toThrow()
+  })
+
   it('accepts clipboard text and rejects an empty value', () => {
     expect(parseIpcArguments('clipboard:writeText', ['/downloads/music'])).toEqual([
       '/downloads/music'

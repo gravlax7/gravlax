@@ -42,6 +42,7 @@ export async function transcodeFolder(
   path: string,
   bitrate: Bitrate,
   options: {
+    outputFolderName?: string
     essentialOnly?: boolean
     concurrency?: number
     signal?: AbortSignal
@@ -49,7 +50,9 @@ export async function transcodeFolder(
     tools?: ToolResolver
   } = {}
 ): Promise<TranscodeFolderResult> {
-  const newPath = buildMp3OutputPath(path, bitrate)
+  const newPath = options.outputFolderName
+    ? join(dirname(path), options.outputFolderName)
+    : buildMp3OutputPath(path, bitrate)
   const items = await collectTranscodeItems(path, newPath)
 
   const outputState = await inspectOutputFolder(

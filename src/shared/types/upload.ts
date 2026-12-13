@@ -321,6 +321,7 @@ export interface TranscodeSnapshot {
   phase?: TranscodePhase
   inspection?: TranscodeInspection
   selectedOptionIds?: string[]
+  folderNameOverrides?: Record<string, string>
   essentialOnly?: boolean
   jobs?: TranscodeJobResult[]
   error?: string

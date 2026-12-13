@@ -1,3 +1,6 @@
+import { mkdtemp, mkdir, readdir, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { defaultConfig } from '@main/core/config/defaults'
 import {
@@ -591,5 +594,147 @@ describe('UploadSession', () => {
 
     expect(session.getState().upload.formats).toEqual([])
     expect(session.getState().upload.seededFrom).toBe('')
+  })
+
+  it('sets, resets, and validates transcode folder name overrides before advancing', async () => {
+    const session = newSession()
+    const runtime = runtimeOf(session)
+    const state = setSourceMedia(selectSourcePath(newState(), '/source'), 'WEB')
+    state.fileChecks.structure.ready = true
+    state.fileChecks.integrity = {
+      status: 'passed',
+      checkedCount: 1,
+      failures: [],
+      repairedPaths: [],
+      repairErrors: []
+    }
+    state.draft.workspacePath = '/workspace/Album [24-96 FLAC]'
+    state.files.apply.currentFolderName = 'Album [24-96 FLAC]'
+    state.files.apply.files = [{ id: 'track-1', currentPath: '01. Track.flac' }]
+    state.metadata.selected = { provider: 'manual' }
+    state.tags.proposed = { title: 'Album', artists: [{ name: 'Artist', role: 'main' }] }
+    state.transcode = {
+      ...completedAlternateFormats(),
+      phase: 'ready',
+      jobs: []
+    }
+    state.currentStep = stepIndex('transcode') ?? 4
+    runtime.apply(state)
+
+    session.setTranscodeFolderNameOverride('transcode-V0', 'Album [Custom V0]')
+    expect(session.getState().transcode.folderNameOverrides).toEqual({
+      'transcode-V0': 'Album [Custom V0]'
+    })
+
+    // Resetting to default clears the override.
+    session.setTranscodeFolderNameOverride('transcode-V0')
+    expect(session.getState().transcode.folderNameOverrides).toBeUndefined()
+
+    // Invalid override blocks advancing to Upload.
+    session.setTranscodeFolderNameOverride('transcode-V0', 'Album [24-96 FLAC]')
+    const blocked = await session.setCurrentStep(stepIndex('upload') ?? 5)
+    expect(blocked).toEqual({
+      ok: false,
+      error: 'Folder name matches the source release folder.'
+    })
+  })
+
+  it('flags mismatched transcode job outputPath in validatePreparedUploadFormats', () => {
+    const state = integrityReadyState()
+    state.transcode = {
+      ...completedAlternateFormats(),
+      folderNameOverrides: { 'transcode-V0': 'Album [Custom V0]' }
+    }
+    state.upload.formats = [
+      {
+        id: 'source',
+        label: 'FLAC 24bit Lossless',
+        folderPath: '/workspace/Album',
+        format: 'FLAC',
+        bitrate: '24bit Lossless',
+        otherBitrate: '',
+        vbr: false,
+        releaseDesc: '',
+        logfileNames: []
+      },
+      {
+        id: 'downconvert-16-48000',
+        label: '16bit 48.0 kHz',
+        folderPath: '/workspace/Album [FLAC]',
+        format: 'FLAC',
+        bitrate: 'Lossless',
+        otherBitrate: '',
+        vbr: false,
+        releaseDesc: '',
+        logfileNames: []
+      },
+      {
+        id: 'transcode-V0',
+        label: 'MP3 V0',
+        folderPath: '/workspace/Album [MP3 V0]',
+        format: 'MP3',
+        bitrate: 'V0 (VBR)',
+        otherBitrate: '',
+        vbr: true,
+        releaseDesc: '',
+        logfileNames: []
+      }
+    ]
+    expect(validatePreparedUploadFormats(state)).toBe(
+      'Prepare every selected format before uploading: MP3 V0.'
+    )
+  })
+
+  it('renames already-prepared transcode folders in place when edited', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'gravlax-transcode-rename-'))
+    try {
+      const workspacePath = join(root, 'Album [24-96 FLAC]')
+      const flacOut = join(root, 'Album [FLAC]')
+      const v0Out = join(root, 'Album [MP3 V0]')
+      await mkdir(workspacePath, { recursive: true })
+      await mkdir(flacOut, { recursive: true })
+      await mkdir(v0Out, { recursive: true })
+      await writeFile(join(flacOut, '01.flac'), 'flac-data')
+      await writeFile(join(v0Out, '01.mp3'), 'mp3-data')
+
+      const session = newSession()
+      const runtime = runtimeOf(session)
+      const state = setSourceMedia(selectSourcePath(newState(), '/source'), 'WEB')
+      state.fileChecks.integrity = {
+        status: 'passed',
+        checkedCount: 1,
+        failures: [],
+        repairedPaths: [],
+        repairErrors: []
+      }
+      state.draft.workspacePath = workspacePath
+      state.files.apply.currentFolderName = 'Album [24-96 FLAC]'
+      state.files.apply.files = [{ id: 'track-1', currentPath: '01.flac' }]
+      state.transcode = {
+        ...completedAlternateFormats(),
+        jobs: [
+          { optionId: 'downconvert-16-48000', status: 'succeeded', outputPath: flacOut },
+          { optionId: 'transcode-V0', status: 'succeeded', outputPath: v0Out }
+        ]
+      }
+      state.currentStep = stepIndex('transcode') ?? 4
+      runtime.apply(state)
+
+      // Swap the two prepared folder names to verify two-phase staging avoids collisions.
+      session.setTranscodeFolderNameOverride('downconvert-16-48000', 'Album [MP3 V0]')
+      session.setTranscodeFolderNameOverride('transcode-V0', 'Album [FLAC]')
+
+      await session.runTranscode({ quiet: true })
+
+      expect(session.getState().transcode.phase).toBe('done')
+      expect(session.getState().transcode.jobs).toEqual([
+        { optionId: 'downconvert-16-48000', status: 'succeeded', outputPath: v0Out },
+        { optionId: 'transcode-V0', status: 'succeeded', outputPath: flacOut }
+      ])
+      expect(await readdir(v0Out)).toEqual(['01.flac'])
+      expect(await readdir(flacOut)).toEqual(['01.mp3'])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
   })
 })

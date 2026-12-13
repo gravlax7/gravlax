@@ -29,6 +29,7 @@ export function setTranscodePhase(s: State, phase: TranscodePhase, error = ''): 
 export function setTranscodeInspection(s: State, inspection: TranscodeInspection): State {
   const available = new Set(inspection.options.map((o) => o.id))
   const selected = (s.transcode.selectedOptionIds ?? []).filter((id) => available.has(id))
+  const folderNameOverrides = filterOverrides(s.transcode.folderNameOverrides, available)
   return {
     ...s,
     transcode: {
@@ -36,6 +37,7 @@ export function setTranscodeInspection(s: State, inspection: TranscodeInspection
       phase: 'ready',
       inspection,
       selectedOptionIds: selected,
+      folderNameOverrides,
       jobs: [],
       error: undefined
     }
@@ -49,6 +51,28 @@ export function setTranscodeSelection(s: State, optionIds: string[]): State {
     transcode: {
       ...s.transcode,
       selectedOptionIds: optionIds.filter((id) => available.has(id))
+    }
+  }
+}
+
+export function setTranscodeFolderNameOverride(
+  s: State,
+  optionId: string,
+  value?: string
+): State {
+  const option = s.transcode.inspection?.options.find((o) => o.id === optionId)
+  if (!option) return s
+  const next = { ...(s.transcode.folderNameOverrides ?? {}) }
+  if (!value || value.trim() === option.outputFolderName) {
+    delete next[optionId]
+  } else {
+    next[optionId] = value
+  }
+  return {
+    ...s,
+    transcode: {
+      ...s.transcode,
+      folderNameOverrides: Object.keys(next).length > 0 ? next : undefined
     }
   }
 }
@@ -88,6 +112,9 @@ export function restoreTranscode(snapshot: TranscodeSnapshot | undefined): Trans
   if (phase === 'inspecting' || phase === 'running') {
     phase = snapshot.inspection ? 'ready' : 'idle'
   }
+  const available = snapshot.inspection
+    ? new Set(snapshot.inspection.options.map((o) => o.id))
+    : undefined
   return {
     phase,
     inspection: snapshot.inspection
@@ -98,8 +125,23 @@ export function restoreTranscode(snapshot: TranscodeSnapshot | undefined): Trans
         }
       : undefined,
     selectedOptionIds: [...(snapshot.selectedOptionIds ?? [])],
+    folderNameOverrides: filterOverrides(snapshot.folderNameOverrides, available),
     essentialOnly: snapshot.essentialOnly ?? true,
     jobs: (snapshot.jobs ?? []).map((j) => ({ ...j })),
     error: snapshot.error
   }
+}
+
+function filterOverrides(
+  overrides: Record<string, string> | undefined,
+  available?: Set<string>
+): Record<string, string> | undefined {
+  if (!overrides) return undefined
+  const filtered: Record<string, string> = {}
+  for (const [id, value] of Object.entries(overrides)) {
+    if (!value) continue
+    if (available && !available.has(id)) continue
+    filtered[id] = value
+  }
+  return Object.keys(filtered).length > 0 ? filtered : undefined
 }

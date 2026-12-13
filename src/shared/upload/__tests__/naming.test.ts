@@ -2,14 +2,16 @@ import { describe, expect, it } from 'vitest'
 import {
   buildFilesRenamePlan,
   effectiveSourceEncoding,
+  effectiveTranscodeFolderName,
   isMultiDisc,
   nextRenameFlagsForPathLimits,
   previewReleaseFolderTemplate,
   releaseFolderTemplateWarnings,
   validateReleaseFolderTemplate,
-  validateTrackFileTemplate
+  validateTrackFileTemplate,
+  validateTranscodeFolderNames
 } from '../naming'
-import type { Release } from '../../types/upload'
+import type { Release, TranscodeOption } from '../../types/upload'
 
 const naming = {
   albumDescriptionTemplateId: 'x',
@@ -941,5 +943,111 @@ describe('isMultiDisc', () => {
     expect(isMultiDisc(['1/1'])).toBe(false)
     expect(isMultiDisc(['01', ''])).toBe(false)
     expect(isMultiDisc([undefined, ''])).toBe(false)
+  })
+})
+
+describe('transcode folder naming', () => {
+  const options: TranscodeOption[] = [
+    {
+      id: 'downconvert-16-44100',
+      name: '16bit 44.1 kHz',
+      action: 'downconvert',
+      targetBitDepth: 16,
+      targetSampleRate: 44100,
+      outputFolderName: 'Artist - Album [FLAC]'
+    },
+    {
+      id: 'transcode-V0',
+      name: 'MP3 V0',
+      action: 'transcode',
+      bitrate: 'V0',
+      outputFolderName: 'Artist - Album [MP3 V0]'
+    },
+    {
+      id: 'transcode-320',
+      name: 'MP3 320',
+      action: 'transcode',
+      bitrate: '320',
+      outputFolderName: 'Artist - Album [MP3 320]'
+    }
+  ]
+
+  it('uses the default folder name unless overridden and trims manual overrides', () => {
+    expect(effectiveTranscodeFolderName(options[1]!)).toBe('Artist - Album [MP3 V0]')
+    expect(
+      effectiveTranscodeFolderName(options[1]!, { 'transcode-V0': '  Custom V0  ' })
+    ).toBe('Custom V0')
+  })
+
+  it('validates characters, source collisions, cross-option collisions, and path limits', () => {
+    expect(
+      validateTranscodeFolderNames({
+        sourceFolderName: 'Artist - Album [24-96 FLAC]',
+        options,
+        selectedOptionIds: ['transcode-V0'],
+        overrides: { 'transcode-V0': 'Bad:Name' },
+        payloadRelativePaths: ['01. Track.flac']
+      })
+    ).toEqual({
+      'transcode-V0': ['Name contains a character which is not allowed.']
+    })
+
+    expect(
+      validateTranscodeFolderNames({
+        sourceFolderName: 'Artist - Album [24-96 FLAC]',
+        options,
+        selectedOptionIds: ['transcode-V0'],
+        overrides: { 'transcode-V0': 'artist - album [24-96 flac]' },
+        payloadRelativePaths: ['01. Track.flac']
+      })
+    ).toEqual({
+      'transcode-V0': ['Folder name matches the source release folder.']
+    })
+
+    expect(
+      validateTranscodeFolderNames({
+        sourceFolderName: 'Artist - Album [24-96 FLAC]',
+        options,
+        selectedOptionIds: ['transcode-V0', 'transcode-320'],
+        overrides: {
+          'transcode-V0': 'Artist - Album [MP3]',
+          'transcode-320': 'artist - album [mp3]'
+        },
+        payloadRelativePaths: ['01. Track.flac']
+      })
+    ).toEqual({
+      'transcode-V0': ['Two selected transcodes would use the same folder name.'],
+      'transcode-320': ['Two selected transcodes would use the same folder name.']
+    })
+
+    const longName = 'A'.repeat(165)
+    expect(
+      validateTranscodeFolderNames({
+        sourceFolderName: 'Artist - Album [24-96 FLAC]',
+        options,
+        selectedOptionIds: ['downconvert-16-44100', 'transcode-V0'],
+        overrides: {
+          'downconvert-16-44100': longName,
+          'transcode-V0': `${longName}X`
+        },
+        // 165 + 1 + 15 = 181 for .flac, 166 + 1 + 14 = 181 for .mp3
+        payloadRelativePaths: ['01. 123456.flac']
+      })
+    ).toEqual({
+      'downconvert-16-44100': ['01. 123456.flac: Path would be 181 characters; the limit is 180.'],
+      'transcode-V0': ['01. 123456.mp3: Path would be 181 characters; the limit is 180.']
+    })
+  })
+
+  it('ignores overrides on unselected options', () => {
+    expect(
+      validateTranscodeFolderNames({
+        sourceFolderName: 'Artist - Album [24-96 FLAC]',
+        options,
+        selectedOptionIds: ['transcode-V0'],
+        overrides: { 'transcode-320': 'Bad:Name' },
+        payloadRelativePaths: ['01. Track.flac']
+      })
+    ).toEqual({})
   })
 })

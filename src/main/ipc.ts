@@ -100,6 +100,9 @@ export function registerIpc(deps: IpcDeps): void {
   handle('upload:refreshMetadata', () => upload.refreshMetadata())
   handle('upload:refreshTags', () => upload.refreshTags())
   handle('upload:setTranscodeSelection', (optionIds) => upload.setTranscodeSelection(optionIds))
+  handle('upload:setTranscodeFolderNameOverride', (optionId, value) =>
+    upload.setTranscodeFolderNameOverride(optionId, value)
+  )
   handle('upload:setTranscodeEssentialOnly', (essentialOnly) => upload.setTranscodeEssentialOnly(essentialOnly))
   handle('upload:refreshTranscode', () => upload.refreshTranscode())
   handle('upload:runTranscode', () => upload.runTranscode())

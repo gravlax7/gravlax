@@ -14,6 +14,7 @@ import type {
 } from '@shared/types'
 import { isNamedMainArtist } from './artists'
 import { allSelectedTrackersHaveGroupId } from './groupIds'
+import { effectiveTranscodeFolderName, pathBasename } from './naming'
 import { effectiveReleaseType, invalidReleaseTypeMessage, releaseTypeId } from './releaseTypes'
 
 export function validateUploadReport(upload: UploadSnapshot): string | null {
@@ -45,7 +46,10 @@ export function validateSelectedTranscodes(transcode: TranscodeSnapshot): string
   const options = new Map((transcode.inspection?.options ?? []).map((option) => [option.id, option]))
   const missing = selected.filter((id) => {
     const job = jobs.get(id)
-    return job?.status !== 'succeeded' || !(job.outputPath ?? '').trim()
+    if (job?.status !== 'succeeded' || !(job.outputPath ?? '').trim()) return true
+    const option = options.get(id)
+    if (!option) return false
+    return pathBasename(job.outputPath!) !== effectiveTranscodeFolderName(option, transcode.folderNameOverrides)
   })
   if (missing.length === 0) return null
 

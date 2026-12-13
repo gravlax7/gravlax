@@ -7,6 +7,7 @@ import type {
 import { pendingSeparatorArtists } from '../tags/editor'
 import { missingRequiredTags } from '../tags/requiredTags'
 import { lossyMasterMissingSpectral } from './lossyReport'
+import { validateStateTranscodeFolderNames } from './naming'
 import { fileChecksBlocker } from './fileChecks/blocker'
 import {
   WORKFLOW_STEPS,
@@ -55,7 +56,9 @@ export function stepHasError(index: number, state: UploadFlowStateJSON): boolean
       return pendingSeparatorArtists(state.tags.proposed).length > 0 ||
         missingRequiredTags(state.tags.proposed).length > 0
     case 'transcode':
-      return state.transcode?.phase === 'failed' || Boolean(state.transcode?.error)
+      return state.transcode?.phase === 'failed' ||
+        Boolean(state.transcode?.error) ||
+        Object.keys(validateStateTranscodeFolderNames(state)).length > 0
     case 'upload':
       return state.upload?.phase === 'failed'
     case 'seed':
