@@ -372,11 +372,8 @@ export function SettingsScreen(props: {
             </Show>
           </ContentFrame>
         </div>
-        <div class={['flex-1 overflow-auto p-4', rail() && 'flex flex-col']}>
-          <ContentFrame
-            wide={rail()}
-            class={rail() ? 'flex-1 flex flex-col min-h-0' : undefined}
-          >
+        <div class={['flex-1 overflow-auto p-4', rail() && '[container-type:size]']}>
+          <ContentFrame wide={rail()}>
             <Show
               when={section()}
               fallback={

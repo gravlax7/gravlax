@@ -6,6 +6,7 @@ export type IconName =
   | 'x'
   | 'alert-triangle'
   | 'info'
+  | 'help-circle'
   | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'
@@ -57,6 +58,13 @@ const paths: Record<IconName, () => JSX.Element> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5" />
       <path d="M12 8h.01" />
+    </>
+  ),
+  'help-circle': () => (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.6-2.4 2.1-2.4 3.5" />
+      <path d="M12 17h.01" />
     </>
   ),
   'chevron-left': () => <path d="M14.5 6 9 12l5.5 6" />,

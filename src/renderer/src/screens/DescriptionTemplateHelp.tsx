@@ -227,17 +227,6 @@ export function DescriptionTemplateHelp(props: {
     return ALWAYS_SET[props.kind].has(name) ? `Insert {{ ${name} }}` : `Insert {% if ${name} %}{{ ${name} }}{% endif %}`
   }
 
-  const collapsedHint = (): string => {
-    switch (props.kind) {
-      case 'album':
-        return 'Album fields, syntax, BBCode, and an AI prompt.'
-      case 'release':
-        return 'Source release fields, syntax, BBCode, and an AI prompt.'
-      case 'transcode':
-        return 'Transcode fields, syntax, BBCode, and an AI prompt.'
-    }
-  }
-
   const fieldColumnLabel = (): string => {
     switch (props.kind) {
       case 'album':
@@ -304,40 +293,62 @@ export function DescriptionTemplateHelp(props: {
 
   return (
     <section class="flex flex-col min-w-0 border border-border rounded-md bg-raised overflow-hidden shrink-0">
-      <button
-        type="button"
-        class="group flex items-center justify-between gap-3 min-h-12 pr-3 pl-4 w-full border-0 border-b border-border aria-[expanded=false]:border-b-transparent rounded-none bg-transparent text-fg text-left hover:not-disabled:bg-hover"
-        aria-expanded={ariaBool(open())}
-        onClick={() => setOpen((v) => !v)}
+      <div
+        class={[
+          'shrink-0 flex flex-wrap items-center gap-x-3 pl-3 pr-4 border-b',
+          open() ? 'border-border' : 'border-transparent'
+        ]}
       >
-        <Icon
-          name="chevron-right"
-          size={14}
-          class="shrink-0 text-fg-muted transition-transform duration-120 ease-snappy group-aria-expanded:rotate-90"
-        />
-        <span class="text-md font-semibold">Help</span>
-        <span class="flex-1 text-fg-muted text-sm font-normal">
-          {open() ? 'Click any item to insert it, or wrap selected text.' : collapsedHint()}
-        </span>
-      </button>
+        <button
+          type="button"
+          class="group inline-flex items-center gap-1.5 h-8 px-1.5 border-0 rounded-sm bg-transparent text-fg-secondary hover:not-disabled:bg-hover hover:not-disabled:text-fg"
+          aria-expanded={ariaBool(open())}
+          aria-label={open() ? 'Collapse template help' : 'Expand template help'}
+          title={open() ? 'Collapse help' : 'Expand help'}
+          onClick={() => setOpen((v) => !v)}
+        >
+          <Icon
+            name="chevron-right"
+            size={14}
+            class="text-fg-muted transition-transform duration-120 ease-snappy group-aria-expanded:rotate-90"
+          />
+          <Icon name="help-circle" size={15} />
+        </button>
 
-      <Show when={open()}>
-        <div class="flex flex-wrap items-stretch gap-x-3.5 px-4 border-b border-border" role="tablist" aria-label="Template help">
+        <div class="flex flex-wrap items-stretch gap-x-4" role="tablist" aria-label="Template help">
           <For each={HELP_TABS}>
-            {(item) => (
-              <button
-                type="button"
-                role="tab"
-                class="relative inline-flex items-center gap-1.5 h-9 p-0 border-0 border-b-2 border-transparent rounded-none bg-transparent text-fg-secondary text-sm whitespace-nowrap hover:not-disabled:border-b-border-strong hover:not-disabled:text-fg aria-selected:border-b-accent aria-selected:text-fg aria-selected:font-medium aria-selected:hover:not-disabled:border-b-accent"
-                aria-selected={ariaBool(tab() === item.id)}
-                onClick={() => setTab(item.id)}
-              >
-                {item.label}
-              </button>
-            )}
+            {(item) => {
+              const isSelected = () => open() && tab() === item.id
+              return (
+                <button
+                  type="button"
+                  role="tab"
+                  class="relative inline-flex items-center gap-1.5 min-h-12 p-0 border-0 border-b-2 border-transparent rounded-none bg-transparent text-fg-secondary text-md font-medium whitespace-nowrap hover:not-disabled:border-b-border-strong hover:not-disabled:text-fg aria-selected:border-b-accent aria-selected:text-fg aria-selected:font-semibold aria-selected:hover:not-disabled:border-b-accent"
+                  aria-selected={ariaBool(isSelected())}
+                  onClick={() => {
+                    if (isSelected()) {
+                      setOpen(false)
+                    } else {
+                      setTab(item.id)
+                      setOpen(true)
+                    }
+                  }}
+                >
+                  {item.label}
+                </button>
+              )
+            }}
           </For>
         </div>
 
+        <Show when={open() && tab() !== 'prompt'}>
+          <span class="ml-auto text-fg-muted text-sm">
+            Click any item to insert it, or wrap selected text.
+          </span>
+        </Show>
+      </div>
+
+      <Show when={open()}>
         <Switch>
           <Match when={tab() === 'fields'}>
             <div class="flex flex-col py-1" role="list">
@@ -411,7 +422,7 @@ export function DescriptionTemplateHelp(props: {
 
           <Match when={tab() === 'prompt'}>
             <div class="flex flex-col">
-              <div class="flex items-center justify-between gap-3 py-3 px-4 border-b border-border text-fg-secondary text-sm">
+              <div class="flex items-center justify-between gap-3 py-2.5 px-4 border-b border-border text-fg-secondary text-sm">
                 <span>Copy this into an AI chat, then say what you want to change. It includes your current template and Gravlax's rules.</span>
                 <Button variant="secondary" disabled={!aiPrompt()} onClick={() => void copyPrompt()}>
                   {promptCopied() ? 'Copied' : 'Copy prompt'}

@@ -221,7 +221,7 @@ export function DescriptionTemplatePanel(props: {
   const statusColor = (value: Status) => (value === 'ok' ? 'text-success' : value === 'error' ? 'text-error' : 'text-warning')
 
   return (
-    <div class="flex-1 flex flex-col gap-4 min-h-0">
+    <div class="flex flex-col gap-4">
       <div class="shrink-0 flex items-center flex-wrap gap-3">
         <div
           class="inline-flex items-center gap-0.5 p-[3px] border border-border rounded-md bg-surface"
@@ -259,9 +259,9 @@ export function DescriptionTemplatePanel(props: {
         </Show>
       </div>
 
-      <div class="flex-1 grid grid-cols-1 min-[1101px]:grid-cols-2 min-[1101px]:grid-rows-1 gap-4 min-h-0">
-        <section class="flex flex-col min-w-0 border border-border rounded-md bg-raised overflow-hidden">
-          <header class="flex items-center justify-between gap-3 min-h-12 pr-3 pl-4 border-b border-border">
+      <div class="grid grid-cols-1 min-[1101px]:grid-cols-2 min-[1101px]:grid-rows-1 gap-4 min-[1101px]:h-[max(380px,calc(100cqh-120px))]">
+        <section class="flex flex-col min-w-0 min-h-[320px] min-[1101px]:min-h-0 border border-border rounded-md bg-raised overflow-hidden">
+          <header class="shrink-0 flex items-center justify-between gap-3 min-h-12 pr-3 pl-4 border-b border-border">
             <span class="text-md font-semibold">Template</span>
             <span
               class={['inline-flex items-center gap-1.5 text-sm font-medium', statusColor(summary().status)]}
@@ -279,7 +279,7 @@ export function DescriptionTemplatePanel(props: {
             ref={(api) => (editor = api)}
           />
           <Show when={problems().length > 0}>
-            <div class="border-t border-border py-2 px-3 flex flex-col max-h-[180px] overflow-auto">
+            <div class="shrink-0 border-t border-border py-2 px-3 flex flex-col max-h-[180px] overflow-auto">
               <div class="pt-0.5 px-1 pb-1 text-fg-muted text-xs">On {selected().name}</div>
               <For each={problems()}>
                 {(problem: TemplateProblem) => (
@@ -301,8 +301,8 @@ export function DescriptionTemplatePanel(props: {
           </Show>
         </section>
 
-        <section class="flex flex-col min-w-0 border border-border rounded-md bg-raised overflow-hidden">
-          <header class="flex items-center justify-between gap-3 min-h-12 pr-3 pl-4 border-b border-border">
+        <section class="flex flex-col min-w-0 min-h-[320px] min-[1101px]:min-h-0 border border-border rounded-md bg-raised overflow-hidden">
+          <header class="shrink-0 flex items-center justify-between gap-3 min-h-12 pr-3 pl-4 border-b border-border">
             <span class="text-md font-semibold">Preview</span>
             <div class="flex items-center gap-2">
               <Button variant="secondary" disabled={!selected().text} onClick={() => void copy()}>
@@ -310,7 +310,7 @@ export function DescriptionTemplatePanel(props: {
               </Button>
             </div>
           </header>
-          <div class="flex flex-wrap items-stretch gap-x-3.5 px-4 border-b border-border" role="tablist" aria-label="Sample">
+          <div class="shrink-0 flex flex-wrap items-stretch gap-x-3.5 px-4 border-b border-border" role="tablist" aria-label="Sample">
             <span class="flex items-center text-fg-muted text-xs whitespace-nowrap">Sample:</span>
             <For each={check().samples}>
               {(sample) => (

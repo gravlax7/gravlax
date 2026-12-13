@@ -100,7 +100,7 @@ export function TemplateEditor(props: {
   })
 
   return (
-    <div class="flex flex-1 min-h-[360px] bg-surface">
+    <div class="flex flex-1 min-h-0 bg-surface">
       <div class="relative flex-1 min-w-0">
         <pre
           class="font-mono text-sm leading-[1.7] absolute inset-0 m-0 py-3 px-4 border-0 rounded-none whitespace-pre [tab-size:2] overflow-hidden text-fg pointer-events-none"
