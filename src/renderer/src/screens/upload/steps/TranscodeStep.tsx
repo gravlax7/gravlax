@@ -1,11 +1,28 @@
-import { For, Show } from 'solid-js'
+import { For, Show, createMemo } from 'solid-js'
 import type { UploadFlowStateJSON } from '@shared/types'
+import { validateStateTranscodeFolderNames } from '@shared/upload/naming'
 import { isTranscodeBusy } from '@shared/upload/stepGating'
-import { Badge, Button, Card, Callout, ProgressBar, Section, Toggle } from '../../../ui'
+import { blurOnEnter } from '../../../keybinds'
+import {
+  Badge,
+  Button,
+  Card,
+  Callout,
+  IconButton,
+  Input,
+  ProgressBar,
+  Section,
+  Toggle
+} from '../../../ui'
 
 export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
   const task = () => props.state.background.tasks.find((t) => t.id === 'transcode')
   const busy = () => isTranscodeBusy(props.state.transcode)
+  const locked = () =>
+    (props.state.upload.submissions ?? []).some((item) => item.status === 'done') ||
+    props.state.upload.phase === 'submitting' ||
+    props.state.seed.phase !== 'idle'
+  const folderErrors = createMemo(() => validateStateTranscodeFolderNames(props.state))
   const hardBlocked = () =>
     (props.state.transcode?.inspection?.blockers ?? []).some(
       (b) => b.kind === 'lossy' || b.kind === 'empty'
@@ -123,6 +140,9 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                   {(option) => {
                     const selected = () =>
                       (props.state.transcode?.selectedOptionIds ?? []).includes(option.id)
+                    const override = () =>
+                      props.state.transcode?.folderNameOverrides?.[option.id]
+                    const errors = () => folderErrors()[option.id] ?? []
                     const job = () => jobForOption(option.id)
                     return (
                       <Card
@@ -141,11 +161,43 @@ export function TranscodeStep(props: { state: UploadFlowStateJSON }) {
                             onChange={() => toggleOption(option.id)}
                             onClick={(event) => event.stopPropagation()}
                           />
-                          <div class="flex-1 flex flex-col gap-1">
+                          <div class="flex-1 min-w-0 flex flex-col gap-1.5">
                             <div class="font-semibold">{option.name}</div>
-                            <div class="font-mono text-sm text-fg-secondary">
-                              → {option.outputFolderName}
+                            <div
+                              class="flex items-center gap-2 min-w-0"
+                              onClick={(event) => event.stopPropagation()}
+                            >
+                              <span class="text-fg-secondary shrink-0">→</span>
+                              <Input
+                                density="compact"
+                                mono
+                                class="flex-1 min-w-0"
+                                disabled={!selected() || busy() || locked()}
+                                value={override() ?? option.outputFolderName}
+                                onChange={(event) =>
+                                  void window.gravlax.upload.setTranscodeFolderNameOverride(
+                                    option.id,
+                                    event.currentTarget.value
+                                  )
+                                }
+                                onKeyDown={blurOnEnter}
+                                aria-label={`Output folder name for ${option.name}`}
+                              />
+                              <IconButton
+                                icon="refresh-cw"
+                                label={`Reset folder name for ${option.name}`}
+                                size="sm"
+                                disabled={!override() || !selected() || busy() || locked()}
+                                onClick={() =>
+                                  void window.gravlax.upload.setTranscodeFolderNameOverride(
+                                    option.id
+                                  )
+                                }
+                              />
                             </div>
+                            <For each={errors()}>
+                              {(error) => <div class="text-error text-sm">{error}</div>}
+                            </For>
                             <Show when={job()?.status}>
                               <Badge tone={jobTone(job()?.status)}>
                                 {jobStatusLabel(job()?.status)}

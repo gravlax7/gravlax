@@ -132,7 +132,7 @@ describe('prepared transcode validation', () => {
         options: [option]
       },
       selectedOptionIds: [option.id],
-      jobs: [{ optionId: option.id, status: 'succeeded' as const, outputPath: '/w/v0' }]
+      jobs: [{ optionId: option.id, status: 'succeeded' as const, outputPath: '/w/Album [MP3 V0]' }]
     }
 
     expect(validatePreparedUploadFormats({ transcode, upload: validUpload() })).toBe(

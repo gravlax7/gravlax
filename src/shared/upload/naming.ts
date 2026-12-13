@@ -1,5 +1,14 @@
 import type { NamingConfig } from '../types/config'
-import type { FilesSnapshot, PayloadPathState, Release, SourceMedia, Track, TranscodeEncoding } from '../types/upload'
+import type {
+  FilesSnapshot,
+  PayloadPathState,
+  Release,
+  SourceMedia,
+  Track,
+  TranscodeEncoding,
+  TranscodeOption,
+  UploadFlowStateJSON
+} from '../types/upload'
 import { dateYear } from '../tags/dates'
 
 export interface PlannedFileName {
@@ -789,6 +798,108 @@ export function projectDownconvertFolderName(
   if (/(24 ?bit )FLAC/i.test(folderName)) return folderName.replace(/(24 ?bit )FLAC/i, 'FLAC')
   if (/FLAC/i.test(folderName)) return folderName.replace(/FLAC/i, '16bit FLAC')
   return `${folderName} [FLAC]`
+}
+
+export function pathBasename(path: string): string {
+  return path.replace(/[\\/]+$/, '').split(/[\\/]/).at(-1) ?? ''
+}
+
+export function effectiveTranscodeFolderName(
+  option: Pick<TranscodeOption, 'id' | 'outputFolderName'>,
+  overrides?: Record<string, string>
+): string {
+  const override = overrides?.[option.id]
+  return override !== undefined ? normalizeManualName(override) : option.outputFolderName
+}
+
+export interface TranscodeFolderValidationInput {
+  sourceFolderName: string
+  options: readonly TranscodeOption[]
+  selectedOptionIds: readonly string[]
+  overrides?: Record<string, string>
+  payloadRelativePaths: readonly string[]
+}
+
+export function validateTranscodeFolderNames(
+  input: TranscodeFolderValidationInput
+): Record<string, string[]> {
+  const errorsById: Record<string, string[]> = {}
+  const selected = new Set(input.selectedOptionIds)
+  const selectedOptions = input.options.filter((option) => selected.has(option.id))
+  if (selectedOptions.length === 0) return errorsById
+
+  const sourceKey = input.sourceFolderName ? unicodePathKey(input.sourceFolderName) : ''
+  const seenNames = new Map<string, string>()
+
+  const addError = (optionId: string, message: string): void => {
+    const list = errorsById[optionId] ?? []
+    if (!list.includes(message)) list.push(message)
+    errorsById[optionId] = list
+  }
+
+  for (const option of selectedOptions) {
+    const rawOverride = input.overrides?.[option.id]
+    const folderName = effectiveTranscodeFolderName(option, input.overrides)
+    const manualError = rawOverride !== undefined ? validateManualName(rawOverride) : nameError(folderName)
+    if (manualError) {
+      addError(option.id, manualError)
+      continue
+    }
+
+    const key = unicodePathKey(folderName)
+    if (sourceKey && key === sourceKey) {
+      addError(option.id, 'Folder name matches the source release folder.')
+    }
+    const priorId = seenNames.get(key)
+    if (priorId) {
+      addError(priorId, 'Two selected transcodes would use the same folder name.')
+      addError(option.id, 'Two selected transcodes would use the same folder name.')
+    } else {
+      seenNames.set(key, option.id)
+    }
+
+    let longestPath = 0
+    let longestRelative = ''
+    for (const relPath of input.payloadRelativePaths) {
+      const targetRel = option.action === 'transcode'
+        ? relPath.replace(/\.flac$/i, '.mp3')
+        : relPath
+      const length = unicodeLength(`${folderName}/${targetRel}`)
+      if (length > longestPath) {
+        longestPath = length
+        longestRelative = targetRel
+      }
+    }
+    if (longestPath > PATH_LENGTH_LIMIT) {
+      addError(
+        option.id,
+        `${longestRelative}: Path would be ${longestPath} characters; the limit is ${PATH_LENGTH_LIMIT}.`
+      )
+    }
+  }
+
+  return errorsById
+}
+
+export function validateStateTranscodeFolderNames(
+  state: Pick<UploadFlowStateJSON, 'draft' | 'files' | 'transcode'>
+): Record<string, string[]> {
+  const options = state.transcode?.inspection?.options ?? []
+  const selectedOptionIds = state.transcode?.selectedOptionIds ?? []
+  const sourceFolderName = state.files.apply.currentFolderName || pathBasename(state.draft.workspacePath)
+  const payloadFiles = (state.files.apply.payloadPaths ?? [])
+    .filter((item) => item.kind === 'file')
+    .map((item) => item.currentPath)
+  const payloadRelativePaths = payloadFiles.length > 0
+    ? payloadFiles
+    : state.files.apply.files.map((file) => file.currentPath)
+  return validateTranscodeFolderNames({
+    sourceFolderName,
+    options,
+    selectedOptionIds,
+    overrides: state.transcode?.folderNameOverrides,
+    payloadRelativePaths
+  })
 }
 
 function stableHash(value: string): string {

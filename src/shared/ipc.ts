@@ -122,6 +122,7 @@ export interface IpcInvokeMap {
   'upload:refreshMetadata': { args: []; result: void }
   'upload:refreshTags': { args: []; result: void }
   'upload:setTranscodeSelection': { args: [string[]]; result: void }
+  'upload:setTranscodeFolderNameOverride': { args: [string, string?]; result: void }
   'upload:setTranscodeEssentialOnly': { args: [boolean]; result: void }
   'upload:refreshTranscode': { args: []; result: void }
   'upload:runTranscode': { args: []; result: void }
@@ -330,6 +331,7 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'upload:refreshMetadata': noArgs,
   'upload:refreshTags': noArgs,
   'upload:setTranscodeSelection': z.tuple([z.array(z.string().min(1))]),
+  'upload:setTranscodeFolderNameOverride': z.tuple([z.string().min(1), z.string().optional()]),
   'upload:setTranscodeEssentialOnly': z.tuple([z.boolean()]),
   'upload:refreshTranscode': noArgs,
   'upload:runTranscode': noArgs,

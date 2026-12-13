@@ -86,6 +86,8 @@ const api = {
     refreshMetadata: () => invoke('upload:refreshMetadata'),
     refreshTags: () => invoke('upload:refreshTags'),
     setTranscodeSelection: (optionIds: string[]) => invoke('upload:setTranscodeSelection', optionIds),
+    setTranscodeFolderNameOverride: (optionId: string, value?: string) =>
+      invoke('upload:setTranscodeFolderNameOverride', optionId, value),
     setTranscodeEssentialOnly: (essentialOnly: boolean) =>
       invoke('upload:setTranscodeEssentialOnly', essentialOnly),
     refreshTranscode: () => invoke('upload:refreshTranscode'),

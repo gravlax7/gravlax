@@ -1,5 +1,6 @@
-import { access } from 'node:fs/promises'
-import { basename, resolve } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { access, rename, rm } from 'node:fs/promises'
+import { basename, dirname, join, resolve } from 'node:path'
 import type { Config } from '@shared/types/config'
 import type { WorkspaceInfo } from '@shared/ipc'
 import type {
@@ -49,6 +50,7 @@ import {
   setTagsReleaseLoading,
   setTagsReleaseManual,
   setTranscodeEssentialOnly,
+  setTranscodeFolderNameOverride,
   setTranscodeInspection,
   setTranscodeJobs,
   setTranscodePhase,
@@ -116,14 +118,19 @@ import { createEnabledTrackers } from '@main/core/tools/trackers'
 import { extractAlbumReleaseWithEmbeddedCoverArt } from '@main/core/tags/extract'
 import { discoverFLACFiles } from '@main/core/tools/flacFiles'
 import { enumerateReleasePaths } from '@main/core/tools/releaseFiles'
-import { buildFilesRenamePlan, effectiveSourceEncoding } from '@shared/upload/naming'
+import {
+  buildFilesRenamePlan,
+  effectiveSourceEncoding,
+  effectiveTranscodeFolderName,
+  validateStateTranscodeFolderNames
+} from '@shared/upload/naming'
 import { METADATA_PROVIDER_MANUAL } from '@shared/types/upload'
 import { TaskScope, isAbortError, type TaskHandle } from '@main/services/taskSlot'
 import { UploadSessionRuntime, type UploadSessionRuntimeDeps } from '@main/services/uploadSessionRuntime'
 import { UploadSessionFileChanges } from '@main/services/uploadSessionFileChanges'
 import { UploadSessionSubmit, sameTrackerAuthSettings } from '@main/services/uploadSessionSubmit'
 import { evaluateStepNavigation } from '@shared/upload/workflow'
-import { transcodeStepHidden } from '@shared/upload/stepGating'
+import { isTranscodeBusy, transcodeStepHidden } from '@shared/upload/stepGating'
 import {
   fileChecksBlocker,
   flacIntegrityRepairAllowed
@@ -342,6 +349,10 @@ export class UploadSession {
       }
     }
     const passesTranscode = transcodeIdx !== null && from <= transcodeIdx && index > transcodeIdx
+    if (passesTranscode && !skipTranscode) {
+      const folderError = firstTranscodeFolderError(this.state)
+      if (folderError) return { ok: false, error: folderError }
+    }
     // A skipped step uploads the source alone, whatever an earlier visit selected.
     const base =
       passesTranscode && skipTranscode ? setTranscodeSelection(this.state, []) : this.state
@@ -991,6 +1002,11 @@ export class UploadSession {
     this.apply(setTranscodeSelection(this.state, optionIds))
   }
 
+  setTranscodeFolderNameOverride(optionId: string, value?: string): void {
+    if (isTranscodeBusy(this.state.transcode) || this.isUploadLocked()) return
+    this.apply(setTranscodeFolderNameOverride(this.state, optionId, value))
+  }
+
   setTranscodeEssentialOnly(essentialOnly: boolean): void {
     this.apply(setTranscodeEssentialOnly(this.state, essentialOnly))
   }
@@ -1028,10 +1044,19 @@ export class UploadSession {
       if (!quiet) this.notify('info', 'No formats selected.')
       return
     }
+    const folderError = firstTranscodeFolderError(this.state)
+    if (folderError) {
+      if (!quiet) this.notify('error', folderError)
+      return
+    }
     if (quiet && this.selectedTranscodesAlreadyPrepared()) return
 
     const workspacePath = this.state.draft.workspacePath
     const essentialOnly = this.state.transcode.essentialOnly ?? true
+    const overrides = this.state.transcode.folderNameOverrides
+    const previousJobs = new Map(
+      (this.state.transcode.jobs ?? []).map((job) => [job.optionId, job])
+    )
 
     const jobs: TranscodeJobResult[] = selected.map((option) => ({
       optionId: option.id,
@@ -1045,85 +1070,126 @@ export class UploadSession {
 
     await this.transcode.run(
       async (task) => {
-        let completedJobs = 0
+        const stagedRenames = new Map<string, string>()
+        const parentDir = dirname(workspacePath)
         for (const option of selected) {
-          if (!task.fresh()) return
-          task.signal.throwIfAborted()
+          const previous = previousJobs.get(option.id)
+          const targetFolderName = effectiveTranscodeFolderName(option, overrides)
+          const targetPath = join(parentDir, targetFolderName)
+          if (
+            previous?.status === 'succeeded' &&
+            previous.outputPath &&
+            previous.outputPath !== targetPath &&
+            (await pathExists(previous.outputPath))
+          ) {
+            const tempPath = join(parentDir, `.gravlax-rename-${randomUUID()}`)
+            await rename(previous.outputPath, tempPath)
+            stagedRenames.set(option.id, tempPath)
+          }
+        }
 
-          this.apply(
-            updateTranscodeJob(this.state, { optionId: option.id, status: 'running' })
-          )
+        let completedJobs = 0
+        try {
+          for (const option of selected) {
+            if (!task.fresh()) return
+            task.signal.throwIfAborted()
 
-          try {
-            const onProgress = (progress: {
-              completed: number
-              total: number
-              currentLabel: string
-            }): void => {
-              if (!task.fresh()) return
-              const overall = transcodeProgressAcrossFormats(
-                completedJobs,
-                selected.length,
-                progress
-              )
-              this.apply(
-                markBackgroundTaskProgress(
-                  this.state,
-                  'transcode',
-                  overall.current,
-                  overall.total,
-                  `${option.name}: ${progress.currentLabel || 'working'}`
+            this.apply(
+              updateTranscodeJob(this.state, { optionId: option.id, status: 'running' })
+            )
+
+            try {
+              const onProgress = (progress: {
+                completed: number
+                total: number
+                currentLabel: string
+              }): void => {
+                if (!task.fresh()) return
+                const overall = transcodeProgressAcrossFormats(
+                  completedJobs,
+                  selected.length,
+                  progress
                 )
-              )
-            }
-
-            let outputPath: string
-
-            if (option.action === 'transcode') {
-              if (!option.bitrate) throw new Error(`missing bitrate for ${option.id}`)
-              const result = await transcodeFolder(workspacePath, option.bitrate, {
-                essentialOnly,
-                signal: task.signal,
-                tools: this.deps.tools,
-                onProgress
-              })
-              outputPath = result.outputPath
-            } else {
-              if (!option.targetBitDepth) {
-                throw new Error(`missing downconvert bit depth for ${option.id}`)
+                this.apply(
+                  markBackgroundTaskProgress(
+                    this.state,
+                    'transcode',
+                    overall.current,
+                    overall.total,
+                    `${option.name}: ${progress.currentLabel || 'working'}`
+                  )
+                )
               }
-              const result = await convertFolder(workspacePath, {
-                bitDepth: option.targetBitDepth,
-                sampleRate: option.targetSampleRate,
-                essentialOnly,
-                signal: task.signal,
-                tools: this.deps.tools,
-                onProgress
-              })
-              outputPath = result.outputPath
-            }
 
-            completedJobs++
-            this.apply(
-              updateTranscodeJob(this.state, {
-                optionId: option.id,
-                status: 'succeeded',
-                outputPath
-              })
-            )
-          } catch (err) {
-            if (isAbortError(err)) return
-            completedJobs++
-            // Mark this format failed before rethrowing, so the job list shows
-            // which one broke rather than just the overall failure.
-            this.apply(
-              updateTranscodeJob(this.state, {
-                optionId: option.id,
-                status: 'failed',
-                error: String(err)
-              })
-            )
-            throw err
+              const outputFolderName = effectiveTranscodeFolderName(option, overrides)
+              const targetPath = join(parentDir, outputFolderName)
+              const previous = previousJobs.get(option.id)
+              const stagedPath = stagedRenames.get(option.id)
+              let outputPath: string
+
+              if (stagedPath) {
+                await rm(targetPath, { recursive: true, force: true })
+                await rename(stagedPath, targetPath)
+                stagedRenames.delete(option.id)
+                outputPath = targetPath
+              } else if (
+                previous?.status === 'succeeded' &&
+                previous.outputPath === targetPath &&
+                (await pathExists(targetPath))
+              ) {
+                outputPath = targetPath
+              } else if (option.action === 'transcode') {
+                if (!option.bitrate) throw new Error(`missing bitrate for ${option.id}`)
+                const result = await transcodeFolder(workspacePath, option.bitrate, {
+                  outputFolderName,
+                  essentialOnly,
+                  signal: task.signal,
+                  tools: this.deps.tools,
+                  onProgress
+                })
+                outputPath = result.outputPath
+              } else {
+                if (!option.targetBitDepth) {
+                  throw new Error(`missing downconvert bit depth for ${option.id}`)
+                }
+                const result = await convertFolder(workspacePath, {
+                  bitDepth: option.targetBitDepth,
+                  sampleRate: option.targetSampleRate,
+                  outputFolderName,
+                  essentialOnly,
+                  signal: task.signal,
+                  tools: this.deps.tools,
+                  onProgress
+                })
+                outputPath = result.outputPath
+              }
+
+              completedJobs++
+              this.apply(
+                updateTranscodeJob(this.state, {
+                  optionId: option.id,
+                  status: 'succeeded',
+                  outputPath
+                })
+              )
+            } catch (err) {
+              if (isAbortError(err)) return
+              completedJobs++
+              // Mark this format failed before rethrowing, so the job list shows
+              // which one broke rather than just the overall failure.
+              this.apply(
+                updateTranscodeJob(this.state, {
+                  optionId: option.id,
+                  status: 'failed',
+                  error: String(err)
+                })
+              )
+              throw err
+            }
+          }
+        } finally {
+          for (const tempPath of stagedRenames.values()) {
+            await rm(tempPath, { recursive: true, force: true }).catch(() => undefined)
           }
         }
 
@@ -1159,11 +1225,27 @@ export class UploadSession {
   private selectedTranscodesAlreadyPrepared(): boolean {
     const selectedIds = this.state.transcode.selectedOptionIds ?? []
     if (selectedIds.length === 0) return true
+    const workspacePath = this.state.draft.workspacePath
+    if (!workspacePath) return false
+    const parentDir = dirname(workspacePath)
+    const overrides = this.state.transcode.folderNameOverrides
+    const options = new Map((this.state.transcode.inspection?.options ?? []).map((o) => [o.id, o]))
     const jobs = this.state.transcode.jobs ?? []
     return selectedIds.every((id) => {
       const job = jobs.find((j) => j.optionId === id)
-      return job?.status === 'succeeded'
+      if (job?.status !== 'succeeded' || !job.outputPath) return false
+      const option = options.get(id)
+      if (!option) return false
+      return job.outputPath === join(parentDir, effectiveTranscodeFolderName(option, overrides))
     })
+  }
+
+  private isUploadLocked(): boolean {
+    return (
+      (this.state.upload.submissions ?? []).some((item) => item.status === 'done') ||
+      this.state.upload.phase === 'submitting' ||
+      this.state.seed.phase !== 'idle'
+    )
   }
 
   async listSpectrals(): Promise<Array<{ full: string; zoom: string; index: number; filename: string }>> {
@@ -1584,4 +1666,21 @@ function summarizeMetadataSearch(
   if (candidates === 1) return 'Found 1 metadata match.'
   if (matchedProviders <= 1) return `Found ${candidates} metadata matches.`
   return `Found ${candidates} metadata matches across ${matchedProviders} providers.`
+}
+
+function firstTranscodeFolderError(state: State): string | null {
+  const errors = validateStateTranscodeFolderNames(state)
+  for (const messages of Object.values(errors)) {
+    if (messages[0]) return messages[0]
+  }
+  return null
+}
+
+async function pathExists(target: string): Promise<boolean> {
+  try {
+    await access(target)
+    return true
+  } catch {
+    return false
+  }
 }
