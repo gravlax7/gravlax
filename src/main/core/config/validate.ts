@@ -11,7 +11,8 @@ import {
   isValidCoverImageHost
 } from '@shared/config/imageHosts'
 import { isSafeQBittorrentURL, isTrackerHost } from '@shared/config/network'
-import { listDescriptionTemplateIds } from '@shared/upload/templates'
+import { albumTemplateErrors } from '@shared/upload/albumDescription'
+import { releaseTemplateErrors, transcodeTemplateErrors } from '@shared/upload/releaseDescription'
 import { SPECTRAL_SELECTION_OPTIONS } from '@shared/upload/spectralIds'
 import { validateMultiDiscFolderTemplate, validateReleaseFolderTemplate, validateTrackFileTemplate } from '@shared/upload/naming'
 import { expandPath, normalizePath, pathsOverlap } from './paths'
@@ -174,8 +175,14 @@ export function validate(cfg: Config): ValidationIssue[] {
     add('transfer', 'privateKeyPath', 'path value must be clean')
   }
 
-  if (!oneOf(cfg.naming.albumDescriptionTemplateId, ...listDescriptionTemplateIds())) {
-    add('naming', 'albumDescriptionTemplateId', 'album description template must be a known template')
+  for (const message of albumTemplateErrors(cfg.descriptions.albumTemplate)) {
+    add('descriptions', 'albumTemplate', message)
+  }
+  for (const message of releaseTemplateErrors(cfg.descriptions.releaseTemplate)) {
+    add('descriptions', 'releaseTemplate', message)
+  }
+  for (const message of transcodeTemplateErrors(cfg.descriptions.transcodeTemplate)) {
+    add('descriptions', 'transcodeTemplate', message)
   }
   if (cfg.naming.releaseFolderTemplate === '') {
     add('naming', 'releaseFolderTemplate', 'release folder template is required')

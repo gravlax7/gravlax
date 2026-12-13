@@ -14,6 +14,16 @@ describe('generateTranscodeDescription', () => {
     expect(desc).toContain('[hr]Uploaded with [b]gravlax[/b] v9.8.7')
   })
 
+  it('renders a custom transcode template', () => {
+    const desc = generateTranscodeDescription(
+      '320',
+      '9.8.7',
+      '{{ format }} {{ bitrate }} from {{ source_torrent }}\n{{ transcode_process }}'
+    )
+    expect(desc).toContain(`MP3 320 from ${SOURCE_TORRENT_PLACEHOLDER}`)
+    expect(desc).toContain('-b 320')
+  })
+
 })
 
 describe('generateConversionDescription', () => {
@@ -40,5 +50,26 @@ describe('generateConversionDescription', () => {
     expect(desc).toContain('For those tracks, it resamples rates in the 44.1 kHz family')
     expect(desc).toContain('Existing 16-bit FLAC tracks are copied unchanged.')
     expect(desc).not.toContain('[code]')
+  })
+
+  it('renders a custom conversion template', () => {
+    const desc = generateConversionDescription(
+      48000,
+      16,
+      '9.8.7',
+      [],
+      '{{ format }} {{ bit_depth }}/{{ sample_rate }} <- {{ source_torrent }}'
+    )
+    expect(desc).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`)
+
+    const withoutFooter = generateConversionDescription(
+      48000,
+      16,
+      '9.8.7',
+      [],
+      '{{ format }} {{ bit_depth }}/{{ sample_rate }} <- {{ source_torrent }}',
+      { includeFooter: false }
+    )
+    expect(withoutFooter).toBe(`FLAC 16/48.0 <- ${SOURCE_TORRENT_PLACEHOLDER}`)
   })
 })

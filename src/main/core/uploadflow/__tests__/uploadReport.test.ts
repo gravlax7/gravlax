@@ -60,6 +60,31 @@ describe('upload report helpers', () => {
       fingerprintUploadInputs(state, cfg, '2.0.0')
     )
   })
+
+  it('changes the upload fingerprint when proposed.albumArtist changes', () => {
+    const a = newState()
+    a.tags.proposed = { title: 'Album', albumArtist: 'Artist' }
+    const b = newState()
+    b.tags.proposed = { title: 'Album', albumArtist: 'Various Artists' }
+    const cfg = cfgWithTrackers([])
+
+    expect(fingerprintUploadInputs(a, cfg, TEST_VERSION)).not.toBe(
+      fingerprintUploadInputs(b, cfg, TEST_VERSION)
+    )
+  })
+
+  it('changes the upload fingerprint when releaseTemplate or transcodeTemplate changes', () => {
+    const state = newState()
+    const base = cfgWithTrackers([])
+    const rel = cfgWithTrackers([])
+    rel.descriptions.releaseTemplate = '{{ spectrals }}\ncustom'
+    const tr = cfgWithTrackers([])
+    tr.descriptions.transcodeTemplate = '{{ source_torrent }}\ncustom'
+
+    const baseFp = fingerprintUploadInputs(state, base, TEST_VERSION)
+    expect(fingerprintUploadInputs(state, rel, TEST_VERSION)).not.toBe(baseFp)
+    expect(fingerprintUploadInputs(state, tr, TEST_VERSION)).not.toBe(baseFp)
+  })
 })
 
 describe('multi-format upload report', () => {
@@ -265,6 +290,24 @@ describe('multi-format upload report', () => {
       for (const format of snapshot.formats ?? []) {
         expect(format.releaseDesc).toContain('[hr]Uploaded with [b]gravlax[/b] v9.8.7')
       }
+
+      const customCfg = cfgWithTrackers(['redacted'])
+      customCfg.descriptions.releaseTemplate = '{{ spectrals }}\nRelease custom {{ year }} [b]{{ catalog }}[/b]'
+      customCfg.descriptions.transcodeTemplate = 'TC {{ format }} -> {{ source_torrent }} ({{ encoding }})'
+      state.tags.proposed = { title: 'Album', year: '2022', catNo: 'CAT-9' }
+      const custom = await buildUploadSnapshot(state, customCfg, { version: '9.8.7' })
+      expect(custom.formats![0]!.releaseDesc).toContain('Release custom 2022 [b]CAT-9[/b]')
+      expect(custom.formats![1]!.releaseDesc).toBe(
+        `TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`
+      )
+      expect(custom.formats![2]!.releaseDesc).toBe(
+        `TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)\n[hr]Uploaded with [b]gravlax[/b] v9.8.7`
+      )
+
+      customCfg.descriptions.includeFooter = false
+      const noFooter = await buildUploadSnapshot(state, customCfg, { version: '9.8.7' })
+      expect(noFooter.formats![1]!.releaseDesc).toBe(`TC MP3 -> ${SOURCE_TORRENT_PLACEHOLDER} (V0 (VBR))`)
+      expect(noFooter.formats![2]!.releaseDesc).toBe(`TC FLAC -> ${SOURCE_TORRENT_PLACEHOLDER} (Lossless)`)
     } finally {
       await rm(dir, { recursive: true, force: true })
     }

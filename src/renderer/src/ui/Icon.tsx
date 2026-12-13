@@ -6,6 +6,7 @@ export type IconName =
   | 'x'
   | 'alert-triangle'
   | 'info'
+  | 'help-circle'
   | 'chevron-left'
   | 'chevron-right'
   | 'chevron-down'
@@ -30,6 +31,7 @@ export type IconName =
   | 'arrow-left-right'
   | 'clock'
   | 'plug'
+  | 'bbcode'
 
 const paths: Record<IconName, () => JSX.Element> = {
   folder: () => (
@@ -56,6 +58,13 @@ const paths: Record<IconName, () => JSX.Element> = {
       <circle cx="12" cy="12" r="9" />
       <path d="M12 11v5" />
       <path d="M12 8h.01" />
+    </>
+  ),
+  'help-circle': () => (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M9.5 9.5a2.5 2.5 0 0 1 4.9.8c0 1.6-2.4 2.1-2.4 3.5" />
+      <path d="M12 17h.01" />
     </>
   ),
   'chevron-left': () => <path d="M14.5 6 9 12l5.5 6" />,
@@ -200,6 +209,16 @@ const paths: Record<IconName, () => JSX.Element> = {
       <path d="M9 8V3" />
       <path d="M15 8V3" />
       <path d="M18 8v5a4 4 0 0 1-4 4h-4a4 4 0 0 1-4-4V8Z" />
+    </>
+  ),
+  // "[/b]", a nod to BBCode closing tags.
+  bbcode: () => (
+    <>
+      <path d="M5 5H3v14h2" />
+      <path d="M7.5 18 10 6" />
+      <path d="M12.5 6v12" />
+      <circle cx="15.2" cy="15.3" r="2.7" />
+      <path d="M19 5h2v14h-2" />
     </>
   )
 }

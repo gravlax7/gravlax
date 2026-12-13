@@ -64,12 +64,17 @@ function defaultConfig(): Config {
       remotePath: ''
     },
     naming: {
-      albumDescriptionTemplateId: 'peachfuzz',
       releaseFolderTemplate: '{artists} - {title} ({year}) [{source} {format}]',
       trackFileTemplate: '{trackNumber}. {title}',
       useVariousArtistsTrackFileTemplate: true,
       variousArtistsTrackFileTemplate: '{trackNumber}. {artist} - {title}',
       multiDiscFolderTemplate: 'Disc {discNumber}'
+    },
+    descriptions: {
+      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}',
+      releaseTemplate: '{{ spectrals }}',
+      transcodeTemplate: '{{ transcode_process }}',
+      includeFooter: true
     },
     spectral: {
       imageHost: '',

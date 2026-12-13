@@ -51,17 +51,9 @@ describe('IPC argument contract', () => {
     expect(parseIpcArguments('upload:searchTrackerGroups', [])).toEqual([])
   })
 
-  it('accepts BBCode preview text, including an empty description', () => {
-    expect(parseIpcArguments('upload:previewBbcode', [{ trackerId: 'redacted', source: '[b]Album[/b]' }])).toEqual([
-      { trackerId: 'redacted', source: '[b]Album[/b]' }
-    ])
-    expect(parseIpcArguments('upload:previewBbcode', [{ trackerId: 'orpheus', source: '' }])).toEqual([{ trackerId: 'orpheus', source: '' }])
-    expect(() => parseIpcArguments('upload:previewBbcode', [42])).toThrow()
-    expect(() => parseIpcArguments('upload:previewBbcode', [{ trackerId: 'other', source: 'x' }])).toThrow()
-  })
-
   it('accepts an update check without renderer-supplied input', () => {
     expect(parseIpcArguments('updates:check', [])).toEqual([])
+    expect(parseIpcArguments('config:currentDescriptionSample', [])).toEqual([])
   })
 
   it('accepts safe diagnostic commands and known health check sources', () => {
@@ -217,12 +209,17 @@ function configInput(): Config {
       remotePath: ''
     },
     naming: {
-      albumDescriptionTemplateId: 'peachfuzz',
       releaseFolderTemplate: '{title}',
       trackFileTemplate: '{title}',
       useVariousArtistsTrackFileTemplate: true,
       variousArtistsTrackFileTemplate: '{artist} - {title}',
       multiDiscFolderTemplate: '{discNumber}'
+    },
+    descriptions: {
+      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}',
+      releaseTemplate: '{{ spectrals }}',
+      transcodeTemplate: '{{ transcode_process }}',
+      includeFooter: true
     },
     spectral: {
       imageHost: '',

@@ -77,12 +77,17 @@ function baseConfig(overrides: Partial<Config> = {}): Config {
       remotePath: ''
     },
     naming: {
-      albumDescriptionTemplateId: 'peachfuzz',
       releaseFolderTemplate: '{artists} - {title}',
       trackFileTemplate: '{trackNumber}. {title}',
       useVariousArtistsTrackFileTemplate: true,
       variousArtistsTrackFileTemplate: '{trackNumber}. {artist} - {title}',
       multiDiscFolderTemplate: 'Disc {discNumber}'
+    },
+    descriptions: {
+      albumTemplate: '{{ artist }} - {{ album }}\n{{ tracklist }}',
+      releaseTemplate: '{{ spectrals }}',
+      transcodeTemplate: '{{ transcode_process }}',
+      includeFooter: true
     },
     spectral: {
       imageHost: '',

@@ -14,6 +14,7 @@ export const CONFIG_SECTION_IDS = [
   'torrentClient',
   'transfer',
   'naming',
+  'descriptions',
   'spectral',
   'cleanup',
   'workflow'
@@ -46,6 +47,7 @@ export interface Config {
   torrentClient: TorrentClientConfig
   transfer: TransferConfig
   naming: NamingConfig
+  descriptions: DescriptionsConfig
   spectral: SpectralConfig
   cleanup: CleanupConfig
   workflow: WorkflowConfig
@@ -152,12 +154,18 @@ export interface TransferConfig {
 }
 
 export interface NamingConfig {
-  albumDescriptionTemplateId: string
   releaseFolderTemplate: string
   trackFileTemplate: string
   useVariousArtistsTrackFileTemplate: boolean
   variousArtistsTrackFileTemplate: string
   multiDiscFolderTemplate: string
+}
+
+export interface DescriptionsConfig {
+  albumTemplate: string
+  releaseTemplate: string
+  transcodeTemplate: string
+  includeFooter: boolean
 }
 
 export interface SpectralConfig {

@@ -6,6 +6,7 @@ import type {
   BitDepth,
   Bitrate,
   HostedCoverImage,
+  Release,
   Track,
   UploadFormatPayload,
   UploadSnapshot,
@@ -20,9 +21,11 @@ import { readFLACStreamInfo } from '@main/core/tools/flacLayout'
 import {
   albumDescMetadataFromRelease,
   generateAlbumDescription,
-  generateReleaseDescription,
+  type AlbumDescMetadata,
   type TrackDescInput
-} from '@main/core/tools/upload/descriptions'
+} from '@shared/upload/albumDescription'
+import type { ReleaseTemplateInput } from '@shared/upload/releaseDescription'
+import { generateReleaseDescription } from '@main/core/tools/upload/descriptions'
 import {
   generateConversionDescription,
   generateTranscodeDescription
@@ -61,10 +64,14 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
     filePlan: s.files.apply.appliedHash ?? '',
     media: s.draft.sourceMedia,
     lossy: s.draft.lossyMaster,
-    albumDescriptionTemplateId: cfg.naming.albumDescriptionTemplateId,
+    albumTemplate: cfg.descriptions.albumTemplate,
+    releaseTemplate: cfg.descriptions.releaseTemplate,
+    transcodeTemplate: cfg.descriptions.transcodeTemplate,
+    includeFooter: cfg.descriptions.includeFooter,
     useUpcAsCatNo: cfg.workflow.useUpcAsCatNo,
     proposed: {
       artists: proposed.artists,
+      albumArtist: proposed.albumArtist,
       title: proposed.title,
       groupYear: proposed.groupYear,
       year: proposed.year,
@@ -88,6 +95,56 @@ export function fingerprintUploadInputs(s: State, cfg: Config, version: string):
   })
 }
 
+/** The open upload as album description input. Settings also previews it as a sample. */
+export async function albumDescriptionInput(
+  s: State,
+  release: Release = s.tags.proposed ?? {}
+): Promise<{ tracks: TrackDescInput[]; metadata: AlbumDescMetadata }> {
+  const tracks = await collectTrackDescInputs(
+    s.draft.workspacePath,
+    release.tracks,
+    s.files.apply.files.map((file) => file.currentPath)
+  )
+  const metadata = albumDescMetadataFromRelease(release, {
+    sourceUrl: s.metadata.selected?.url?.trim() || undefined,
+    formats: s.draft.sourceMedia || undefined
+  })
+  return { tracks, metadata }
+}
+
+/** The open upload as source release description input. Settings also previews it as a sample. */
+export function releaseDescriptionInput(
+  s: State,
+  release: Release = s.tags.proposed ?? {},
+  tracks: TrackDescInput[] = [],
+  version = ''
+): ReleaseTemplateInput {
+  const inspection = s.transcode.inspection
+  const depths = tracks.map((track) => track.bitDepth ?? 0).filter((depth) => depth > 0)
+  const rates = tracks.map((track) => track.sampleRate ?? 0).filter((rate) => rate > 0)
+  const hybrid = inspection?.hybrid ?? (new Set(depths).size > 1 || new Set(rates).size > 1)
+  const bitDepth = inspection
+    ? (inspection.encoding === '24bit Lossless' ? 24 : 16)
+    : (depths[0] ?? 16)
+  const sampleRate = inspection?.sampleRate ?? (rates[0] ?? 0)
+  return {
+    bitDepth,
+    sampleRate,
+    hybrid,
+    lossyMaster: s.draft.lossyMaster,
+    sourceMedia: s.draft.sourceMedia,
+    sourceUrl: s.metadata.selected?.url?.trim() || undefined,
+    metadataUrls: release.urls,
+    year: release.year || release.groupYear,
+    editionTitle: release.editionTitle,
+    label: release.label,
+    catNo: release.catNo,
+    comment: release.comment,
+    tracks,
+    version
+  }
+}
+
 export async function buildUploadSnapshot(
   s: State,
   cfg: Config,
@@ -96,35 +153,15 @@ export async function buildUploadSnapshot(
   const proposed = s.tags.proposed ?? {}
   const inspection = s.transcode.inspection
   const trackerIds = enabledTrackerOptions(cfg)
-  const sourceUrl = s.metadata.selected?.url?.trim() || undefined
   const orderedTrackPaths = s.files.apply.files.map((file) => file.currentPath)
-  const trackInputs = await collectTrackDescInputs(
-    s.draft.workspacePath,
-    proposed.tracks,
-    orderedTrackPaths
-  )
-  const albumDesc = generateAlbumDescription(
-    trackInputs,
-    albumDescMetadataFromRelease(proposed, {
-      sourceUrl,
-      formats: s.draft.sourceMedia || undefined,
-      templateId: cfg.naming.albumDescriptionTemplateId
-    })
-  )
-  const bitDepth = inspection?.encoding === '24bit Lossless' ? 24 : 16
-  const sampleRate = inspection?.sampleRate ?? 0
+  const { tracks: trackInputs, metadata } = await albumDescriptionInput(s)
+  const albumDesc = generateAlbumDescription(cfg.descriptions.albumTemplate, trackInputs, metadata)
   const hybrid = inspection?.hybrid ?? false
-  const sourceReleaseDesc = generateReleaseDescription({
-    bitDepth,
-    sampleRate,
-    hybrid,
-    lossyMaster: s.draft.lossyMaster,
-    sourceMedia: s.draft.sourceMedia,
-    sourceUrl,
-    metadataUrls: proposed.urls,
-    tracks: hybrid ? trackInputs : undefined,
-    version: options.version
-  })
+  const sourceReleaseDesc = generateReleaseDescription(
+    releaseDescriptionInput(s, proposed, trackInputs, options.version),
+    cfg.descriptions.releaseTemplate,
+    { includeFooter: cfg.descriptions.includeFooter }
+  )
 
   const logfileNames =
     s.draft.sourceMedia === 'CD'
@@ -165,7 +202,12 @@ export async function buildUploadSnapshot(
         bitrate: trackerEncoding(option.bitrate),
         otherBitrate: '',
         vbr: option.bitrate === 'V0',
-        releaseDesc: generateTranscodeDescription(option.bitrate as Bitrate, options.version),
+        releaseDesc: generateTranscodeDescription(
+          option.bitrate as Bitrate,
+          options.version,
+          cfg.descriptions.transcodeTemplate,
+          { includeFooter: cfg.descriptions.includeFooter }
+        ),
         logfileNames: []
       })
       continue
@@ -191,7 +233,9 @@ export async function buildUploadSnapshot(
           targetRate,
           targetDepth,
           options.version,
-          convertedTracks
+          convertedTracks,
+          cfg.descriptions.transcodeTemplate,
+          { includeFooter: cfg.descriptions.includeFooter }
         ),
         logfileNames: []
       })

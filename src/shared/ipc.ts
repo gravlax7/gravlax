@@ -16,6 +16,7 @@ import { UPLOAD_TRACKER_IDS } from './trackers'
 import { SOURCE_MEDIA_OPTIONS } from './upload/sourceMedia'
 import type { UploadStats } from './types/stats'
 import type { SalmonImportInput } from './config/salmonImport'
+import type { CurrentDescriptionSamples } from './upload/releaseDescription'
 import type { UpdateCheckResult } from './types/update'
 import type {
   HealthResult,
@@ -88,6 +89,7 @@ export interface IpcInvokeMap {
     args: [{ tomlPath: string; rcloneConfPath?: string }]
     result: { ok: true; input: SalmonImportInput } | { ok: false; error: string }
   }
+  'config:currentDescriptionSample': { args: []; result: CurrentDescriptionSamples | null }
   'stats:load': { args: []; result: UploadStats }
   'upload:getState': { args: []; result: UploadFlowStateJSON }
   'upload:setCurrentStep': { args: [number]; result: StepChangeResult }
@@ -128,7 +130,6 @@ export interface IpcInvokeMap {
   'upload:runTranscode': { args: []; result: void }
   'upload:ensureUploadReport': { args: []; result: void }
   'upload:updateUploadReport': { args: [Partial<UploadSnapshot>]; result: void }
-  'upload:previewBbcode': { args: [{ trackerId: UploadTrackerId; source: string }]; result: string }
   'upload:searchTrackerGroups': { args: [{ force?: boolean }?]; result: void }
   'upload:fetchTorrentGroup': { args: [UploadTrackerId, number]; result: TrackerGroupDetail }
   'upload:resolveTorrentGroupId': { args: [UploadTrackerId, number]; result: number | null }
@@ -243,12 +244,17 @@ const configInput: z.ZodType<Config> = z.object({
   torrentClient: torrentClientConfig,
   transfer: transferConfig,
   naming: z.object({
-    albumDescriptionTemplateId: z.string(),
     releaseFolderTemplate: z.string(),
     trackFileTemplate: z.string(),
     useVariousArtistsTrackFileTemplate: z.boolean(),
     variousArtistsTrackFileTemplate: z.string(),
     multiDiscFolderTemplate: z.string()
+  }),
+  descriptions: z.object({
+    albumTemplate: z.string(),
+    releaseTemplate: z.string(),
+    transcodeTemplate: z.string(),
+    includeFooter: z.boolean()
   }),
   spectral: z.object({
     imageHost: z.string(),
@@ -297,6 +303,7 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'config:readSalmonImportSources': z.tuple([
     z.object({ tomlPath: z.string().min(1), rcloneConfPath: z.string().optional() })
   ]),
+  'config:currentDescriptionSample': noArgs,
   'stats:load': noArgs,
   'upload:getState': noArgs,
   'upload:setCurrentStep': z.tuple([stepIndex]),
@@ -337,7 +344,6 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'upload:runTranscode': noArgs,
   'upload:ensureUploadReport': noArgs,
   'upload:updateUploadReport': z.tuple([objectInput<Partial<UploadSnapshot>>()]),
-  'upload:previewBbcode': z.tuple([z.object({ trackerId: trackerID, source: z.string() })]),
   'upload:searchTrackerGroups': optionalOneArgument(z.object({ force: z.boolean().optional() })),
   'upload:fetchTorrentGroup': z.tuple([trackerID, z.number().int().positive()]),
   'upload:resolveTorrentGroupId': z.tuple([trackerID, z.number().int().positive()]),

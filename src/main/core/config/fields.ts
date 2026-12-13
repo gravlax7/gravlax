@@ -174,8 +174,6 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
     case 'naming': {
       const c = cfg.naming
       switch (field) {
-        case 'albumDescriptionTemplateId':
-          return c.albumDescriptionTemplateId
         case 'releaseFolderTemplate':
           return c.releaseFolderTemplate
         case 'trackFileTemplate':
@@ -189,6 +187,12 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
       }
       break
     }
+    case 'descriptions':
+      if (field === 'albumTemplate') return cfg.descriptions.albumTemplate
+      if (field === 'releaseTemplate') return cfg.descriptions.releaseTemplate
+      if (field === 'transcodeTemplate') return cfg.descriptions.transcodeTemplate
+      if (field === 'includeFooter') return String(cfg.descriptions.includeFooter)
+      break
     case 'spectral': {
       const c = cfg.spectral
       switch (field) {
@@ -302,11 +306,15 @@ export function setFieldString(cfg: Config, section: SectionID, field: string, v
       if (field === 'remotePath') next.transfer.remotePath = value
       break
     case 'naming':
-      if (field === 'albumDescriptionTemplateId') next.naming.albumDescriptionTemplateId = value
       if (field === 'releaseFolderTemplate') next.naming.releaseFolderTemplate = value
       if (field === 'trackFileTemplate') next.naming.trackFileTemplate = value
       if (field === 'variousArtistsTrackFileTemplate') next.naming.variousArtistsTrackFileTemplate = value
       if (field === 'multiDiscFolderTemplate') next.naming.multiDiscFolderTemplate = value
+      break
+    case 'descriptions':
+      if (field === 'albumTemplate') next.descriptions.albumTemplate = value
+      if (field === 'releaseTemplate') next.descriptions.releaseTemplate = value
+      if (field === 'transcodeTemplate') next.descriptions.transcodeTemplate = value
       break
     case 'spectral':
       if (field === 'imageHost') next.spectral.imageHost = value
@@ -397,6 +405,9 @@ export function setFieldBool(cfg: Config, section: SectionID, field: string, val
       break
     case 'naming':
       if (field === 'useVariousArtistsTrackFileTemplate') next.naming.useVariousArtistsTrackFileTemplate = value
+      break
+    case 'descriptions':
+      if (field === 'includeFooter') next.descriptions.includeFooter = value
       break
     case 'workflow':
       if (field === 'confirmBeforeWrites') next.workflow.confirmBeforeWrites = value

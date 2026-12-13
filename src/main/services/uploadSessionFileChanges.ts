@@ -143,6 +143,7 @@ export class UploadSessionFileChanges {
           state.transcode.inspection?.encoding,
           state.fileChecks?.audio?.highestBitDepth
         ),
+        audio: state.fileChecks?.audio,
         writeTags
       }
       const nextFlags = nextRenameFlagsForPathLimits(planInput)

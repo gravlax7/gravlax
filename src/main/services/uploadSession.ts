@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { access, rename, rm } from 'node:fs/promises'
 import { basename, dirname, join, resolve } from 'node:path'
 import type { Config } from '@shared/types/config'
+import type { CurrentDescriptionSamples } from '@shared/upload/releaseDescription'
 import type { WorkspaceInfo } from '@shared/ipc'
 import type {
   MetadataSelection,
@@ -18,6 +19,8 @@ import type {
   UploadTrackerId
 } from '@shared/types'
 import {
+  albumDescriptionInput,
+  releaseDescriptionInput,
   clearMetadataSelection,
   clearFileChecks,
   clearTagsRelease,
@@ -287,6 +290,22 @@ export class UploadSession {
     if (!(this.state.upload.selectedTrackerIds ?? []).includes(id) ||
         !trackerHealthStore.ready(cfg, id)) {
       throw new Error(`${trackerName(id)} is not selected or its health checks have not passed.`)
+    }
+  }
+
+  /** The open upload as description template samples, once it has tags. */
+  async descriptionSample(): Promise<CurrentDescriptionSamples | null> {
+    const state = this.state
+    const release = state.tags.proposed ?? state.tags.current
+    if (!state.draft.workspacePath || !release?.tracks?.length) return null
+    const { tracks, metadata } = await albumDescriptionInput(state, release)
+    return {
+      album: { id: 'current', name: 'Current upload', tracks, metadata },
+      release: {
+        id: 'current',
+        name: 'Current upload',
+        input: releaseDescriptionInput(state, release, tracks, this.deps.appVersion)
+      }
     }
   }
 
@@ -719,6 +738,7 @@ export class UploadSession {
           next.transcode.inspection?.encoding,
           next.fileChecks?.audio?.highestBitDepth
         ),
+        audio: next.fileChecks?.audio,
         writeTags: !isKeepExistingSelection(next.metadata.selected)
       })
       next = {
@@ -1064,8 +1084,10 @@ export class UploadSession {
     }))
     this.apply(
       markBackgroundTaskRunning(
-        setTranscodeJobs(setTranscodePhase(this.state, 'running'), jobs)
-      , 'transcode')
+        setTranscodeJobs(setTranscodePhase(this.state, 'running'), jobs),
+        'transcode',
+        'Transcoding formats'
+      )
     )
 
     await this.transcode.run(
@@ -1305,7 +1327,11 @@ export class UploadSession {
     const workspacePath = this.state.draft.workspacePath
     const mqaPaths = this.state.fileChecks.mqa.mqaPaths
     this.apply(
-      markBackgroundTaskRunning(setTranscodePhase(this.state, 'inspecting'), 'transcode')
+      markBackgroundTaskRunning(
+        setTranscodePhase(this.state, 'inspecting'),
+        'transcode',
+        'Inspecting transcode options'
+      )
     )
 
     void this.transcode.run(

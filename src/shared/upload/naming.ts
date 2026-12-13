@@ -42,9 +42,11 @@ export interface FilesRenamePlan {
 const TRACK_KEYS = new Set(['trackNumber', 'discNumber', 'title', 'artist'])
 const DISC_KEYS = new Set(['discNumber', 'discTotal'])
 const UNICODE_FORMAT_CHARACTERS = /\p{Cf}/gu
+const LEGACY_FOLDER_KEYS = new Set(['groupYear', 'upc', 'encoding', 'releaseType'])
 const FOLDER_KEYS = new Set([
-  'artists', 'albumArtist', 'title', 'year', 'groupYear', 'editionTitle', 'label',
-  'catNo', 'upc', 'catNoOrUpc', 'source', 'format', 'encoding', 'releaseType'
+  'artists', 'albumArtist', 'title', 'year', 'editionTitle', 'label',
+  'catNo', 'catNoOrUpc', 'source', 'format', 'hiRes',
+  ...LEGACY_FOLDER_KEYS
 ])
 
 interface TemplatePart {
@@ -186,8 +188,14 @@ export function previewReleaseFolderTemplate(template: string): ReleaseFolderPre
   if (template.trim() === '' || errors.length > 0) {
     return { flac16: '', flac24: '', mp3V0: '', errors, warnings }
   }
-  const flac16 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', 'Lossless')
-  const flac24 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', '24bit Lossless')
+  const flac16 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', 'Lossless', {
+    highestBitDepth: 16,
+    highestSampleRate: 44100
+  })
+  const flac24 = renderReleaseFolder(template, SAMPLE_PREVIEW_RELEASE, 'WEB', '24bit Lossless', {
+    highestBitDepth: 24,
+    highestSampleRate: 96000
+  })
   const mp3V0 = projectMp3FolderName(flac16, 'V0')
   return { flac16, flac24, mp3V0, errors, warnings }
 }
@@ -210,12 +218,19 @@ export function trackFileTemplateFor(naming: NamingConfig, release: Release): st
     : naming.trackFileTemplate
 }
 
+export interface ReleaseFolderAudioInfo {
+  highestBitDepth?: number
+  highestSampleRate?: number
+  mixedSampleRate?: boolean
+}
+
 export type FilesRenamePlanInput = {
   release: Release
   files: FilesSnapshot
   naming: NamingConfig
   sourceMedia: SourceMedia | ''
   encoding?: TranscodeEncoding
+  audio?: ReleaseFolderAudioInfo
   writeTags?: boolean
 }
 
@@ -275,7 +290,8 @@ export function buildFilesRenamePlan(input: FilesRenamePlanInput): FilesRenamePl
     naming.releaseFolderTemplate,
     release,
     input.sourceMedia,
-    input.encoding
+    input.encoding,
+    input.audio
   )
   const folderName = files.apply.grandfathered
     ? files.apply.currentFolderName
@@ -436,15 +452,30 @@ export function buildFilesRenamePlan(input: FilesRenamePlanInput): FilesRenamePl
   }
 }
 
+function formatHiResTag(
+  encoding: TranscodeEncoding | undefined,
+  audio?: ReleaseFolderAudioInfo
+): string {
+  const is24Bit = encoding === '24bit Lossless' || (audio?.highestBitDepth ?? 0) >= 24
+  if (!is24Bit) return ''
+  if (audio?.mixedSampleRate || !audio?.highestSampleRate) return '24bit'
+  const khz = Number((audio.highestSampleRate / 1000).toFixed(1))
+  return `24-${khz}`
+}
+
 function renderReleaseFolder(
   template: string,
   release: Release,
   sourceMedia: SourceMedia | '',
-  encoding?: TranscodeEncoding
+  encoding?: TranscodeEncoding,
+  audio?: ReleaseFolderAudioInfo
 ): string {
   const year = dateYear(release.year || release.groupYear)
   const catNo = release.catNo ?? ''
   const upc = release.upc ?? ''
+  const usesHiRes = parseNamingTemplate(template).parts.some(
+    (part) => part.kind === 'field' && part.value === 'hiRes'
+  )
   return sanitize(renderTemplate(template, {
     artists: mainArtists(release.artists),
     albumArtist: release.albumArtist ?? '',
@@ -457,9 +488,10 @@ function renderReleaseFolder(
     upc,
     catNoOrUpc: catNo.trim() ? catNo : upc,
     source: sourceMedia,
-    format: encoding === '24bit Lossless' ? '24bit FLAC' : 'FLAC',
+    format: encoding === '24bit Lossless' && !usesHiRes ? '24bit FLAC' : 'FLAC',
     encoding: encoding ?? 'Lossless',
-    releaseType: release.releaseType ?? ''
+    releaseType: release.releaseType ?? '',
+    hiRes: formatHiResTag(encoding, audio)
   }))
 }
 
@@ -752,7 +784,7 @@ export function nextRenameFlagsForPathLimits(input: FilesRenamePlanInput): {
   return { renameReleaseFolder: true, renameTrackFiles: true }
 }
 
-const HI_RES_TAG = /\b24-(?:44(?:\.1)?|48|88(?:\.2)?|96|176(?:\.4)?|192)\b/i
+const HI_RES_TAG = /\b24-(?:44(?:\.1)?|48|88(?:\.2)?|96|176(?:\.4)?|192)\b|\b24 ?bit(?!\s+FLAC)\b/i
 
 function stripHiResTag(value: string): string {
   return cleanBracketGroups(value.replace(HI_RES_TAG, ''))

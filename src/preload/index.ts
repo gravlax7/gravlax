@@ -45,7 +45,8 @@ const api = {
       apiKey: IpcInvokeArgs<'config:testImageHost'>[1]
     ) => invoke('config:testImageHost', hostId, apiKey),
     readSalmonImportSources: (options: IpcInvokeArgs<'config:readSalmonImportSources'>[0]) =>
-      invoke('config:readSalmonImportSources', options)
+      invoke('config:readSalmonImportSources', options),
+    currentDescriptionSample: () => invoke('config:currentDescriptionSample')
   },
   stats: {
     load: () => invoke('stats:load'),
@@ -95,7 +96,6 @@ const api = {
     ensureUploadReport: () => invoke('upload:ensureUploadReport'),
     updateUploadReport: (patch: IpcInvokeArgs<'upload:updateUploadReport'>[0]) =>
       invoke('upload:updateUploadReport', patch),
-    previewBbcode: (options: IpcInvokeArgs<'upload:previewBbcode'>[0]) => invoke('upload:previewBbcode', options),
     searchTrackerGroups: (options?: IpcInvokeArgs<'upload:searchTrackerGroups'>[0]) =>
       invoke('upload:searchTrackerGroups', options),
     fetchTorrentGroup: (

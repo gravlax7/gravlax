@@ -9,6 +9,8 @@ import {
   validate
 } from '@main/core/config'
 import { mergeLoadedConfig } from '@main/core/config/store'
+import { DEFAULT_ALBUM_TEMPLATE } from '@shared/upload/albumDescription'
+import { DEFAULT_RELEASE_TEMPLATE, DEFAULT_TRANSCODE_TEMPLATE } from '@shared/upload/releaseDescription'
 
 describe('config', () => {
   it('default includes every section with expected values', () => {
@@ -17,7 +19,9 @@ describe('config', () => {
     expect(cfg.naming.trackFileTemplate).not.toBe('')
     expect(cfg.naming.useVariousArtistsTrackFileTemplate).toBe(true)
     expect(cfg.naming.variousArtistsTrackFileTemplate).toBe('{trackNumber}. {artist} - {title}')
-    expect(cfg.naming.albumDescriptionTemplateId).toBe('peachfuzz')
+    expect(cfg.descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
+    expect(cfg.descriptions.releaseTemplate).toBe(DEFAULT_RELEASE_TEMPLATE)
+    expect(cfg.descriptions.transcodeTemplate).toBe(DEFAULT_TRANSCODE_TEMPLATE)
     expect(cfg.tools).toEqual({
       sox: '',
       flac: '',
@@ -177,6 +181,69 @@ describe('config', () => {
     const changed = setFieldBool(defaultConfig(), 'naming', 'useVariousArtistsTrackFileTemplate', false)
     expect(fieldBoolValue(changed, 'naming', 'useVariousArtistsTrackFileTemplate')).toBe(false)
     expect(resetSection(changed, 'naming').naming.useVariousArtistsTrackFileTemplate).toBe(true)
+  })
+
+  it('carries a chosen built-in description template over to the editable one', () => {
+    const ops = mergeLoadedConfig({ naming: { albumDescriptionTemplateId: 'ops' } })
+    expect(ops.descriptions.albumTemplate).toContain('[b]Label / Cat#:[/b]')
+    expect(ops.descriptions.albumTemplate).not.toContain('country')
+    expect(ops.naming).not.toHaveProperty('albumDescriptionTemplateId')
+
+    const peachfuzz = mergeLoadedConfig({ naming: { albumDescriptionTemplateId: 'peachfuzz' } })
+    expect(peachfuzz.descriptions.albumTemplate).toBe(DEFAULT_ALBUM_TEMPLATE)
+
+    const custom = mergeLoadedConfig({
+      naming: { albumDescriptionTemplateId: 'ops' },
+      descriptions: { albumTemplate: 'mine' }
+    })
+    expect(custom.descriptions).toEqual({
+      albumTemplate: 'mine',
+      releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: true
+    })
+
+    const partial = mergeLoadedConfig({ descriptions: { releaseTemplate: 'rel', includeFooter: false } })
+    expect(partial.descriptions).toEqual({
+      albumTemplate: DEFAULT_ALBUM_TEMPLATE,
+      releaseTemplate: 'rel',
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: false
+    })
+  })
+
+  it('keeps every former built-in description template valid', () => {
+    for (const id of ['bbcode', 'plain', 'minimal', 'ops']) {
+      const cfg = mergeLoadedConfig({ naming: { albumDescriptionTemplateId: id } })
+      expect(validate(cfg).filter((issue) => issue.section === 'descriptions')).toEqual([])
+    }
+  })
+
+  it('blocks saving broken album, release, or transcode templates', () => {
+    const cfg = defaultConfig()
+    cfg.descriptions.albumTemplate = '{{ artist }} - {{ album }}{% if year %}'
+    cfg.descriptions.releaseTemplate = '[b]{{ spectrals }}'
+    cfg.descriptions.transcodeTemplate = '{{ source_torrent }}{% if format %}'
+    const issues = validate(cfg).filter((issue) => issue.section === 'descriptions')
+    const messages = issues.map((issue) => issue.message)
+    expect(messages).toContain('{% if %} is never closed with {% endif %}.')
+    expect(messages.some((m) => m.startsWith('The tracklist is missing'))).toBe(true)
+    expect(issues).toContainEqual({
+      section: 'descriptions',
+      field: 'releaseTemplate',
+      message: '[b] is never closed with [/b].'
+    })
+    expect(issues).toContainEqual({
+      section: 'descriptions',
+      field: 'transcodeTemplate',
+      message: '{% if %} is never closed with {% endif %}.'
+    })
+    expect(resetSection(cfg, 'descriptions').descriptions).toEqual({
+      albumTemplate: DEFAULT_ALBUM_TEMPLATE,
+      releaseTemplate: DEFAULT_RELEASE_TEMPLATE,
+      transcodeTemplate: DEFAULT_TRANSCODE_TEMPLATE,
+      includeFooter: true
+    })
   })
 
   it('does not require the various-artists template when the toggle is off', () => {

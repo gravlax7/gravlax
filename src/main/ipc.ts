@@ -7,7 +7,6 @@ import type { UploadStatsService } from './services/uploadStatsService'
 import { runHealthcheck } from './services/healthcheck'
 import { readSalmonImportSources } from './services/salmonImportService'
 import type { ToolResolver } from './core/tools/binaries'
-import { previewBbcode } from './core/tools/trackers/preview'
 import { testTrackerConnection } from './core/tools/trackers/health'
 import { testImageHostConnection } from './core/tools/imagehosts/health'
 import { testQBittorrentConnection } from './core/tools/torrentClient'
@@ -69,6 +68,7 @@ export function registerIpc(deps: IpcDeps): void {
   )
   handle('config:testImageHost', (hostId, apiKey) => testImageHostConnection(hostId, apiKey))
   handle('config:readSalmonImportSources', (options) => readSalmonImportSources(options))
+  handle('config:currentDescriptionSample', () => upload.descriptionSample())
   handle('stats:load', () => stats.get())
 
   handle('upload:setCurrentStep', (index) => upload.setCurrentStep(index))
@@ -108,11 +108,6 @@ export function registerIpc(deps: IpcDeps): void {
   handle('upload:runTranscode', () => upload.runTranscode())
   handle('upload:ensureUploadReport', () => upload.ensureUploadReport())
   handle('upload:updateUploadReport', (patch) => upload.updateUploadReport(patch))
-  handle('upload:previewBbcode', ({ trackerId, source }) => {
-    const cfg = config.get()
-    upload.assertTrackerRequest(trackerId, cfg)
-    return previewBbcode(cfg, trackerId, source, undefined, (id) => upload.assertTrackerRequest(id, cfg))
-  })
   handle('upload:searchTrackerGroups', async (options) => upload.searchTrackerGroups(options ?? {}))
   handle('upload:fetchTorrentGroup', (trackerId, groupId) => upload.fetchTorrentGroup(trackerId, groupId))
   handle('upload:resolveTorrentGroupId', (trackerId, torrentId) => upload.resolveTorrentGroupId(trackerId, torrentId))

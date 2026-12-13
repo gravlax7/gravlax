@@ -212,13 +212,36 @@ export function normalizeWorkflow(raw: unknown, base: Config['workflow']): Confi
   return next
 }
 
+/** Built-in templates users could pick before the template became editable. */
+const LEGACY_ALBUM_TEMPLATES: Record<string, string> = {
+  bbcode: '[b]{{ artist }}[/b] - [b]{{ album }}[/b]{% if year %} ({{ year }}){% endif %}\n\n{% if label %}[b]Label:[/b] {{ label }}{% if catalog %} — {{ catalog }}{% endif %}\n{% endif %}{% if formats %}[b]Format:[/b] {{ formats }}\n{% endif %}{% if genres %}[b]Genre:[/b] {{ genres }}\n{% endif %}\n[b]Tracklist:[/b]\n{{ tracklist }}{% if source_url %}\nMore info: [url={{ source_url }}]{{ source }}[/url]{% endif %}',
+  plain: '{{ artist }} - {{ album }}{% if year %} ({{ year }}){% endif %}\n\n{% if label %}Label: {{ label }}{% if catalog %} — {{ catalog }}{% endif %}\n{% endif %}{% if formats %}Format: {{ formats }}\n{% endif %}{% if genres %}Genre: {{ genres }}\n{% endif %}\nTracklist:\n{{ tracklist }}{% if source_url %}\nMore info: {{ source_url }}{% endif %}',
+  minimal: '[b]{{ artist }} - {{ album }}[/b]{% if year %} ({{ year }}){% endif %}{% if label %} | {{ label }}{% endif %}\n\n{{ tracklist }}{% if source_url %}\nMore info: [url={{ source_url }}]{{ source }}[/url]{% endif %}',
+  ops: '[b]{{ artist }}[/b] - [b]{{ album }}[/b]{% if year %} ({{ year }}){% endif %}\n\n{% if label %}[b]Label / Cat#:[/b] {{ label }}{% if catalog %} / {{ catalog }}{% endif %}\n{% endif %}{% if genres %}[b]Genre:[/b] {{ genres }}\n{% endif %}{% if formats %}[b]Media:[/b] {{ formats }}\n{% endif %}\n[b]Track Listing:[/b]\n{{ tracklist }}{% if source_url %}\n\n[size=1]More info: [url={{ source_url }}]{{ source }}[/url][/size]{% endif %}'
+}
+
+export function normalizeDescriptions(
+  raw: unknown,
+  rawNaming: unknown,
+  base: Config['descriptions']
+): Config['descriptions'] {
+  const obj = raw && typeof raw === 'object' ? raw as Record<string, unknown> : {}
+  const legacyId = rawNaming && typeof rawNaming === 'object'
+    ? (rawNaming as Record<string, unknown>).albumDescriptionTemplateId
+    : undefined
+  const legacy = typeof legacyId === 'string' ? LEGACY_ALBUM_TEMPLATES[legacyId] : undefined
+  return {
+    albumTemplate: typeof obj.albumTemplate === 'string' ? obj.albumTemplate : (legacy ?? base.albumTemplate),
+    releaseTemplate: typeof obj.releaseTemplate === 'string' ? obj.releaseTemplate : base.releaseTemplate,
+    transcodeTemplate: typeof obj.transcodeTemplate === 'string' ? obj.transcodeTemplate : base.transcodeTemplate,
+    includeFooter: typeof obj.includeFooter === 'boolean' ? obj.includeFooter : base.includeFooter
+  }
+}
+
 export function normalizeNaming(raw: unknown, base: Config['naming']): Config['naming'] {
   if (!raw || typeof raw !== 'object') return base
   const obj = raw as Record<string, unknown>
   const next = structuredClone(base)
-  if (typeof obj.albumDescriptionTemplateId === 'string') {
-    next.albumDescriptionTemplateId = obj.albumDescriptionTemplateId
-  }
   if (typeof obj.releaseFolderTemplate === 'string') {
     next.releaseFolderTemplate = obj.releaseFolderTemplate
   }
@@ -322,6 +345,10 @@ export function mergeLoadedConfig(raw: unknown): Config {
     }
     if (key === 'naming') {
       cfg.naming = normalizeNaming(obj.naming, cfg.naming)
+      continue
+    }
+    if (key === 'descriptions') {
+      cfg.descriptions = normalizeDescriptions(obj.descriptions, obj.naming, cfg.descriptions)
       continue
     }
     if (key === 'imageHosts') {
