@@ -161,12 +161,13 @@ async function flacToMp3(
     await new Promise<void>((resolve, reject) => {
       const flac = spawn(flacExecutable, ['-Vdsc', '-o', '-', flacPath], {
         stdio: ['ignore', 'pipe', 'pipe'],
-        signal
+        signal,
+        windowsHide: true
       })
       const lame = spawn(
         lameExecutable,
         [...LAME_COMMAND_MAP[bitrate], '--quiet', '--add-id3v2', '--ignore-tag-errors', '-', tempName],
-        { stdio: ['pipe', 'ignore', 'pipe'], cwd: mp3Dir, signal }
+        { stdio: ['pipe', 'ignore', 'pipe'], cwd: mp3Dir, signal, windowsHide: true }
       )
 
       let flacErr = ''

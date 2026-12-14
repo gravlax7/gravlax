@@ -49,7 +49,7 @@ async function runFlacDecode(
         `--until=${sampleRate}`,
         path
       ],
-      { signal }
+      { signal, windowsHide: true }
     )
     const chunks: Buffer[] = []
     const errChunks: Buffer[] = []
