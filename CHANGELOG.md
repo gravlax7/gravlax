@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.8.1](https://github.com/gravlax7/gravlax/compare/v0.8.0...v0.8.1) (2026-12-14)
+
+
+### Bug Fixes
+
+* **windows:** hide spawned tool console windows ([#24](https://github.com/gravlax7/gravlax/issues/24)) ([1de2a54](https://github.com/gravlax7/gravlax/commit/1de2a541cc603a58cf86f831c8c89a2685b83d3f))
+
 ## [0.8.0](https://github.com/gravlax7/gravlax/compare/v0.7.3...v0.8.0) (2026-12-13)
 
 
