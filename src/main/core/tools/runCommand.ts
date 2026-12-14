@@ -24,7 +24,8 @@ export async function runCommand(
       const child = spawn(executable, args, {
         signal,
         cwd: options.cwd,
-        stdio: [inputHandle ? inputHandle.fd : 'pipe', 'pipe', 'pipe']
+        stdio: [inputHandle ? inputHandle.fd : 'pipe', 'pipe', 'pipe'],
+        windowsHide: true
       })
       const out: Buffer[] = []
       const err: Buffer[] = []
