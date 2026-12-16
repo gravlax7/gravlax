@@ -5,6 +5,7 @@ import type { ConnectionTestResult } from '@shared/ipc'
 import type { TransferConfig } from '@shared/types/config'
 import { enumerateReleaseFiles } from '@main/core/tools/releaseFiles'
 import type { TransferProgress, TransferProgressCallback } from './progress'
+import { knownHosts } from './knownHosts'
 
 export type SftpProgress = TransferProgress
 export type SftpProgressCallback = TransferProgressCallback
@@ -123,9 +124,18 @@ async function connect(
   cfg: TransferConfig,
   readyTimeout = 15_000
 ): Promise<{ client: Client; sftp: SFTPWrapper }> {
+  const host = cfg.host.trim()
+  const port = cfg.port || 22
+  const hosts = await knownHosts(host, port)
+  let failure: string | undefined
   const connectConfig: ConnectConfig = {
-    host: cfg.host.trim(),
-    port: cfg.port || 22,
+    host,
+    port,
+    algorithms: { serverHostKey: hosts.algorithms },
+    hostVerifier(key: Buffer) {
+      failure = hosts.verificationError(key)
+      return failure === undefined
+    },
     username: cfg.username.trim(),
     readyTimeout
   }
@@ -139,7 +149,7 @@ async function connect(
     await new Promise<void>((resolve, reject) => {
       client
         .on('ready', () => resolve())
-        .on('error', reject)
+        .on('error', (err) => reject(failure ? new Error(failure) : err))
         .connect(connectConfig)
     })
 
