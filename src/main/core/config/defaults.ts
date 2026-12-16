@@ -59,6 +59,7 @@ export function defaultConfig(): Config {
       port: 22,
       username: '',
       password: '',
+      useAgent: false,
       privateKeyPath: '',
       remotePath: ''
     },

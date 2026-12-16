@@ -6,6 +6,8 @@ import type { TransferConfig } from '@shared/types/config'
 import { enumerateReleaseFiles } from '@main/core/tools/releaseFiles'
 import type { TransferProgress, TransferProgressCallback } from './progress'
 
+const AGENT_TIMEOUT_MS = 60_000
+
 export type SftpProgress = TransferProgress
 export type SftpProgressCallback = TransferProgressCallback
 
@@ -16,7 +18,10 @@ export interface SftpUploadFolderOptions {
   signal?: AbortSignal
 }
 
-export async function testSftpConnection(cfg: TransferConfig, timeoutMs = 15_000): Promise<void> {
+export async function testSftpConnection(
+  cfg: TransferConfig,
+  timeoutMs = cfg.useAgent ? AGENT_TIMEOUT_MS : 15_000
+): Promise<void> {
   const { client, sftp } = await connect(cfg, timeoutMs)
   try {
     const remotePath = cfg.remotePath.trim()
@@ -30,7 +35,7 @@ export async function testSftpConnection(cfg: TransferConfig, timeoutMs = 15_000
 
 export async function testSeedboxConnection(
   cfg: TransferConfig,
-  timeoutMs = 5000
+  timeoutMs = cfg.useAgent ? AGENT_TIMEOUT_MS : 5000
 ): Promise<ConnectionTestResult> {
   const host = cfg.host.trim()
   if (host === '') return { ok: false, error: 'SFTP host is required' }
@@ -38,8 +43,8 @@ export async function testSeedboxConnection(
     return { ok: false, error: 'SFTP port must be between 1 and 65535' }
   }
   if (cfg.username.trim() === '') return { ok: false, error: 'Username is required' }
-  if (cfg.password === '' && cfg.privateKeyPath.trim() === '') {
-    return { ok: false, error: 'Password or private key is required' }
+  if (!cfg.useAgent && cfg.password === '' && cfg.privateKeyPath.trim() === '') {
+    return { ok: false, error: 'Use an SSH agent, password or private key' }
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -121,7 +126,7 @@ export async function uploadFolderViaSftp(
 
 async function connect(
   cfg: TransferConfig,
-  readyTimeout = 15_000
+  readyTimeout = cfg.useAgent ? AGENT_TIMEOUT_MS : 15_000
 ): Promise<{ client: Client; sftp: SFTPWrapper }> {
   const connectConfig: ConnectConfig = {
     host: cfg.host.trim(),
@@ -129,9 +134,14 @@ async function connect(
     username: cfg.username.trim(),
     readyTimeout
   }
-  if (cfg.password) connectConfig.password = cfg.password
-  if (cfg.privateKeyPath.trim() !== '') {
-    connectConfig.privateKey = await readFile(cfg.privateKeyPath.trim())
+  if (cfg.useAgent) {
+    const agent = process.env.SSH_AUTH_SOCK?.trim() ||
+      (process.platform === 'win32' ? String.raw`\\.\pipe\openssh-ssh-agent` : '')
+    if (!agent) throw new Error('SSH agent unavailable. Set SSH_AUTH_SOCK before starting Gravlax.')
+    connectConfig.agent = agent
+  } else {
+    if (cfg.password) connectConfig.password = cfg.password
+    if (cfg.privateKeyPath.trim()) connectConfig.privateKey = await readFile(cfg.privateKeyPath.trim())
   }
 
   const client = new Client()

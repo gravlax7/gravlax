@@ -164,6 +164,8 @@ export function fieldValue(cfg: Config, section: SectionID, field: string): stri
           return c.username
         case 'password':
           return c.password
+        case 'useAgent':
+          return String(c.useAgent)
         case 'privateKeyPath':
           return c.privateKeyPath
         case 'remotePath':
@@ -397,6 +399,7 @@ export function setFieldBool(cfg: Config, section: SectionID, field: string, val
       break
     case 'transfer':
       if (field === 'enabled') next.transfer.enabled = value
+      if (field === 'useAgent') next.transfer.useAgent = value
       break
     case 'cleanup':
       if (field === 'deleteOriginalFolder') next.cleanup.deleteOriginalFolder = value

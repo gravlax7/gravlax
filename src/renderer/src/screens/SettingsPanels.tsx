@@ -60,6 +60,7 @@ export function SeedboxPanel(props: {
       props.config.port,
       props.config.username,
       props.config.password,
+      props.config.useAgent,
       props.config.privateKeyPath,
       props.config.remotePath
     ])
@@ -148,6 +149,13 @@ export function SeedboxPanel(props: {
         <section class="flex flex-col gap-4">
           <h3 class="m-0 text-lg font-bold text-fg leading-[1.25]">Authentication</h3>
 
+          <ToggleField
+            on={props.config.useAgent}
+            label="Use SSH agent"
+            description="The agent may offer multiple public keys. Saved passwords and key files are ignored."
+            onChange={(useAgent) => patch({ useAgent })}
+          />
+
           <div class="grid grid-cols-1 @lg:grid-cols-2 gap-3 items-start">
             <Field label="Username" for="sb-user" issue={issueFor('username')}>
               <Input
@@ -162,49 +170,53 @@ export function SeedboxPanel(props: {
               />
             </Field>
 
-            <Field label="Password" for="sb-pass" issue={issueFor('password')}>
-              <SensitiveInput
-                id="sb-pass"
-                label="Password"
-                value={props.config.password}
-                invalid={Boolean(issueFor('password'))}
-                revealed={Boolean(props.revealed['transfer.password'])}
-                onReveal={() => props.onReveal('password')}
-                onInput={(password) => patch({ password })}
-              />
-            </Field>
+            <Show when={!props.config.useAgent}>
+              <Field label="Password" for="sb-pass" issue={issueFor('password')}>
+                <SensitiveInput
+                  id="sb-pass"
+                  label="Password"
+                  value={props.config.password}
+                  invalid={Boolean(issueFor('password'))}
+                  revealed={Boolean(props.revealed['transfer.password'])}
+                  onReveal={() => props.onReveal('password')}
+                  onInput={(password) => patch({ password })}
+                />
+              </Field>
+            </Show>
           </div>
 
-          <Field
-            label="Private key path"
-            for="sb-key"
-            issue={issueFor('privateKeyPath')}
-            hint="Optional SSH private key, used instead of or alongside a password."
-          >
-            <div class="flex gap-2">
-              <Input
-                id="sb-key"
-                surface="surface"
-                mono
-                invalid={Boolean(issueFor('privateKeyPath'))}
-                class="flex-1"
-                type="text"
-                placeholder="Optional"
-                value={props.config.privateKeyPath}
-                onInput={(e) => patch({ privateKeyPath: e.currentTarget.value })}
-                onKeyDown={blurOnEnter}
-              />
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  const picked = await props.onPickPrivateKey()
-                  if (picked) patch({ privateKeyPath: picked })
-                }}
-              >
-                Browse
-              </Button>
-            </div>
-          </Field>
+          <Show when={!props.config.useAgent}>
+            <Field
+              label="Private key path"
+              for="sb-key"
+              issue={issueFor('privateKeyPath')}
+              hint="Optional SSH private key, used instead of or alongside a password."
+            >
+              <div class="flex gap-2">
+                <Input
+                  id="sb-key"
+                  surface="surface"
+                  mono
+                  invalid={Boolean(issueFor('privateKeyPath'))}
+                  class="flex-1"
+                  type="text"
+                  placeholder="Optional"
+                  value={props.config.privateKeyPath}
+                  onInput={(e) => patch({ privateKeyPath: e.currentTarget.value })}
+                  onKeyDown={blurOnEnter}
+                />
+                <Button
+                  variant="secondary"
+                  onClick={async () => {
+                    const picked = await props.onPickPrivateKey()
+                    if (picked) patch({ privateKeyPath: picked })
+                  }}
+                >
+                  Browse
+                </Button>
+              </div>
+            </Field>
+          </Show>
         </section>
       </div>
     </div>

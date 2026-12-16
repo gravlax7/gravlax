@@ -125,6 +125,7 @@ export function normalizeTransfer(raw: unknown, base: Config['transfer']): Confi
   if (typeof obj.port === 'number' && Number.isFinite(obj.port)) next.port = obj.port
   if (typeof obj.username === 'string') next.username = obj.username
   if (typeof obj.password === 'string') next.password = obj.password
+  if (typeof obj.useAgent === 'boolean') next.useAgent = obj.useAgent
   if (typeof obj.privateKeyPath === 'string') next.privateKeyPath = obj.privateKeyPath
   if (typeof obj.remotePath === 'string') next.remotePath = obj.remotePath
   return next
