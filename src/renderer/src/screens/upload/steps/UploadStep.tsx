@@ -472,7 +472,7 @@ export function UploadStep(props: {
   })
 
   const patch = (next: Parameters<typeof window.gravlax.upload.updateUploadReport>[0]): void => {
-    void window.gravlax.upload.updateUploadReport(snapshot(next))
+    void window.gravlax.upload.updateUploadReport(next)
   }
 
   const toggleTracker = (id: UploadTrackerId): void => {
@@ -484,7 +484,9 @@ export function UploadStep(props: {
   }
 
   const updateFormat = (index: number, next: Partial<UploadFormatPayload>): void => {
-    const formats = (upload().formats ?? []).map((f, i) => (i === index ? { ...f, ...next } : f))
+    const formats = snapshot(upload().formats ?? []).map((f, i) =>
+      i === index ? { ...f, ...next } : f
+    )
     patch({ formats })
   }
 

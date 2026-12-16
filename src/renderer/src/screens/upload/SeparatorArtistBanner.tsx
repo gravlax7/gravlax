@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js'
+import { For, Show, snapshot } from 'solid-js'
 import type { Release } from '@shared/types'
 import {
   applySeparatorArtistAction,
@@ -15,7 +15,7 @@ export function SeparatorArtistBanner(props: {
   const pending = () => pendingSeparatorArtists(props.release)
 
   const resolve = (name: string, action: SeparatorArtistAction): void => {
-    props.onResolve(applySeparatorArtistAction(props.release ?? {}, name, action))
+    props.onResolve(applySeparatorArtistAction(snapshot(props.release ?? {}), name, action))
   }
 
   return (
