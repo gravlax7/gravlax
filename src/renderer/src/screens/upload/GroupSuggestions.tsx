@@ -114,7 +114,7 @@ function TrackerGroupPanel(props: {
 
   const patchGroupId = (nextGroupId: number | null): void => {
     void window.gravlax.upload.updateUploadReport({
-      groupIds: snapshot(withGroupIdForTracker(upload().groupIds, props.trackerId, nextGroupId))
+      groupIds: withGroupIdForTracker(snapshot(upload().groupIds), props.trackerId, nextGroupId)
     })
   }
 

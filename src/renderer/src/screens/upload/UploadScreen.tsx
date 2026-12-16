@@ -1,4 +1,4 @@
-import { Show, createEffect, createMemo, createSignal, onSettled, untrack, snapshot } from 'solid-js'
+import { Show, createEffect, createMemo, createSignal, onSettled, snapshot, untrack } from 'solid-js'
 import type { Config } from '@shared/types/config'
 import type {
   Artist,
@@ -307,10 +307,11 @@ export function UploadScreen(props: {
     const value = field === FIELD_ARTISTS
       ? formatArtists(sortArtists(editArtists())).join('\n')
       : (explicitValue ?? editValue())
+    const proposed = snapshot(props.state.tags.proposed ?? {})
     let next =
       trackIndex == null
-        ? setFieldEditorValue(props.state.tags.proposed ?? {}, field, value)
-        : setTrackFieldEditorValue(props.state.tags.proposed ?? {}, trackIndex, field, value)
+        ? setFieldEditorValue(proposed, field, value)
+        : setTrackFieldEditorValue(proposed, trackIndex, field, value)
     if (field === FIELD_ARTISTS) {
       if (trackIndex == null) {
         next.artists = keepSeparatorArtists(next.artists ?? [])
@@ -323,7 +324,7 @@ export function UploadScreen(props: {
         }
       }
     }
-    void window.gravlax.upload.updateTagsProposed(snapshot(next))
+    void window.gravlax.upload.updateTagsProposed(next)
     setEditingField(null)
     setEditingTrackIndex(null)
   }

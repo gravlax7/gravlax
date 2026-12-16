@@ -110,19 +110,19 @@ export function TagsStep(props: {
 
   const revertField = (field: string): void => {
     const currentValue = editorValue(props.state.tags.current ?? {}, field)
-    const next = setFieldEditorValue(props.state.tags.proposed ?? {}, field, currentValue)
-    void window.gravlax.upload.updateTagsProposed(snapshot(next))
+    const next = setFieldEditorValue(snapshot(props.state.tags.proposed ?? {}), field, currentValue)
+    void window.gravlax.upload.updateTagsProposed(next)
   }
 
   const revertTrackField = (trackIndex: number, field: string): void => {
     const currentValue = editorTrackValue(currentTracks()[trackIndex], field)
     const next = setTrackFieldEditorValue(
-      props.state.tags.proposed ?? {},
+      snapshot(props.state.tags.proposed ?? {}),
       trackIndex,
       field,
       currentValue
     )
-    void window.gravlax.upload.updateTagsProposed(snapshot(next))
+    void window.gravlax.upload.updateTagsProposed(next)
   }
 
   const thClass = 'text-left py-2 px-3 border-b border-border text-sm font-semibold text-fg-secondary'
@@ -225,7 +225,7 @@ export function TagsStep(props: {
           release={props.state.tags.proposed}
           onResolve={(next) => {
             props.onCancelEdit()
-            void window.gravlax.upload.updateTagsProposed(snapshot(next))
+            void window.gravlax.upload.updateTagsProposed(next)
           }}
         />
         <Show when={invalidDates().length > 0}>
