@@ -15,7 +15,6 @@ import { TORRENT_PIECE_SIZES } from './upload/pieceSize'
 import { UPLOAD_TRACKER_IDS } from './trackers'
 import { SOURCE_MEDIA_OPTIONS } from './upload/sourceMedia'
 import type { UploadStats } from './types/stats'
-import type { SalmonImportInput } from './config/salmonImport'
 import type { CurrentDescriptionSamples } from './upload/releaseDescription'
 import type { UpdateCheckResult } from './types/update'
 import type {
@@ -84,10 +83,6 @@ export interface IpcInvokeMap {
   'config:testImageHost': {
     args: [keyof ImageHostsConfig, string]
     result: ConnectionTestResult
-  }
-  'config:readSalmonImportSources': {
-    args: [{ tomlPath: string; rcloneConfPath?: string }]
-    result: { ok: true; input: SalmonImportInput } | { ok: false; error: string }
   }
   'config:currentDescriptionSample': { args: []; result: CurrentDescriptionSamples | null }
   'stats:load': { args: []; result: UploadStats }
@@ -301,9 +296,6 @@ export const IPC_ARGUMENT_SCHEMAS: {
   'config:testSeedbox': z.tuple([transferConfig]),
   'config:testTracker': z.tuple([trackerID, trackerConfig]),
   'config:testImageHost': z.tuple([imageHostID, z.string()]),
-  'config:readSalmonImportSources': z.tuple([
-    z.object({ tomlPath: z.string().min(1), rcloneConfPath: z.string().optional() })
-  ]),
   'config:currentDescriptionSample': noArgs,
   'stats:load': noArgs,
   'upload:getState': noArgs,

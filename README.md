@@ -28,19 +28,6 @@ Only ImgBB, Catbox & PTScreens can be used for spectral uploads.
 
 Feel free to request support for more image hosts, metadata providers, or torrent clients.
 
-## Import settings from smoked-salmon
-
-If you use smoked-salmon, open **Settings → Import**, choose its `config.toml`,
-review the suggested changes, select the ones you want, and save the settings.
-The usual config locations are:
-
-- macOS: `~/Library/Application Support/smoked-salmon/config.toml`
-- Linux: `~/.config/smoked-salmon/config.toml`
-
-It can also read `rclone.conf` when your smoked-salmon config uses rclone. The
-importer shows every change before it applies it, so you can keep or skip each
-setting.
-
 ## Required external tools
 
 Install these tools and make sure Gravlax can find them:

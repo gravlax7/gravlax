@@ -22,7 +22,6 @@ import {
   type IconName
 } from '../ui'
 import { blurOnEnter, hasPrimaryModifier } from '../keybinds'
-import { SalmonImportPanel } from './SalmonImportPanel'
 import { DescriptionTemplatePanel } from './DescriptionTemplatePanel'
 import {
   FileNamingPanel,
@@ -37,11 +36,6 @@ import { TorrentClientPanel } from './TorrentClientPanel'
 
 /** Not a config section — a pane in the same sidebar. Kept out of SectionID so
  *  Config indexing, resetSection and the IPC enum stay exhaustive. */
-const IMPORT_PANE = {
-  id: 'import' as const,
-  title: 'Import',
-  description: 'Bring settings across from a smoked-salmon config.toml.'
-}
 const WORKSPACE_PANE = {
   id: 'workspace' as const,
   title: 'Workspace',
@@ -59,13 +53,11 @@ const UPDATES_PANE = {
 }
 type PaneID =
   | SectionID
-  | typeof IMPORT_PANE.id
   | typeof WORKSPACE_PANE.id
   | typeof STATISTICS_PANE.id
   | typeof UPDATES_PANE.id
 
 const SECTION_ICONS: Partial<Record<PaneID, IconName>> = {
-  import: 'upload',
   workspace: 'trash-2',
   statistics: 'activity',
   updates: 'download',
@@ -142,7 +134,6 @@ export function SettingsScreen(props: {
     if (isRail) setQuery('')
   })
 
-  /** Undefined on the import pane, which has no fields to render. */
   const section = createMemo(() => sections().find((s) => s.id === paneId()))
   const paneTitle = (): string =>
     section()?.title ??
@@ -150,23 +141,19 @@ export function SettingsScreen(props: {
       ? WORKSPACE_PANE.title
       : paneId() === 'statistics'
         ? STATISTICS_PANE.title
-        : paneId() === 'updates'
-          ? UPDATES_PANE.title
-          : IMPORT_PANE.title)
+        : UPDATES_PANE.title)
   const paneDescription = (): string | undefined => {
     const current = section()
     if (current) return current.description
     if (paneId() === 'workspace') return WORKSPACE_PANE.description
     if (paneId() === 'statistics') return STATISTICS_PANE.description
-    if (paneId() === 'updates') return UPDATES_PANE.description
-    return IMPORT_PANE.description
+    return UPDATES_PANE.description
   }
 
   const panes = createMemo(() => {
     const q = query().trim().toLowerCase()
     const matchesPane = (
       pane:
-        | typeof IMPORT_PANE
         | typeof WORKSPACE_PANE
         | typeof STATISTICS_PANE
         | typeof UPDATES_PANE,
@@ -175,14 +162,13 @@ export function SettingsScreen(props: {
       pane.title.toLowerCase().includes(q) ||
       pane.description.toLowerCase().includes(q) ||
       keywords.includes(q)
-    const matchesImport = matchesPane(IMPORT_PANE, 'smoked-salmon toml')
     const matchesWorkspace = matchesPane(
       WORKSPACE_PANE,
       'clear cache destructive upload files folder location directory'
     )
     const matchesStatistics = matchesPane(STATISTICS_PANE, 'uploads formats trackers')
     const matchesUpdates = matchesPane(UPDATES_PANE, 'version release download update')
-    if (!q) return [...sections(), IMPORT_PANE, STATISTICS_PANE, WORKSPACE_PANE, UPDATES_PANE]
+    if (!q) return [...sections(), STATISTICS_PANE, WORKSPACE_PANE, UPDATES_PANE]
     const matched = sections().filter((s) => {
       if (s.title.toLowerCase().includes(q) || s.description?.toLowerCase().includes(q)) return true
       return s.fields.some(
@@ -194,7 +180,6 @@ export function SettingsScreen(props: {
     })
     return [
       ...matched,
-      ...(matchesImport ? [IMPORT_PANE] : []),
       ...(matchesStatistics ? [STATISTICS_PANE] : []),
       ...(matchesWorkspace ? [WORKSPACE_PANE] : []),
       ...(matchesUpdates ? [UPDATES_PANE] : [])
@@ -383,22 +368,11 @@ export function SettingsScreen(props: {
                     <Show
                       when={paneId() === 'statistics'}
                       fallback={
-                        <Show
-                          when={paneId() === 'updates'}
-                          fallback={
-                            <SalmonImportPanel
-                              config={draft()}
-                              onApply={(next) => markDirty(next)}
-                              onNotify={props.onNotify}
-                            />
-                          }
-                        >
-                          <UpdatesPanel
-                            result={props.update}
-                            checking={props.updateChecking}
-                            onCheck={props.onCheckUpdates}
-                          />
-                        </Show>
+                        <UpdatesPanel
+                          result={props.update}
+                          checking={props.updateChecking}
+                          onCheck={props.onCheckUpdates}
+                        />
                       }
                     >
                       <StatisticsPanel stats={props.stats} />
