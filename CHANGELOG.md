@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.8.3](https://github.com/gravlax7/gravlax/compare/v0.8.2...v0.8.3) (2026-12-17)
+
+
+### Features
+
+* **seedbox:** support SSH agent authentication ([#27](https://github.com/gravlax7/gravlax/issues/27)) ([97197e7](https://github.com/gravlax7/gravlax/commit/97197e790f74c5d2d79d26875829501eb78bda5e))
+
+
+### Bug Fixes
+
+* **seedbox:** verify SSH host keys before authentication ([#26](https://github.com/gravlax7/gravlax/issues/26)) ([99968dd](https://github.com/gravlax7/gravlax/commit/99968ddbdc6f99af8c6662c2746e33efa9b46c87))
+
 ## [0.8.2](https://github.com/gravlax7/gravlax/compare/v0.8.1...v0.8.2) (2026-12-16)
 
 
