@@ -5,7 +5,6 @@ import type { ConfigService } from './services/configService'
 import type { UploadSession } from './services/uploadSession'
 import type { UploadStatsService } from './services/uploadStatsService'
 import { runHealthcheck } from './services/healthcheck'
-import { readSalmonImportSources } from './services/salmonImportService'
 import type { ToolResolver } from './core/tools/binaries'
 import { testTrackerConnection } from './core/tools/trackers/health'
 import { testImageHostConnection } from './core/tools/imagehosts/health'
@@ -67,7 +66,6 @@ export function registerIpc(deps: IpcDeps): void {
     testTrackerConnection(trackerId, trackerCfg)
   )
   handle('config:testImageHost', (hostId, apiKey) => testImageHostConnection(hostId, apiKey))
-  handle('config:readSalmonImportSources', (options) => readSalmonImportSources(options))
   handle('config:currentDescriptionSample', () => upload.descriptionSample())
   handle('stats:load', () => stats.get())
 
