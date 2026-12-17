@@ -250,7 +250,7 @@ function leaveIncompleteEnablesUnchecked(builder: PlanBuilder, current: Config):
     transferEnabled.defaultSelected &&
     (preview.transfer.host === '' ||
       preview.transfer.username === '' ||
-      (preview.transfer.password === '' && preview.transfer.privateKeyPath === '') ||
+      (!preview.transfer.useAgent && preview.transfer.password === '' && preview.transfer.privateKeyPath === '') ||
       preview.transfer.remotePath === '')
   ) {
     transferEnabled.defaultSelected = false

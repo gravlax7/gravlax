@@ -207,6 +207,7 @@ export function sections(): SectionMetadata[] {
       description: 'When enabled, release folders are uploaded over SFTP before torrents are injected.',
       fields: [
         { name: 'enabled', label: 'Enabled', type: 'bool' },
+        { name: 'useAgent', label: 'Use SSH agent', type: 'bool' },
         { name: 'host', label: 'SFTP host', type: 'string' },
         { name: 'port', label: 'SFTP port', type: 'number' },
         { name: 'username', label: 'Username', type: 'string' },

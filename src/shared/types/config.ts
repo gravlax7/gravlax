@@ -149,6 +149,7 @@ export interface TransferConfig {
   port: number
   username: string
   password: string
+  useAgent: boolean
   privateKeyPath: string
   remotePath: string
 }

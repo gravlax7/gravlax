@@ -193,6 +193,7 @@ const transferConfig: z.ZodType<TransferConfig> = z.object({
   port: z.number(),
   username: z.string(),
   password: z.string(),
+  useAgent: z.boolean().default(false),
   privateKeyPath: z.string(),
   remotePath: z.string()
 })

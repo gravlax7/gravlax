@@ -164,14 +164,14 @@ export function validate(cfg: Config): ValidationIssue[] {
     if (cfg.transfer.username === '') {
       add('transfer', 'username', 'username is required when seedbox is enabled')
     }
-    if (cfg.transfer.password === '' && cfg.transfer.privateKeyPath === '') {
-      add('transfer', 'password', 'password or private key path is required when seedbox is enabled')
+    if (!cfg.transfer.useAgent && cfg.transfer.password === '' && !cfg.transfer.privateKeyPath.trim()) {
+      add('transfer', 'password', 'Use an SSH agent, password or private key')
     }
     if (cfg.transfer.remotePath === '') {
       add('transfer', 'remotePath', 'remote path is required when seedbox is enabled')
     }
   }
-  if (cfg.transfer.privateKeyPath !== '' && !validCleanPath(cfg.transfer.privateKeyPath)) {
+  if (!cfg.transfer.useAgent && cfg.transfer.privateKeyPath !== '' && !validCleanPath(cfg.transfer.privateKeyPath)) {
     add('transfer', 'privateKeyPath', 'path value must be clean')
   }
 

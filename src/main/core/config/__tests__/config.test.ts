@@ -467,6 +467,22 @@ describe('config', () => {
     expect(validate(cfg).some((i) => i.field === 'savePath')).toBe(false)
   })
 
+  it('keeps SSH agent authentication opt-in for existing seedboxes', () => {
+    const cfg = mergeLoadedConfig({ transfer: { username: 'test' } })
+    expect(cfg.transfer.useAgent).toBe(false)
+    const changed = setFieldBool(cfg, 'transfer', 'useAgent', true)
+    expect(fieldBoolValue(changed, 'transfer', 'useAgent')).toBe(true)
+    expect(mergeLoadedConfig(changed).transfer.useAgent).toBe(true)
+  })
+
+  it('requires saved seedbox credentials only when the SSH agent is disabled', () => {
+    const cfg = defaultConfig()
+    cfg.transfer.enabled = true
+    expect(validate(cfg).some((i) => i.section === 'transfer' && i.field === 'password')).toBe(true)
+    cfg.transfer.useAgent = true
+    expect(validate(cfg).some((i) => i.section === 'transfer' && i.field === 'password')).toBe(false)
+  })
+
   it('does not apply local path rules to the seedbox remote path', () => {
     const cfg = defaultConfig()
     cfg.transfer.enabled = true
